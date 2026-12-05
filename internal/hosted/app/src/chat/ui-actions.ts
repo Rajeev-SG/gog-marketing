@@ -35,6 +35,7 @@ export const ACCESS_REASONS = [
   "ready",
   "not_connected",
   "ambiguous_account",
+  "ambiguous_asset",
   "account_needs_reconnect",
   "account_access_paused",
   "missing_service_scope",
@@ -76,8 +77,8 @@ export interface AccessDiagnosis {
   summary: string;
   detail: string;
   action: SettingsAction | null;
-  /** One choice only, for an ambiguous account name. Never spans tenants. */
-  choices: Array<{ id: string; email: string; label: string }>;
+  /** One choice only, for an ambiguous account or asset name. Never spans tenants. */
+  choices: Array<{ id: string; email: string; label: string; service?: string }>;
   /** Bounded read the model may offer once access is ready. */
   nextRead: { tool: string; connectionId: string; arguments: Record<string, string> } | null;
 }
@@ -85,7 +86,8 @@ export interface AccessDiagnosis {
 const ACCOUNT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SERVICE = /^[a-z0-9]{1,32}$/;
 const TOOL = /^[a-z0-9_]{1,64}$/;
-const RESOURCE = /^[A-Za-z0-9_./:@?&=#%+-]{1,2048}$/;
+// IDs, bare numbers and the human names/domains a user says out loud.
+const RESOURCE = /^[A-Za-z0-9_./:@?&=#%+\- (),']{1,2048}$/;
 
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -201,9 +203,18 @@ export function parseAccessDiagnosis(value: unknown): AccessDiagnosis | null {
   const choices = rawChoices.flatMap((choice) => {
     if (!choice || typeof choice !== "object" || Array.isArray(choice)) return [];
     const candidate = choice as Record<string, unknown>;
-    const id = text(candidate.id, 64);
-    if (!ACCOUNT_ID.test(id)) return [];
-    return [{ id, email: text(candidate.email, 254), label: text(candidate.label, 120) }];
+    // Account or asset id: both are opaque references the action re-validates.
+    const id = typeof candidate.id === "string" ? candidate.id.trim() : "";
+    if (!id || id.length > 2048 || !RESOURCE.test(id)) return [];
+    const service = text(candidate.service, 32);
+    return [
+      {
+        id,
+        email: text(candidate.email, 254),
+        label: text(candidate.label, 120),
+        ...(isSafeServiceReference(service) && service ? { service } : {}),
+      },
+    ];
   });
   const rawNext = input.nextRead;
   let nextRead: AccessDiagnosis["nextRead"] = null;

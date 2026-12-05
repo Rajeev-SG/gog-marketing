@@ -2,8 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyMigrationSql, createTestDatabase } from "../../../state/src/sqlite-adapter.js";
 import { loadMigrationSql } from "../../../state/src/dev-migrations.js";
 import { HostedRepository } from "../../../state/src/repository.js";
+import type { AuthSession } from "../auth.js";
+import type { McpEnv } from "../mcp.js";
 import { scopesForServices } from "../scopes.js";
 import { diagnoseAccess, evaluateAccess, type AccessSnapshot } from "./access-diagnosis.js";
+import { settingsActionHref } from "./ui-actions.js";
+import { googleTools, GoogleApprovals } from "./tools.js";
 
 const EMPTY_QUERY = { service: "", account: "", resource: "", tool: "" };
 
@@ -209,6 +213,154 @@ describe("access diagnosis reason mapping (#155)", () => {
   });
 });
 
+const SINGULYR = {
+  service: "analytics",
+  id: "properties/514235667",
+  type: "property",
+  name: "Singulyr",
+  enabled: false,
+} as const;
+
+describe("named property diagnosis (#155 repair)", () => {
+  it("finds a discovered-but-disabled property by the name a user said", () => {
+    const result = evaluateAccess(snapshot({ resources: [SINGULYR] }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      account: "a@example.com",
+      resource: "Singulyr property",
+    });
+    expect(result.reason).toBe("asset_disabled");
+    expect(result.resource).toEqual({
+      id: "properties/514235667",
+      type: "property",
+      name: "Singulyr",
+    });
+    expect(result.action).toMatchObject({
+      section: "assets",
+      account: "conn-1",
+      service: "analytics",
+      resource: "properties/514235667",
+      reason: "asset_disabled",
+    });
+  });
+
+  it("finds the same property from a bare GA4 property number", () => {
+    const byNumber = evaluateAccess(snapshot({ resources: [SINGULYR] }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      resource: "514235667",
+    });
+    expect(byNumber.reason).toBe("asset_disabled");
+    expect(byNumber.action?.resource).toBe("properties/514235667");
+  });
+
+  it("canonicalizes Search Console domain aliases and display names", () => {
+    const site = {
+      service: "searchconsole",
+      id: "sc-domain:singulyr.com",
+      type: "site",
+      name: "singulyr.com",
+      enabled: false,
+    };
+    for (const reference of ["https://www.singulyr.com/", "Singulyr", "singulyr.com"]) {
+      const result = evaluateAccess(snapshot({ services: ["searchconsole"], resources: [site] }), {
+        ...EMPTY_QUERY,
+        service: "searchconsole",
+        resource: reference,
+      });
+      expect(result.reason).toBe("asset_disabled");
+      expect(result.action?.resource).toBe("sc-domain:singulyr.com");
+    }
+  });
+
+  it("prefers an exact id over any name or number alias", () => {
+    const resources = [
+      { ...SINGULYR, id: "properties/1" },
+      {
+        service: "analytics",
+        id: "properties/2",
+        type: "property",
+        name: "properties/1",
+        enabled: false,
+      },
+    ];
+    const result = evaluateAccess(snapshot({ resources }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      resource: "properties/1",
+    });
+    expect(result.action?.resource).toBe("properties/1");
+  });
+
+  it("offers one choice when several properties match, never guessing", () => {
+    const result = evaluateAccess(
+      snapshot({
+        resources: [
+          { ...SINGULYR, id: "properties/1", name: "Singulyr EU" },
+          { ...SINGULYR, id: "properties/2", name: "Singulyr US" },
+        ],
+      }),
+      { ...EMPTY_QUERY, service: "analytics", resource: "Singulyr" },
+    );
+    expect(result.reason).toBe("ambiguous_asset");
+    expect(result.resource).toBeNull();
+    expect(result.choices.map((choice) => choice.id)).toEqual(["properties/1", "properties/2"]);
+    expect(result.action).toMatchObject({
+      section: "assets",
+      account: "conn-1",
+      service: "analytics",
+      resource: "",
+    });
+  });
+
+  it("never returns ready on a service-only query when no service tool can run", () => {
+    const result = evaluateAccess(
+      snapshot({
+        resources: [{ ...SINGULYR, enabled: true }],
+        tools: [
+          { service: "analytics", name: "analytics_report", enabled: false, available: false },
+        ],
+      }),
+      { ...EMPTY_QUERY, service: "analytics", account: "a@example.com" },
+    );
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action).toMatchObject({ section: "tools", service: "analytics" });
+  });
+
+  it("names the only disabled property on a service-only query", () => {
+    const result = evaluateAccess(snapshot({ resources: [SINGULYR] }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+    });
+    expect(result.reason).toBe("asset_disabled");
+    expect(result.action?.resource).toBe("properties/514235667");
+  });
+
+  it("is ready when at least one requested service tool is usable", () => {
+    const result = evaluateAccess(
+      snapshot({
+        tools: [
+          { service: "analytics", name: "analytics_accounts", enabled: true, available: true },
+        ],
+      }),
+      { ...EMPTY_QUERY, service: "analytics" },
+    );
+    expect(result.reason).toBe("ready");
+  });
+
+  it("builds the stable exact Settings link for the matched asset", () => {
+    const result = evaluateAccess(snapshot({ resources: [SINGULYR] }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      resource: "Singulyr property",
+    });
+    const href = settingsActionHref(result.action!);
+    expect(href).toContain("section=assets");
+    expect(href).toContain("resource=properties%2F514235667");
+    expect(href.endsWith("#asset-workspace")).toBe(true);
+  });
+});
+
 describe("access diagnosis against tenant-scoped state (#155)", () => {
   let db: ReturnType<typeof createTestDatabase>;
   let repo: HostedRepository;
@@ -324,12 +476,117 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
       { service: "", account: other.connection.id, resource: "", tool: "" },
       { service: "", account: "b@example.com", resource: "", tool: "" },
       { service: "", account: "", resource: "properties/other", tool: "" },
+      { service: "analytics", account: "", resource: "Other property", tool: "" },
     ]) {
       const result = await diagnoseAccess(repo, mine.tenant.id, query);
       expect(result.reason).toBe("unknown_reference");
       expect(JSON.stringify(result)).not.toContain("b@example.com");
       expect(JSON.stringify(result)).not.toContain("properties/other");
+      expect(JSON.stringify(result)).not.toContain("Other");
     }
+  });
+
+  it("diagnoses a discovered-but-disabled Singulyr property by name and bare id", async () => {
+    const { tenant } = await seedAccount("user_a", "a@example.com", ["analytics"]);
+    const connection = (await repo.listConnections(tenant.id))[0]!;
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/514235667",
+      "property",
+      "Singulyr",
+      false,
+      "{}",
+    );
+    await repo.saveToolGrants(tenant.id, connection.id, [
+      {
+        service: "analytics",
+        toolName: "analytics_accounts",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+
+    for (const resource of ["Singulyr property", "514235667"]) {
+      const result = await diagnoseAccess(repo, tenant.id, {
+        service: "analytics",
+        account: "",
+        resource,
+        tool: "",
+      });
+      expect(result.reason).toBe("asset_disabled");
+      expect(result.action).toMatchObject({
+        section: "assets",
+        account: connection.id,
+        service: "analytics",
+        resource: "properties/514235667",
+      });
+      expect(result.choices).toEqual([]);
+    }
+  });
+
+  it("follows the real google_access then google_access_diagnose sequence", async () => {
+    const { tenant } = await seedAccount("user_a", "a@example.com", ["analytics"]);
+    const connection = (await repo.listConnections(tenant.id))[0]!;
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/514235667",
+      "property",
+      "Singulyr",
+      false,
+      "{}",
+    );
+    await repo.saveToolGrants(tenant.id, connection.id, [
+      {
+        service: "analytics",
+        toolName: "analytics_accounts",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+    const session = {
+      userId: "user_a",
+      sessionId: "session-a",
+      tenant,
+    } as AuthSession;
+    const tools = await googleTools(
+      {} as McpEnv,
+      repo,
+      session,
+      {} as GoogleApprovals,
+      async () => {},
+    );
+    const call = (name: string, input: unknown) =>
+      (tools[name]!.execute as (i: unknown, o: unknown) => Promise<unknown>)(input, {
+        toolCallId: name,
+        messages: [],
+      });
+
+    // google_access only lists enabled ids, so the disabled Singulyr property is absent.
+    const listed = (await call("google_access", {})) as {
+      accounts: Array<{ connectionId: string; tools: string[]; resources: Array<{ id: string }> }>;
+    };
+    expect(listed.accounts.map((account) => account.connectionId)).toEqual([connection.id]);
+    expect(listed.accounts[0]!.tools).toContain("analytics_accounts");
+    expect(listed.accounts[0]!.resources.map((resource) => resource.id)).not.toContain(
+      "properties/514235667",
+    );
+
+    // The name from the user prompt is enough: no id is required.
+    const diagnosis = (await call("google_access_diagnose", {
+      service: "analytics",
+      resource: "Singulyr property",
+    })) as { reason: string; action: { section: string; resource: string } | null };
+    expect(diagnosis.reason).toBe("asset_disabled");
+    expect(diagnosis.action).toMatchObject({
+      section: "assets",
+      resource: "properties/514235667",
+    });
   });
 
   it("reports empty Search Console discovery without sending the user to consent", async () => {

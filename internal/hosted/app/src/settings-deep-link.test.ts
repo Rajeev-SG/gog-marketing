@@ -123,7 +123,7 @@ describe("React workspace focus mapping (#155)", () => {
       }),
     )!;
     expect(focusHref(base)).toBe(
-      `/settings/data?section=assets&account=conn-1&service=analytics&reason=asset_disabled&from=chat&thread=${THREAD}#assets`,
+      `/settings/data?section=assets&account=conn-1&service=analytics&resource=properties%2F123&reason=asset_disabled&from=chat&thread=${THREAD}#assets`,
     );
     expect(focusHref({ ...base, section: "accounts", service: "", resource: "" })).toBe(
       `/settings/accounts?section=accounts&account=conn-1&reason=asset_disabled&from=chat&thread=${THREAD}`,
@@ -139,6 +139,33 @@ describe("React workspace focus mapping (#155)", () => {
     expect(focusHref({ ...base, section: "settings", service: "", resource: "" })).toBe(
       `/settings/connect-ai?section=settings&account=conn-1&reason=asset_disabled&from=chat&thread=${THREAD}`,
     );
+  });
+
+  it("keeps the exact resource across history replacement and reload", () => {
+    const focus = parseSettingsFocus(
+      params({
+        section: "assets",
+        account: "conn-1",
+        service: "analytics",
+        resource: "properties/123",
+        from: "chat",
+        thread: THREAD,
+      }),
+    )!;
+    const href = focusHref(focus);
+    // The browser replaces the chat URL with this href, then reloads it.
+    const reloaded = parseSettingsFocus(
+      new URL(href, "https://workspace.example.com").searchParams,
+    );
+    expect(reloaded).toMatchObject({
+      section: "assets",
+      account: "conn-1",
+      service: "analytics",
+      resource: "properties/123",
+      fromChat: true,
+      thread: THREAD,
+    });
+    expect(focusHref(reloaded!)).toBe(href);
   });
 
   it("targets the exact stable selector: tool, then resource, then account", () => {

@@ -112,6 +112,30 @@ describe("diagnosis payload validation (#155)", () => {
     });
     expect(parsed?.choices).toHaveLength(10);
   });
+
+  it("accepts one property/site choice per asset id and rejects injected ids", () => {
+    const choices = [
+      { id: "properties/514235667", email: "", label: "Singulyr EU", service: "analytics" },
+      { id: "sc-domain:singulyr.com", email: "", label: "singulyr.com" },
+    ];
+    const parsed = parseAccessDiagnosis({
+      ...READY_DIAGNOSIS,
+      status: "action_needed",
+      reason: "ambiguous_asset",
+      resource: null,
+      choices,
+    });
+    expect(parsed?.choices).toEqual(choices);
+    for (const id of ['properties/"1', "properties/1<script>", "x".repeat(2049)]) {
+      expect(
+        parseAccessDiagnosis({
+          ...READY_DIAGNOSIS,
+          reason: "ambiguous_asset",
+          choices: [{ id, email: "", label: "x" }],
+        })?.choices,
+      ).toEqual([]);
+    }
+  });
 });
 
 describe("external query validation (#155)", () => {

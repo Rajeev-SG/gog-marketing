@@ -201,21 +201,36 @@ changes a grant or performs a write.
 
 Results use one stable reason (`not_connected`, `account_needs_reconnect`,
 `missing_service_scope`, `no_assets`, `discovery_unavailable`/`failed`,
-`asset_disabled`, `tool_disabled`, `ambiguous_account`, `unknown_reference`,
-`provider_failure` or `ready`). A successful empty discovery is reported as
-`no_assets`, separate from an unavailable account or API, and does not send the
-user through consent. Ambiguous names return one account choice. References
-that are stale or belong to another tenant are indistinguishable from not
-found, and raw tokens/provider errors never enter model-visible output.
+`asset_disabled`, `tool_disabled`, `ambiguous_account`, `ambiguous_asset`,
+`unknown_reference`, `provider_failure` or `ready`). A successful empty
+discovery is reported as `no_assets`, separate from an unavailable account or
+API, and does not send the user through consent. Ambiguous names return one
+account choice.
+
+A property or site reference does not need an ID. Inside the resolved account
+and service, the diagnosis matches the exact ID first, then the canonical ID
+(bare GA4 property number, `sc-domain:`/URL-prefixed site), then a
+case-insensitive display-name or domain alias, then distinctive words of the
+name. A discovered-but-disabled match is `asset_disabled` with the exact asset,
+even though `google_access` lists only enabled IDs; several distinct matches
+return `ambiguous_asset` choices and are never guessed. A service-only question
+is `ready` only when at least one of that service's tools can actually run;
+otherwise it names the blocking asset or points at the service's tool
+permissions. References that are stale or belong to another tenant are
+indistinguishable from not found, and raw tokens/provider errors never enter
+model-visible output.
 
 At most one action is returned, with an allowlisted Settings section
 (`connect`, `accounts`, `assets`, `tools`, `settings`) plus the exact account,
 service, resource or tool. `src/chat/ui-actions.ts` is the shared contract;
 `settingsActionHref` rebuilds a same-origin product path, and
-`src/settings-deep-link.ts` validates it again on the server before the Settings
-script applies focus. Stable selectors (`data-settings-account`,
-`data-settings-resource`, `data-settings-tool`) and section aliases
-(`data-settings-alias`) stay behind Advanced for the simplified setup UI. A
+`src/settings-deep-link.ts` validates it again on the server before
+`src/workspace/focus.ts` maps it to the React workspace. The focus keeps the
+exact `resource` in the replaced history URL, so a reload still highlights the
+same asset. This base has no Advanced disclosure: the stable selectors
+(`data-settings-account`, `data-settings-resource`, `data-settings-tool`) and
+section aliases (`data-settings-alias`) live on the normal Settings pages, and
+a tool link prefills search so its group is expanded before the highlight. A
 chat-originated action carries `from=chat&thread=<id>` so Back and the rendered
 return link restore the same conversation, and `Check again` rereads state
 without changing the conversation.
@@ -224,18 +239,19 @@ The same two actions are registered through the WebMCP imperative API on the
 signed-in chat view: `diagnose_google_access` (read-only) and
 `open_google_access_settings` (navigation only). Registration accepts only the
 four bounded opaque fields, ignores any caller-supplied href/origin, and cleans
-up with `AbortController` (with optional `unregisterTool`). Missing or denied
-`document.modelContext` leaves chat unchanged. WebMCP is an origin-trial
-feature (Chrome 149+ with a token, or local
-`chrome://flags/#enable-webmcp-testing`); for local verification Chrome
-exposed `document.modelContext` with `--enable-features=WebMCP`, registration
-appeared in `getTools()` and abort removed it. No native trial token is
-required for that local path, and no deployed claim is made without one.
+up with `AbortController` (with optional `unregisterTool`). Missing
+`document.modelContext` leaves chat unchanged. A synchronous or asynchronous
+registration denial unregisters every tool, clears `names` and settles the
+registration as `denied`; it never reaches the UI as enabled. No WebMCP trial
+token is configured in this repository, and no claim is made that a live
+browser trial is enabled; support stays feature-detected.
 
-Fixture coverage: reason mapping, tenant isolation, route auth/selection,
-action validation, WebMCP registration/cleanup/unsupported/denied paths, and
-Playwright browser registration, cleanup and exact account/section navigation.
-Real Google reads on signed-in accounts remain parent-verified acceptance.
+Fixture coverage: reason mapping (including named and ambiguous properties and
+service-only readiness), tenant isolation, route auth/selection, action
+validation, WebMCP registration/cleanup/unsupported/sync+async-denied paths,
+and Playwright chat-card styling plus exact account/asset/tool navigation and
+reload. Real Google reads on signed-in accounts remain parent-verified
+acceptance.
 
 Google verification preparation is in [google-verification/README.md](google-verification/README.md).
 

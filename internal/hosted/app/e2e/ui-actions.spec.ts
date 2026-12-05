@@ -10,7 +10,11 @@ const dist = fileURLToPath(new URL("../dist/client/", import.meta.url));
 
 type FakeTool = { name: string; annotations?: Record<string, boolean>; execute: Function };
 
-async function serveChat(page: Page, withModelContext: boolean): Promise<string[]> {
+async function serveChat(
+  page: Page,
+  withModelContext: boolean,
+  options: { savedMessages?: unknown[] } = {},
+): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const thread = {
@@ -80,6 +84,8 @@ async function serveChat(page: Page, withModelContext: boolean): Promise<string[
           expiresAt: Date.now() + 3600000,
         },
       });
+    if (url.pathname.endsWith("/get-messages"))
+      return route.fulfill({ json: options.savedMessages ?? [] });
     if (url.pathname === "/api/chat/access/diagnose")
       return route.fulfill({
         json: {
@@ -117,6 +123,76 @@ async function serveChat(page: Page, withModelContext: boolean): Promise<string[
   await expect(page.getByRole("textbox")).toBeVisible();
   return errors;
 }
+
+const AMBIGUOUS_ASSET_DIAGNOSIS = {
+  version: 1,
+  status: "action_needed",
+  reason: "ambiguous_asset",
+  service: "analytics",
+  account: { id: "conn-1", email: "owner-account@example.com" },
+  resource: null,
+  tool: "",
+  summary: "More than one property or site matches.",
+  detail: "Choose the one this question is about. Nothing is opened or changed until you choose.",
+  action: {
+    kind: "settings",
+    section: "assets",
+    account: "conn-1",
+    service: "analytics",
+    resource: "",
+    tool: "",
+    reason: "ambiguous_asset",
+    label: "Choose a property or site",
+  },
+  choices: [
+    { id: "properties/514235667", email: "", label: "Singulyr EU" },
+    { id: "properties/514235668", email: "", label: "Singulyr US" },
+  ],
+  nextRead: null,
+};
+
+test("@deterministic access diagnosis choices use house buttons at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveChat(page, false, {
+    savedMessages: [
+      {
+        id: "diagnosis-message",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-google_access_diagnose",
+            toolName: "google_access_diagnose",
+            toolCallId: "diagnosis-1",
+            state: "output-available",
+            input: { service: "analytics", resource: "Singulyr" },
+            output: AMBIGUOUS_ASSET_DIAGNOSIS,
+          },
+        ],
+      },
+    ],
+  });
+  const card = page.getByRole("region", { name: "Google access diagnosis" });
+  await expect(card).toBeVisible();
+  const choices = card.getByRole("group", { name: "Choose one property or site" });
+  await expect(choices.getByRole("link")).toHaveCount(2);
+  for (const name of ["Singulyr EU", "Singulyr US"]) {
+    await expect(choices.getByRole("link", { name })).toHaveClass(/ui-button/);
+  }
+  await expect(card.getByRole("link", { name: "Choose a property or site" })).toHaveClass(
+    /ui-button/,
+  );
+  await expect(card.getByRole("button", { name: "Check again" })).toHaveClass(/ui-button/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const href = await choices.getByRole("link", { name: "Singulyr EU" }).getAttribute("href");
+  const url = new URL(href!, "http://127.0.0.1:8788");
+  expect(url.searchParams.get("section")).toBe("assets");
+  expect(url.searchParams.get("account")).toBe("conn-1");
+  expect(url.searchParams.get("resource")).toBe("properties/514235667");
+  expect(url.searchParams.get("service")).toBe("analytics");
+  expect(url.searchParams.get("from")).toBe("chat");
+  expect(url.searchParams.get("thread")).toBe("original");
+});
 
 test("@deterministic WebMCP registers shared actions and unregisters on sign-out", async ({
   page,
@@ -265,6 +341,7 @@ for (const viewport of [
     expect(url.searchParams.get("account")).toBe("conn-populated");
     expect(url.searchParams.get("from")).toBe("chat");
     expect(url.searchParams.get("thread")).toBe(THREAD);
+    expect(url.searchParams.get("resource")).toBe(focus.section === "assets" ? "1" : null);
 
     const banner = page.locator("#settings-focus-banner");
     await expect(banner).toBeVisible();
@@ -285,6 +362,15 @@ for (const viewport of [
     ).toBe(focus.section === "assets" ? "analytics\u00001" : "analytics_run_report");
     expect(url.hash).toBe(focus.section === "assets" ? "#assets" : "");
     expect(errors).toEqual([]);
+
+    // An actual reload keeps the exact resource and the highlight.
+    await page.reload();
+    await page.locator("#settings-focus-banner").waitFor();
+    const reloaded = new URL(page.url());
+    expect(reloaded.searchParams.get("resource")).toBe(focus.section === "assets" ? "1" : null);
+    await expect(
+      page.locator(focus.section === "assets" ? ".row.is-focus" : ".tool-choice.is-focus"),
+    ).toHaveCount(1);
   });
 }
 

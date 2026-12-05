@@ -55,6 +55,7 @@ export function focusHref(focus: FocusFields): string {
   const params = new URLSearchParams({ section: focus.section });
   if (focus.account) params.set("account", focus.account);
   if (focus.service) params.set("service", focus.service);
+  if (focus.resource) params.set("resource", focus.resource);
   if (focus.tool) params.set("tool", focus.tool);
   if (focus.reason) params.set("reason", focus.reason);
   if (focus.fromChat && focus.thread) {

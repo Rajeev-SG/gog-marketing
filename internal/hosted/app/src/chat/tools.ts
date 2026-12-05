@@ -263,7 +263,7 @@ export async function googleTools(
   const tools: ToolSet = {
     google_access: tool({
       description:
-        "List this user's enabled Google accounts, tools and selected resource IDs. Use before choosing a Google account/resource. Does not grant access.",
+        "List this user's enabled Google accounts, tools and selected resource IDs. Use before choosing a Google account/resource. It lists only enabled IDs: a named property or site that is missing here may still be discovered, so call google_access_diagnose with that name before saying it is unavailable. Does not grant access.",
       inputSchema: jsonSchema<Record<string, unknown>>({
         type: "object",
         properties: {},
@@ -312,7 +312,7 @@ export async function googleTools(
   // settings action. It never changes grants and is not a write/approval tool.
   tools.google_access_diagnose = tool({
     description:
-      "Explain why a Google account, service, property/site or tool is unavailable, from the user's current saved access. Read-only. Returns a reason, one validated in-app Settings action, and (when ready) one bounded read to offer. Call this before guessing about missing access.",
+      "Explain why a Google account, service, property/site or tool is unavailable, from the user's current saved access. Read-only. Returns a reason, one validated in-app Settings action, and (when ready) one bounded read to offer. Pass the service and, when the user named one, the property/site by display name or bare GA4 property number; an exact id is not required. Call this before guessing about missing access, including with only a service.",
     inputSchema: jsonSchema<Record<string, unknown>>({
       type: "object",
       properties: {
@@ -321,7 +321,11 @@ export async function googleTools(
           description: "Google service key, e.g. analytics or searchconsole.",
         },
         account: { type: "string", description: "Connected Google account email or ID." },
-        resource: { type: "string", description: "Property, site or other discovered asset ID." },
+        resource: {
+          type: "string",
+          description:
+            "Property, site or other discovered asset ID, or the name the user said (for example 'Singulyr property' or a bare GA4 property number).",
+        },
         tool: { type: "string", description: "Exact Google tool name." },
       },
       additionalProperties: false,

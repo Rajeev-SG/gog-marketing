@@ -122,6 +122,7 @@ function AccessDiagnosisCard({ result }: Pick<ToolCallMessagePartProps, "result"
     }
   };
   const choices = shown?.choices ?? [];
+  const assetChoices = shown?.reason === "ambiguous_asset";
   return (
     <section className="google-tool access-diagnosis" aria-label="Google access diagnosis">
       <h3>Google access check</h3>
@@ -139,32 +140,41 @@ function AccessDiagnosisCard({ result }: Pick<ToolCallMessagePartProps, "result"
           <p>{shown.detail}</p>
           {shown.account && <p className="diagnosis-account">Account: {shown.account.email}</p>}
           {choices.length > 0 && (
-            <div className="choice-list" role="group" aria-label="Choose one Google account">
+            <div
+              className="choice-list"
+              role="group"
+              aria-label={
+                assetChoices ? "Choose one property or site" : "Choose one Google account"
+              }
+            >
               {choices.map((choice) => {
                 const action = shown.action
-                  ? { ...shown.action, account: choice.id, label: choice.email }
+                  ? {
+                      ...shown.action,
+                      ...(assetChoices ? { resource: choice.id } : { account: choice.id }),
+                      ...(assetChoices && choice.service ? { service: choice.service } : {}),
+                      label: choice.label || choice.email || choice.id,
+                    }
                   : null;
                 return action ? (
-                  <a
-                    className="button"
-                    key={choice.id}
-                    href={withChatReturn(settingsActionHref(action))}
-                  >
-                    {choice.email}
-                  </a>
+                  <LinkButton key={choice.id} href={withChatReturn(settingsActionHref(action))}>
+                    {choice.label || choice.email || choice.id}
+                  </LinkButton>
                 ) : null;
               })}
             </div>
           )}
           {shown.action && (
-            <a className="button primary" href={withChatReturn(settingsActionHref(shown.action))}>
-              {shown.action.label}
-            </a>
+            <div className="approval-actions">
+              <LinkButton variant="primary" href={withChatReturn(settingsActionHref(shown.action))}>
+                {shown.action.label}
+              </LinkButton>
+            </div>
           )}
           <div className="approval-actions">
-            <button type="button" disabled={checking} onClick={() => void checkAgain()}>
+            <Button onPress={() => void checkAgain()} isPending={checking}>
               {checking ? "Checking…" : "Check again"}
-            </button>
+            </Button>
           </div>
           <p role="status">
             {shown.status === "ready"

@@ -187,6 +187,245 @@ function nextRead(
   return null;
 }
 
+const RESOURCE_STOPWORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "my",
+  "our",
+  "and",
+  "for",
+  "of",
+  "property",
+  "properties",
+  "site",
+  "sites",
+  "domain",
+  "account",
+  "google",
+  "analytics",
+  "ga4",
+  "gtm",
+  "tag",
+  "manager",
+  "search",
+  "console",
+  "data",
+  "stream",
+  "view",
+  "www",
+  "com",
+  "sc",
+]);
+
+function folded(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\s_]+/g, " ")
+    .trim();
+}
+
+function meaningfulWords(value: string): string[] {
+  return folded(value)
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 1 && !RESOURCE_STOPWORDS.has(word));
+}
+
+/** Every name a discovered asset is known by: id, display name, bare domain. */
+function resourceAliases(resource: SnapshotResource): string[] {
+  const aliases = new Set<string>();
+  const add = (value: string) => {
+    const candidate = folded(value);
+    if (candidate) aliases.add(candidate);
+  };
+  add(resource.id);
+  add(resource.name);
+  if (resource.id.startsWith("sc-domain:")) add(resource.id.slice("sc-domain:".length));
+  for (const candidate of [resource.id, resource.name]) {
+    if (!/^https?:\/\//i.test(candidate)) continue;
+    try {
+      const url = new URL(candidate);
+      add(url.hostname);
+      add(url.hostname.replace(/^www\./, ""));
+    } catch {
+      /* not a URL; the plain alias above still applies */
+    }
+  }
+  return [...aliases];
+}
+
+/** The reference as given, plus the canonical GA4/domain spellings a user would say. */
+function referenceAliases(reference: string): string[] {
+  const value = reference.trim();
+  const aliases = new Set<string>([folded(value)]);
+  const digits = /^(?:properties\/)?(\d+)$/.exec(value);
+  if (digits) aliases.add("properties/" + digits[1]);
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      aliases.add(folded(url.hostname));
+      aliases.add(folded(url.hostname.replace(/^www\./, "")));
+    } catch {
+      /* handled as a plain reference */
+    }
+  }
+  return [...aliases];
+}
+
+function pickResources(matches: SnapshotResource[]): {
+  resource: SnapshotResource | null;
+  ambiguous: SnapshotResource[];
+} {
+  return matches.length === 1
+    ? { resource: matches[0]!, ambiguous: [] }
+    : { resource: null, ambiguous: matches };
+}
+
+/**
+ * Resolve one reference inside one account's service pool: exact id, then the
+ * canonical id (bare GA4 digits), then display name / domain aliases, then a
+ * distinctive-word match. Several hits are a choice, never a guess.
+ */
+function matchResource(
+  pool: SnapshotResource[],
+  reference: string,
+): { resource: SnapshotResource | null; ambiguous: SnapshotResource[] } {
+  const exact = pool.filter((candidate) => candidate.id === reference);
+  if (exact.length) return pickResources(exact);
+
+  const references = referenceAliases(reference);
+  const aliasMatches = pool.filter((candidate) =>
+    resourceAliases(candidate).some((alias) => references.includes(alias)),
+  );
+  if (aliasMatches.length) return pickResources(aliasMatches);
+
+  const referenceWords = meaningfulWords(reference);
+  if (!referenceWords.length) return { resource: null, ambiguous: [] };
+  const wordMatches = pool.filter((candidate) => {
+    const candidateWords = meaningfulWords(candidate.name + " " + candidate.id);
+    if (!candidateWords.length) return false;
+    return (
+      referenceWords.every((word) => candidateWords.includes(word)) ||
+      candidateWords.every((word) => referenceWords.includes(word))
+    );
+  });
+  return pickResources(wordMatches);
+}
+
+/** One discovered but disabled asset, with the exact Settings link. */
+function disabledAsset(account: SnapshotAccount, resource: SnapshotResource): AccessDiagnosis {
+  const result = base(
+    "asset_disabled",
+    "action_needed",
+    resource.name + " is discovered but not enabled for your AI tools.",
+    "Enable this asset for " + account.email + ". Discovery alone never enables an asset.",
+  );
+  result.resource = { id: resource.id, type: resource.type, name: resource.name };
+  result.action = action("assets", "asset_disabled", "Enable " + (resource.name || resource.id), {
+    account: account.id,
+    service: resource.service,
+    resource: resource.id,
+  });
+  return result;
+}
+
+/** Several properties/sites match: one choice, never a guess. */
+function ambiguousAsset(account: SnapshotAccount, resources: SnapshotResource[]): AccessDiagnosis {
+  const services = new Set(resources.map((resource) => resource.service));
+  const result = base(
+    "ambiguous_asset",
+    "action_needed",
+    "More than one property or site matches.",
+    "Choose the one this question is about. Nothing is opened or changed until you choose.",
+  );
+  result.account = { id: account.id, email: account.email };
+  result.choices = resources.slice(0, 10).map((resource) => ({
+    id: resource.id,
+    email: "",
+    label: resource.name || resource.id,
+    service: resource.service,
+  }));
+  result.action = action("assets", "ambiguous_asset", "Choose a property or site", {
+    account: account.id,
+    service: services.size === 1 ? resources[0]!.service : "",
+  });
+  return result;
+}
+
+/**
+ * A service-only question is ready only when at least one of that service's
+ * tools can actually run. Otherwise name the asset or tool that is blocking it.
+ */
+function serviceGap(account: SnapshotAccount, service: string): AccessDiagnosis {
+  const label = HOSTED_SERVICES[service]?.label ?? service;
+  const resources = account.resources.filter((resource) => resource.service === service);
+  const enabled = resources.filter((resource) => resource.enabled);
+  const disabled = resources.filter((resource) => !resource.enabled);
+  if (!enabled.length && disabled.length) {
+    if (disabled.length === 1) return disabledAsset(account, disabled[0]!);
+    return ambiguousAsset(account, disabled);
+  }
+
+  const blocked = account.tools.find(
+    (tool) => tool.service === service && tool.enabled && !tool.available,
+  );
+  if (blocked) {
+    const required = executableTool(blocked.name)?.resource_type ?? "";
+    const result = base(
+      "asset_disabled",
+      "action_needed",
+      "The " + label + " tool " + blocked.name + " needs an enabled " + (required || "asset") + ".",
+      "Enable the specific " +
+        (required || "asset") +
+        " for " +
+        account.email +
+        ", then retry the tool.",
+    );
+    result.tool = blocked.name;
+    result.action = action(
+      "assets",
+      "asset_disabled",
+      "Enable a " + (required || "asset") + " for " + label,
+      { account: account.id, service, tool: blocked.name },
+    );
+    return result;
+  }
+
+  if (!resources.length) {
+    const result = base(
+      "no_assets",
+      "action_needed",
+      "Google returned no " + label + " assets for " + account.email + ".",
+      "This is a successful check with an empty result, not an expired connection. Add or verify the asset inside Google, then check again.",
+    );
+    result.action = action("accounts", "no_assets", "Review " + account.email, {
+      account: account.id,
+      service,
+    });
+    return result;
+  }
+
+  const result = base(
+    "tool_disabled",
+    "action_needed",
+    "No " + label + " AI tool is turned on for " + account.email + ".",
+    "Turn on the " +
+      label +
+      " tools you need in Settings. Tool permissions are separate from OAuth consent and asset selection.",
+  );
+  result.action = action(
+    "tools",
+    "tool_disabled",
+    "Enable " + label + " tools for " + account.email,
+    {
+      account: account.id,
+      service,
+    },
+  );
+  return result;
+}
+
 /**
  * Pure reason mapping over a snapshot. Deterministic and independent of I/O so
  * coverage of each reason does not need Google or a database.
@@ -368,12 +607,12 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
 
   let resource = null as SnapshotAccount["resources"][number] | null;
   if (query.resource) {
-    const matches = account.resources.filter(
-      (candidate) =>
-        candidate.id === query.resource &&
-        (!effectiveService || candidate.service === effectiveService),
+    const pool = account.resources.filter(
+      (candidate) => !effectiveService || candidate.service === effectiveService,
     );
-    if (!matches.length) {
+    const matched = matchResource(pool, query.resource);
+    if (matched.ambiguous.length) return finish(ambiguousAsset(account, matched.ambiguous));
+    if (!matched.resource) {
       return finish(
         base(
           "unknown_reference",
@@ -383,24 +622,9 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
         ),
       );
     }
-    resource = matches[0]!;
+    resource = matched.resource;
     effectiveService = effectiveService || resource.service;
-    if (!resource.enabled) {
-      const result = base(
-        "asset_disabled",
-        "action_needed",
-        resource.name + " is discovered but not enabled for your AI tools.",
-        "Enable this asset for " + account.email + ". Discovery alone never enables an asset.",
-      );
-      result.resource = { id: resource.id, type: resource.type, name: resource.name };
-      result.action = action(
-        "assets",
-        "asset_disabled",
-        "Enable " + (resource.name || resource.id),
-        { account: account.id, service: resource.service, resource: resource.id },
-      );
-      return finish(result);
-    }
+    if (!resource.enabled) return finish(disabledAsset(account, resource));
   }
 
   if (toolDefinition) {
@@ -485,6 +709,13 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
       });
       return finish(result);
     }
+  }
+
+  if (effectiveService && !query.resource && !toolDefinition) {
+    const usable = account.tools.some(
+      (candidate) => candidate.service === effectiveService && candidate.available,
+    );
+    if (!usable) return finish(serviceGap(account, effectiveService));
   }
 
   const result = base(

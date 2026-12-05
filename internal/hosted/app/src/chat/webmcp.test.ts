@@ -191,5 +191,43 @@ describe("WebMCP access actions (#155)", () => {
     expect(registration.status).toBe("denied");
     expect(registration.names).toEqual([]);
     expect(() => registration.dispose()).not.toThrow();
+    return expect(registration.settled).resolves.toBe("denied");
+  });
+
+  it("reports denied and cleans up when the host rejects registration asynchronously", async () => {
+    const registered = new Map<string, unknown>();
+    const unregistered: string[] = [];
+    install({
+      registerTool(tool: { name: string }) {
+        registered.set(tool.name, tool);
+        return Promise.reject(new Error("WebMCP is not enabled"));
+      },
+      unregisterTool(name: string) {
+        unregistered.push(name);
+        registered.delete(name);
+      },
+    });
+    const registration = registerWebMcpAccessActions(deps());
+    // Optimistic until the host answers; the settled result is authoritative.
+    expect(registration.status).toBe("registered");
+    await expect(registration.settled).resolves.toBe("denied");
+    expect(registration.status).toBe("denied");
+    expect(registration.names).toEqual([]);
+    expect(unregistered).toEqual(["diagnose_google_access", "open_google_access_settings"]);
+    expect(registered.size).toBe(0);
+    expect(() => registration.dispose()).not.toThrow();
+  });
+
+  it("settles as registered when async registration resolves", async () => {
+    install({
+      registerTool() {
+        return Promise.resolve();
+      },
+      unregisterTool() {},
+    });
+    const registration = registerWebMcpAccessActions(deps());
+    await expect(registration.settled).resolves.toBe("registered");
+    expect(registration.status).toBe("registered");
+    registration.dispose();
   });
 });

@@ -40,9 +40,15 @@ export interface WebMcpDeps {
 export type WebMcpStatus = "registered" | "unsupported" | "denied";
 
 export interface WebMcpRegistration {
-  status: WebMcpStatus;
+  /**
+   * "registered" while optimistic; flips to "denied" if the host rejects a
+   * registration, synchronously or through a returned promise.
+   */
+  readonly status: WebMcpStatus;
   names: string[];
   dispose: () => void;
+  /** Resolves with the final status once every registerTool result settles. */
+  settled: Promise<WebMcpStatus>;
 }
 
 const QUERY_SCHEMA = {
@@ -78,9 +84,20 @@ function query(value: unknown): AccessQuery | null {
 export function registerWebMcpAccessActions(deps: WebMcpDeps): WebMcpRegistration {
   const context = modelContext();
   if (!context || typeof context.registerTool !== "function")
-    return { status: "unsupported", names: [], dispose: () => {} };
+    return {
+      status: "unsupported",
+      names: [],
+      dispose: () => {},
+      settled: Promise.resolve("unsupported"),
+    };
 
   const controller = new AbortController();
+  const names: string[] = [];
+  let denied = false;
+  let resolveSettled!: (status: WebMcpStatus) => void;
+  const settled = new Promise<WebMcpStatus>((resolve) => {
+    resolveSettled = resolve;
+  });
   const dispose = () => {
     try {
       controller.abort();
@@ -94,6 +111,17 @@ export function registerWebMcpAccessActions(deps: WebMcpDeps): WebMcpRegistratio
         /* older/cross-origin surfaces may not support this */
       }
     }
+  };
+  /** A denied or failed registration unregisters everything and reports it. */
+  const deny = () => {
+    if (denied) return;
+    denied = true;
+    try {
+      dispose();
+    } catch {
+      /* cleanup is best-effort */
+    }
+    names.length = 0;
   };
 
   const diagnose = async (input: unknown): Promise<AccessDiagnosis> => {
@@ -130,22 +158,49 @@ export function registerWebMcpAccessActions(deps: WebMcpDeps): WebMcpRegistratio
     },
   ];
 
-  const names = tools.map((tool) => tool.name);
+  // Abort after registration so a later dispose unregisters the same tools.
+  let pending = tools.length;
+  const settleOne = () => {
+    pending -= 1;
+    if (pending === 0) resolveSettled(denied ? "denied" : "registered");
+  };
   try {
     for (const tool of tools) {
-      const registered = context.registerTool(tool, { signal: controller.signal });
-      if (registered && typeof (registered as Promise<unknown>).catch === "function")
-        (registered as Promise<unknown>).catch(() => {
-          /* denial surfaces through the transport, never through the UI */
-        });
+      names.push(tool.name);
+      const returned = context.registerTool(tool, { signal: controller.signal });
+      if (returned && typeof (returned as Promise<unknown>).then === "function") {
+        // Some hosts deny asynchronously (permissions policy, trial gate).
+        void (returned as Promise<unknown>).then(
+          () => settleOne(),
+          () => {
+            deny();
+            settleOne();
+          },
+        );
+      } else settleOne();
     }
   } catch {
-    dispose();
-    return { status: "denied", names: [], dispose: () => {} };
+    deny();
+    while (pending > 0) settleOne();
+    return {
+      get status() {
+        return "denied" as const;
+      },
+      names,
+      dispose,
+      settled,
+    };
   }
   // Abort after registration so a later dispose unregisters the same tools.
-  if (controller.signal.aborted) return { status: "denied", names: [], dispose: () => {} };
-  return { status: "registered", names, dispose };
+  if (controller.signal.aborted) deny();
+  return {
+    get status() {
+      return denied ? ("denied" as const) : ("registered" as const);
+    },
+    names,
+    dispose,
+    settled,
+  };
 }
 
 export function webMcpSupported(): boolean {
