@@ -331,3 +331,39 @@ func TestSignedNativeGA4ReadsUseExistingHandlersAndGuardedProperty(t *testing.T)
 		t.Fatalf("native calls=%d, want 2", calls.Load())
 	}
 }
+
+func TestNativeDestructiveHintsNeverWeakenBindingPolicy(t *testing.T) {
+	catalog := NativeToolCatalog(cmd.HostedExistingToolCatalog())
+	checked := 0
+
+	for _, description := range catalog {
+		if !description.Destructive {
+			continue
+		}
+
+		encoded, err := json.Marshal(description.Tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var tool struct {
+			Annotations struct {
+				DestructiveHint *bool `json:"destructiveHint"`
+			} `json:"annotations"`
+		}
+
+		if err := json.Unmarshal(encoded, &tool); err != nil {
+			t.Fatal(err)
+		}
+
+		if tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
+			t.Fatalf("runner-destructive tool %s lost its destructive hint", description.Name)
+		}
+
+		checked++
+	}
+
+	if checked == 0 {
+		t.Fatal("expected runner-destructive tools")
+	}
+}

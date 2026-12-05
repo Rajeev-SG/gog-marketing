@@ -5,6 +5,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -37,6 +38,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -80,6 +82,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -117,6 +120,7 @@
     "resource_type": "calendar",
     "resource_argument": "calendar_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -181,6 +185,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -232,6 +237,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -274,6 +280,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -347,6 +354,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -374,6 +382,7 @@
     "resource_type": "account",
     "resource_argument": "account",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -413,6 +422,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -454,6 +464,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -477,6 +488,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -505,6 +517,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -533,6 +546,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -561,6 +575,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -635,6 +650,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -663,6 +679,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -690,6 +707,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -720,6 +738,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -750,6 +769,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -780,6 +800,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -807,6 +828,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -837,6 +859,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -870,6 +893,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -903,6 +927,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -942,6 +967,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -969,6 +995,7 @@
     "resource_type": "site",
     "resource_argument": "site_url",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -999,6 +1026,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1056,6 +1084,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1087,6 +1116,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1118,6 +1148,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1183,6 +1214,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1225,10 +1257,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1268,6 +1301,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1311,6 +1345,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1343,10 +1378,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1375,10 +1411,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1415,6 +1452,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -1447,6 +1485,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1490,6 +1529,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1522,6 +1562,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1565,6 +1606,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1597,6 +1639,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1644,6 +1687,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1680,6 +1724,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1713,6 +1758,7 @@
     "resource_type": "account",
     "resource_argument": "account_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1740,6 +1786,7 @@
     "resource_type": "account",
     "resource_argument": "account_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1776,6 +1823,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1803,6 +1851,7 @@
     "resource_type": "account",
     "resource_argument": "account_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -1834,6 +1883,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -1865,6 +1915,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -1892,6 +1943,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1928,6 +1980,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -1958,6 +2011,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -1989,6 +2043,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2023,6 +2078,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2053,6 +2109,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2083,6 +2140,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2113,10 +2171,11 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -2149,6 +2208,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2188,6 +2248,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2221,6 +2282,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2255,6 +2317,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2292,6 +2355,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2325,6 +2389,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2364,6 +2429,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2397,6 +2463,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2431,6 +2498,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2468,6 +2536,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2501,6 +2570,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2540,6 +2610,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2573,6 +2644,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2607,6 +2679,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2644,6 +2717,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2677,6 +2751,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2713,6 +2788,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2743,6 +2819,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2773,6 +2850,7 @@
     "resource_type": "container",
     "resource_argument": "container_path",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2807,6 +2885,7 @@
     "resource_type": "project",
     "resource_argument": "project",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2837,6 +2916,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2864,6 +2944,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2897,6 +2978,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -2935,6 +3017,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -2962,6 +3045,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3030,6 +3114,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3060,6 +3145,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3093,6 +3179,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3152,6 +3239,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3197,6 +3285,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3227,6 +3316,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3257,6 +3347,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3287,6 +3378,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3314,6 +3406,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3341,6 +3434,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3371,6 +3465,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3398,6 +3493,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3437,6 +3533,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3478,6 +3575,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3509,6 +3607,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3540,6 +3639,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3579,6 +3679,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3610,6 +3711,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3651,6 +3753,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3682,6 +3785,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3713,6 +3817,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3752,6 +3857,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3783,6 +3889,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3824,6 +3931,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3855,6 +3963,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3886,6 +3995,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -3925,10 +4035,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -3956,6 +4067,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -3997,6 +4109,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4028,6 +4141,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4059,6 +4173,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4098,10 +4213,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -4129,6 +4245,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4170,6 +4287,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4201,6 +4319,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4232,6 +4351,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4271,6 +4391,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4302,6 +4423,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4329,10 +4451,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -4373,6 +4496,7 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4401,6 +4525,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4433,6 +4558,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4465,6 +4591,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4493,6 +4620,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4569,6 +4697,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4655,6 +4784,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4683,6 +4813,7 @@
     "resource_type": "calendar",
     "resource_argument": "calendar_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4713,6 +4844,7 @@
     "resource_type": "calendar",
     "resource_argument": "calendar_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4785,6 +4917,7 @@
     "resource_type": "calendar",
     "resource_argument": "calendar_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4867,6 +5000,7 @@
     "resource_type": "calendar",
     "resource_argument": "calendar_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -4907,6 +5041,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4957,6 +5092,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -4993,6 +5129,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5023,6 +5160,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5053,6 +5191,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5080,6 +5219,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5118,6 +5258,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5159,6 +5300,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5191,6 +5333,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5219,6 +5362,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5255,10 +5399,11 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -5283,6 +5428,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5321,6 +5467,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5348,6 +5495,7 @@
     "resource_type": "file",
     "resource_argument": "site_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5378,6 +5526,7 @@
     "resource_type": "file",
     "resource_argument": "site_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5405,6 +5554,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5432,6 +5582,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5468,10 +5619,11 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -5501,6 +5653,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5539,6 +5692,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5569,6 +5723,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5670,6 +5825,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5708,6 +5864,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5741,6 +5898,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5768,6 +5926,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5795,6 +5954,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5822,6 +5982,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5849,6 +6010,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5890,6 +6052,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -5931,6 +6094,7 @@
     "resource_type": "file",
     "resource_argument": "parent_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -5961,10 +6125,11 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -5991,6 +6156,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6021,10 +6187,11 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -6059,6 +6226,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6089,10 +6257,11 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -6130,10 +6299,11 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -6164,6 +6334,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6202,6 +6373,7 @@
     "resource_type": "account",
     "resource_argument": "account",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6243,6 +6415,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6281,6 +6454,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6308,6 +6482,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6338,6 +6513,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6385,6 +6561,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6412,6 +6589,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6457,6 +6635,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6505,6 +6684,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6532,6 +6712,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6564,6 +6745,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6598,6 +6780,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6625,6 +6808,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6648,6 +6832,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -6675,6 +6860,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6717,6 +6903,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6747,6 +6934,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6782,6 +6970,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6815,6 +7004,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6845,6 +7035,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6892,6 +7083,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6919,6 +7111,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6946,6 +7139,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -6973,6 +7167,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7000,6 +7195,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7027,6 +7223,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7054,6 +7251,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7081,6 +7279,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7108,6 +7307,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7135,6 +7335,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7162,6 +7363,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7189,6 +7391,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7234,6 +7437,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7267,6 +7471,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7297,6 +7502,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7327,6 +7533,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7357,6 +7564,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7387,6 +7595,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -7440,6 +7649,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7494,6 +7704,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7527,10 +7738,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -7563,6 +7775,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7615,6 +7828,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7669,6 +7883,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7696,10 +7911,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -7738,6 +7954,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7779,6 +7996,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7817,6 +8035,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7855,6 +8074,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7897,6 +8117,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7945,6 +8166,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -7986,6 +8208,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8031,6 +8254,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8072,6 +8296,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8113,6 +8338,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8146,6 +8372,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8179,6 +8406,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8215,6 +8443,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8253,6 +8482,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8289,6 +8519,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8327,6 +8558,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8363,6 +8595,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8399,6 +8632,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8437,6 +8671,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8555,6 +8790,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8610,6 +8846,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8668,6 +8905,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8703,6 +8941,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8733,6 +8972,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8768,6 +9008,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8808,6 +9049,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8838,6 +9080,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8876,6 +9119,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8906,6 +9150,7 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -8933,6 +9178,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8966,6 +9212,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -8996,6 +9243,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9026,6 +9274,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9059,6 +9308,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9089,6 +9339,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9126,6 +9377,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9159,6 +9411,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9192,6 +9445,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9225,6 +9479,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9258,6 +9513,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9288,6 +9544,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9325,6 +9582,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9358,6 +9616,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9391,6 +9650,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9418,6 +9678,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9445,6 +9706,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9472,6 +9734,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9499,6 +9762,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9526,6 +9790,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9558,6 +9823,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9588,6 +9854,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9618,6 +9885,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9648,6 +9916,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9678,6 +9947,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9711,6 +9981,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -9741,10 +10012,11 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -9776,6 +10048,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9806,6 +10079,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9844,6 +10118,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9882,6 +10157,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9915,6 +10191,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9951,6 +10228,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -9981,6 +10259,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10014,6 +10293,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10054,6 +10334,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10089,6 +10370,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10116,6 +10398,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10149,6 +10432,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10196,6 +10480,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10228,6 +10513,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10260,10 +10546,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10315,6 +10602,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10357,6 +10645,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10395,6 +10684,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10433,10 +10723,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10465,6 +10756,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10568,6 +10860,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10619,6 +10912,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10667,6 +10961,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10711,6 +11006,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10766,6 +11062,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10796,6 +11093,7 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10829,6 +11127,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10856,6 +11155,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -10883,6 +11183,7 @@
     "resource_type": "file",
     "resource_argument": "parent_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -10913,10 +11214,11 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10960,10 +11262,11 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10990,6 +11293,7 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11017,10 +11321,11 @@
     "resource_type": "file",
     "resource_argument": "file_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -11059,10 +11364,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -11095,6 +11401,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11137,6 +11444,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11167,6 +11475,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11203,6 +11512,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11256,6 +11566,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11308,6 +11619,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11341,6 +11653,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11377,6 +11690,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11430,6 +11744,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11489,6 +11804,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11522,6 +11838,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11559,6 +11876,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11610,6 +11928,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11649,6 +11968,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11716,6 +12036,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -11743,6 +12064,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11779,6 +12101,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11839,6 +12162,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -11875,6 +12199,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -11955,6 +12280,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12035,6 +12361,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12070,6 +12397,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12114,6 +12442,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12153,6 +12482,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12196,10 +12526,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -12248,6 +12579,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12283,6 +12615,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12327,6 +12660,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12366,6 +12700,7 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12418,6 +12753,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12448,6 +12784,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12478,6 +12815,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12511,6 +12849,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12541,6 +12880,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12574,6 +12914,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12605,6 +12946,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12639,6 +12981,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12681,6 +13024,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12714,10 +13058,11 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -12753,6 +13098,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12792,6 +13138,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12828,10 +13175,11 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -12858,6 +13206,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12900,6 +13249,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12933,6 +13283,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -12976,6 +13327,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13012,6 +13364,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -13045,6 +13398,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13081,6 +13435,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13114,6 +13469,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13144,6 +13500,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13174,6 +13531,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13207,6 +13565,7 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
@@ -13249,6 +13608,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -13281,6 +13641,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,
@@ -13308,6 +13669,7 @@
     "resource_type": "",
     "resource_argument": "",
     "write": false,
+    "destructive": false,
     "tool": {
       "annotations": {
         "readOnlyHint": true,

@@ -34,8 +34,12 @@ the normal journey.
 - Never reimplement upstream commands; the product UI is a layer over the
   typed gog engine.
 - Consent is the default access decision. Connecting an account makes every
-  audit-free service the account shared on Google's screen available to AI
-  apps, including new assets, without a second per-asset or per-tool switch.
+  non-destructive tool for the audit-free services it shared on Google's
+  screen available to AI apps, including new assets, without a second
+  per-asset or per-tool switch.
+- Every public MCP write requires a first-party exact-argument approval before
+  anything reaches Google. Destructive tools additionally need an explicit
+  Advanced permission and are off by default.
 - Request/enable only audit-free scopes, and only services the user consented
   to on Google's screen. Google's own account permissions bound what the
   agent can reach.

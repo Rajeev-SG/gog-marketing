@@ -169,8 +169,16 @@ function AccountCard({ connection }: { connection: Connection }) {
             ? "This account uses the exact assets and tools you chose."
             : mode === "read-only"
               ? "Every read tool for the services this account shared is available. Changes are off."
-              : "Every tool for the services this account shared is available. Your AI app asks before a change."}
+              : "Every tool for the services this account shared is available. Your AI app asks before a change, and every write still needs your approval here."}
         </p>
+        {mode !== "read-only" && (
+          <Checkbox
+            isSelected={connection.allowDestructive ?? false}
+            onChange={(on) => void ws.setAllowDestructive(connection, on)}
+          >
+            Allow delete, replace and publish tools
+          </Checkbox>
+        )}
         <div className="card-actions">
           <LinkButton href={`/settings/data?account=${account}`}>Choose assets</LinkButton>
           <LinkButton href={`/settings/tools?account=${account}`}>Choose tools</LinkButton>

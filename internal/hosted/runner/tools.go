@@ -58,7 +58,11 @@ type NativeToolDescription struct {
 	ResourceType     string `json:"resource_type"`
 	ResourceArgument string `json:"resource_argument"`
 	Write            bool   `json:"write"`
-	Tool             any    `json:"tool"`
+	// Destructive is the shared runner policy classification used for
+	// destructive permission and approval. It is not inferred from the tool
+	// name or MCP annotations.
+	Destructive bool `json:"destructive"`
+	Tool        any  `json:"tool"`
 }
 
 func NativeToolCatalog(tools []native.Tool) []NativeToolDescription {
@@ -74,9 +78,12 @@ func NativeToolCatalog(tools []native.Tool) []NativeToolDescription {
 		if binding.ResourceArgument != "" && !slices.Contains(tool.Tool.InputSchema.Required, binding.ResourceArgument) {
 			tool.Tool.InputSchema.Required = append(tool.Tool.InputSchema.Required, binding.ResourceArgument)
 		}
+		destructive := binding.destructive
+		tool.Tool.Annotations.DestructiveHint = &destructive
 		catalog = append(catalog, NativeToolDescription{
 			Name: binding.Name, Service: binding.Service, ResourceType: binding.ResourceType,
-			ResourceArgument: binding.ResourceArgument, Write: binding.Write, Tool: tool.Tool,
+			ResourceArgument: binding.ResourceArgument, Write: binding.Write,
+			Destructive: binding.destructive, Tool: tool.Tool,
 		})
 	}
 

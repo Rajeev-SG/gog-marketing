@@ -2,20 +2,39 @@ import { describe, expect, it } from "vitest";
 import catalog from "./tool-catalog.generated.json";
 
 describe("MCP tool annotations", () => {
-  it("marks only delete, replace and publish operations destructive", () => {
-    const destructive =
-      /(_delete|_replace|_publish|_trash|_clear|_remove_public|_revoke|_purge|_overwrite)/;
+  it("never weakens a runner-destructive tool's hint", () => {
     for (const entry of catalog) {
-      const annotations = entry.tool.annotations;
-      if (entry.write) expect(annotations.readOnlyHint).toBe(false);
-      expect(annotations.destructiveHint).toBe(entry.write && destructive.test(entry.name));
+      if (entry.write) expect(entry.tool.annotations.readOnlyHint).toBe(false);
+      // Hints are advisory. The shared runner binding decides destructive
+      // permission; the hint must never contradict it.
+      if (entry.destructive) expect(entry.tool.annotations.destructiveHint).toBe(true);
+    }
+  });
+
+  it("covers sharing, script execution and argument-dependent replacement", () => {
+    for (const name of [
+      "drive_share",
+      "drive_unshare",
+      "appscript_run",
+      "appscript_push",
+      "drive_bulk_update_role",
+      "analytics_retention_update",
+      "tagmanager_versions_publish",
+    ]) {
+      const entry = catalog.find((candidate) => candidate.name === name);
+      expect(entry, name).toBeDefined();
+      expect(entry!.destructive, name).toBe(true);
+      expect(entry!.tool.annotations.destructiveHint, name).toBe(true);
     }
   });
 
   it("keeps additive writes non-destructive", () => {
-    for (const name of ["docs_write", "tasks_add", "sheets_append_rows", "calendar_event_create"]) {
+    for (const name of ["tasks_add", "calendar_event_create", "docs_write"]) {
       const entry = catalog.find((candidate) => candidate.name === name);
-      if (entry) expect(entry.tool.annotations.destructiveHint).toBe(false);
+      if (entry) {
+        expect(entry.destructive, name).toBe(false);
+        expect(entry.tool.annotations.destructiveHint, name).toBe(false);
+      }
     }
   });
 });

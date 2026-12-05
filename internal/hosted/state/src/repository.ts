@@ -115,6 +115,7 @@ export class HostedRepository {
       displayName,
       grantedScopesJson,
       accessMode: "custom",
+      allowDestructive: false,
       status: "active",
       lastError: "",
       lastValidatedAt: null,
@@ -240,6 +241,21 @@ export class HostedRepository {
   }
 
   /** Change how much a connection exposes. Only explicit owner action calls this. */
+  /** Explicit Advanced permission; never implied by a direct access mode. */
+  async updateConnectionDestructivePermission(
+    tenantId: string,
+    connectionId: string,
+    allowDestructive: boolean,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    await this.db
+      .prepare(
+        "UPDATE hosted_google_connections SET allow_destructive = ?3, updated_at = ?4 WHERE id = ?1 AND tenant_id = ?2",
+      )
+      .bind(connectionId, tenantId, allowDestructive ? 1 : 0, now)
+      .run();
+  }
+
   async updateConnectionAccessMode(
     tenantId: string,
     connectionId: string,
@@ -251,26 +267,6 @@ export class HostedRepository {
         "UPDATE hosted_google_connections SET access_mode = ?3, updated_at = ?4 WHERE id = ?1 AND tenant_id = ?2",
       )
       .bind(connectionId, tenantId, accessMode, now)
-      .run();
-  }
-
-  /**
-   * Opting into "everything" confirms every asset the account can already
-   * reach. It never changes Google scopes; it only records the user's choice
-   * so switching back to Custom starts from everything enabled.
-   */
-  async setAllResourceGrantsEnabled(
-    tenantId: string,
-    connectionId: string,
-    enabled: boolean,
-  ): Promise<void> {
-    const now = new Date().toISOString();
-    await this.db
-      .prepare(
-        `UPDATE hosted_resource_grants SET enabled = ?3, updated_at = ?4
-         WHERE tenant_id = ?1 AND connection_id = ?2 AND enabled != ?3`,
-      )
-      .bind(tenantId, connectionId, enabled ? 1 : 0, now)
       .run();
   }
 
@@ -1103,6 +1099,7 @@ function mapConnection(row: Record<string, unknown>): GoogleConnection {
     discoveryDetail: String(row.discovery_detail ?? ""),
     discoveryCheckedAt: row.discovery_checked_at ? String(row.discovery_checked_at) : null,
     accessMode: accessModeValue(row.access_mode),
+    allowDestructive: Number(row.allow_destructive ?? 0) === 1,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

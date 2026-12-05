@@ -74,6 +74,48 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
     expect(connectBodies[0]).toMatchObject({ connectionId: "conn-all", mode: "all" });
   });
 
+  test("custom Share it keeps custom and re-requests only the missing services", async ({
+    page,
+  }) => {
+    const connectBodies: unknown[] = [];
+    await openHome(
+      page,
+      {
+        connections: [
+          connection({
+            id: "conn-custom",
+            accessMode: "custom",
+            services: ["Google Analytics 4"],
+            grantedScopes: [
+              "openid",
+              "https://www.googleapis.com/auth/analytics.readonly",
+              "https://www.googleapis.com/auth/analytics.edit",
+            ],
+          }),
+        ],
+      },
+      {
+        toolsEnabled: true,
+        path: "/?google=connected&connection=conn-custom",
+        connectBodies,
+      },
+    );
+    await page.getByRole("button", { name: "Share it" }).click();
+    await expect.poll(() => connectBodies.length).toBe(1);
+    const body = connectBodies[0] as {
+      mode: string;
+      services: string[];
+      writeServices: string[];
+      connectionId: string;
+    };
+    expect(body.mode).toBe("custom");
+    expect(body.connectionId).toBe("conn-custom");
+    expect(body.services).toContain("analytics");
+    expect(body.services).toContain("tagmanager");
+    expect(body.services).not.toContain("chat");
+    expect(body.writeServices).toEqual(["analytics"]);
+  });
+
   test("an existing custom account keeps its choices until the owner opts in", async ({ page }) => {
     const posts: string[] = [];
     await openHome(
@@ -113,19 +155,22 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
       {
         connections: [
           connection({
-            id: "conn-readonly",
-            accessMode: "read-only",
+            id: "conn-all-advanced",
+            accessMode: "all",
             services: ["Google Analytics 4"],
           }),
         ],
       },
       { toolsEnabled: true, path: "/settings/accounts" },
     );
-    await expect(page.getByText(/Read-only · 1 service shared/)).toBeVisible();
+    await expect(page.getByText(/Everything shared · 1 service shared/)).toBeVisible();
     await page.getByRole("button", { name: /Advanced/ }).click();
     await expect(page.getByRole("link", { name: "Choose assets" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Choose tools" })).toBeVisible();
     await expect(page.getByText(/Not available: Gmail, full Drive/)).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", { name: "Allow delete, replace and publish tools" }),
+    ).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
   });
 

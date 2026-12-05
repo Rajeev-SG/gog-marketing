@@ -78,6 +78,7 @@ for (const migration of [
   "0005_tool_grants.sql",
   "0006_picker_sessions.sql",
   "0007_chat_threads.sql",
+  "0008_mcp_action_approvals.sql",
   "0009_access_mode.sql",
 ]) {
   const sql = await readFile(join(migrationRoot, migration), "utf8");

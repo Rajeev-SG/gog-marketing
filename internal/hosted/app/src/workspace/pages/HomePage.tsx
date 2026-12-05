@@ -14,6 +14,7 @@ import {
   enabledCount,
   plural,
   requestConnection,
+  serviceKey,
   serviceOverview,
   setupStep,
   unsharedServices,
@@ -86,10 +87,24 @@ export function HomePage() {
   const shareMissing = async () => {
     if (!completed) return;
     try {
-      const url = await requestConnection({
-        connectionId: completed.id,
-        mode: completedMode === "custom" ? "all" : completedMode,
-      });
+      let init;
+      if (completedMode === "custom") {
+        // Ask only for the missing services and keep the existing ones. Writes
+        // are re-requested only where the account already had them, so an
+        // earlier write opt-out is preserved.
+        const shared = (completed.services ?? [])
+          .map(serviceKey)
+          .filter((key): key is string => Boolean(key));
+        const granted = new Set(completed.grantedScopes ?? []);
+        const services = [...new Set([...shared, ...missing])];
+        const writeServices = shared.filter((key) =>
+          HOSTED_SERVICES[key]!.writeScopes.every((scope) => granted.has(scope)),
+        );
+        init = { connectionId: completed.id, mode: "custom" as const, services, writeServices };
+      } else {
+        init = { connectionId: completed.id, mode: completedMode };
+      }
+      const url = await requestConnection(init);
       window.location.assign(url);
     } catch (error) {
       ws.setNotice({
@@ -129,7 +144,7 @@ export function HomePage() {
             </h2>
             <p>
               {completedReady
-                ? `${completed.email || "This account"} is connected. Everything this account can reach is available, including new assets.`
+                ? `${completed.email || "This account"} is connected. Every service it shared is available, including new assets. Google still decides which files and resources it can reach; Drive files must be picked or app-created.`
                 : "No tools are available to connected AI apps until you choose data."}
             </p>
             {missing.length > 0 && (

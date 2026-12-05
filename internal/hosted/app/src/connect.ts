@@ -209,6 +209,7 @@ export interface ConnectionView {
   displayName: string;
   grantedScopes: string[];
   accessMode: AccessMode;
+  allowDestructive: boolean;
   status: GoogleConnection["status"];
   lastError: string;
   lastValidatedAt: string | null;
@@ -413,6 +414,7 @@ function viewFor(connection: GoogleConnection): ConnectionView {
     displayName: connection.displayName,
     grantedScopes,
     accessMode: connection.accessMode,
+    allowDestructive: connection.allowDestructive,
     status: connection.status,
     lastError: connection.lastError,
     lastValidatedAt: connection.lastValidatedAt,
@@ -1149,8 +1151,8 @@ async function discoverWithPersistedIdentity(
 /**
  * Explicit owner choice from Advanced. It never changes Google scopes: the
  * token keeps whatever was granted, and the catalogue starts or stops exposing
- * tools for those services. "all" records every existing asset as enabled so a
- * later return to Custom starts from the same choice.
+ * tools for those services. It must not rewrite saved Custom asset or tool
+ * grants, so switching All -> Custom preserves the owner's earlier opt-outs.
  */
 export async function setConnectionAccessMode(
   repo: HostedRepository,
@@ -1163,8 +1165,6 @@ export async function setConnectionAccessMode(
   if (!isAccessMode(body.mode)) throw new ConnectError("invalid_request", 400);
   if (body.mode === connection.accessMode) return viewFor(connection);
   await repo.updateConnectionAccessMode(session.tenantId, connection.id, body.mode);
-  if (body.mode === "all")
-    await repo.setAllResourceGrantsEnabled(session.tenantId, connection.id, true);
   try {
     await repo.appendAudit({
       id: crypto.randomUUID(),
@@ -1176,6 +1176,44 @@ export async function setConnectionAccessMode(
       detailJson: JSON.stringify({
         operation: "access_mode",
         mode: body.mode,
+        error: "none",
+      }),
+      latencyMs: null,
+    });
+  } catch {
+    // Persistence is authoritative; audit failure must not undo the choice.
+  }
+  const updated = await repo.getConnection(session.tenantId, connection.id);
+  return viewFor(updated ?? connection);
+}
+
+/** Destructive permission is a separate explicit Advanced choice. */
+export async function setConnectionDestructivePermission(
+  repo: HostedRepository,
+  session: ConnectSession,
+  connectionId: string,
+  body: { allowDestructive?: unknown },
+): Promise<ConnectionView> {
+  const connection = await repo.getConnection(session.tenantId, connectionId);
+  if (!connection) throw new ConnectError("connection_not_found", 404);
+  if (typeof body.allowDestructive !== "boolean") throw new ConnectError("invalid_request", 400);
+  if (body.allowDestructive === connection.allowDestructive) return viewFor(connection);
+  await repo.updateConnectionDestructivePermission(
+    session.tenantId,
+    connection.id,
+    body.allowDestructive,
+  );
+  try {
+    await repo.appendAudit({
+      id: crypto.randomUUID(),
+      tenantId: session.tenantId,
+      connectionId: connection.id,
+      actorClerkUserId: session.userId,
+      action: "google.access.destructive",
+      result: "allow",
+      detailJson: JSON.stringify({
+        operation: "access_destructive",
+        allow_destructive: body.allowDestructive,
         error: "none",
       }),
       latencyMs: null,

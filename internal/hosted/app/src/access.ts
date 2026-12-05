@@ -4,7 +4,15 @@
  * Custom keeps the explicit grant layer.
  */
 import { HOSTED_SERVICES } from "./scopes.js";
-import type { GoogleConnection } from "../../state/src/types.js";
+import type { GoogleConnection, ResourceGrant, ToolGrant } from "../../state/src/types.js";
+
+/** Minimal catalogue shape shared by MCP policy and access diagnosis. */
+export interface ToolPermissionDefinition {
+  service: string;
+  write: boolean;
+  destructive: boolean;
+  resource_type: string;
+}
 
 export function grantedScopesFor(connection: GoogleConnection): string[] {
   try {
@@ -26,6 +34,7 @@ export function modeAllowsTool(
   connection: GoogleConnection,
   service: string,
   write: boolean,
+  destructive = false,
 ): boolean {
   if (connection.accessMode === "custom") return false;
   if (!serviceConsented(connection, service)) return false;
@@ -35,5 +44,54 @@ export function modeAllowsTool(
   const writeScopes = HOSTED_SERVICES[service]?.writeScopes ?? [];
   if (write && !writeScopes.every((scope) => grantedScopesFor(connection).includes(scope)))
     return false;
+  // Destructive permission is explicit; All never implies it.
+  if (destructive && !connection.allowDestructive) return false;
   return true;
+}
+
+/** An enabled Picker-selected or app-created file grant for this service. */
+export function hasSelectedFile(
+  resources: readonly Pick<ResourceGrant, "service" | "resourceType" | "enabled">[],
+  service: string,
+): boolean {
+  return resources.some(
+    (resource) =>
+      resource.enabled && resource.service === service && resource.resourceType === "file",
+  );
+}
+
+/**
+ * Effective direct-mode permission, including file's selected-file boundary.
+ * `file` tools still need a real Picker/app-created grant for that service;
+ * the server never synthesizes an enabled grant from a caller-supplied ID.
+ */
+export function directToolPermission(
+  connection: GoogleConnection,
+  definition: ToolPermissionDefinition,
+  resources: readonly Pick<ResourceGrant, "service" | "resourceType" | "enabled">[],
+): boolean {
+  if (!modeAllowsTool(connection, definition.service, definition.write, definition.destructive))
+    return false;
+  if (definition.resource_type === "file" && !hasSelectedFile(resources, definition.service))
+    return false;
+  return true;
+}
+
+/** The direct-mode implicit grant used by MCP execution and diagnostics. */
+export function effectiveDirectGrant(
+  connection: GoogleConnection,
+  definition: ToolPermissionDefinition,
+): ToolGrant | null {
+  if (!modeAllowsTool(connection, definition.service, definition.write, definition.destructive))
+    return null;
+  return {
+    tenantId: connection.tenantId,
+    connectionId: connection.id,
+    service: definition.service,
+    toolName: "",
+    enabled: true,
+    allowDestructive: connection.allowDestructive && definition.destructive,
+    allowBillable: false,
+    updatedAt: connection.updatedAt,
+  };
 }

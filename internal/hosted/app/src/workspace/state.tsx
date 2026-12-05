@@ -68,6 +68,7 @@ interface WorkspaceValue {
     action: "refresh" | "discover" | "disconnect",
   ) => Promise<void>;
   setAccessMode: (connection: Connection, mode: "all" | "read-only" | "custom") => Promise<void>;
+  setAllowDestructive: (connection: Connection, allow: boolean) => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
@@ -410,6 +411,35 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [reload, reloadActivity],
   );
 
+  const setAllowDestructive = useCallback(
+    async (connection: Connection, allow: boolean) => {
+      setNotice(null);
+      try {
+        const response = await postJson(
+          `/api/google/connections/${encodeURIComponent(connection.id)}/access`,
+          { allowDestructive: allow },
+        );
+        if (!response.ok)
+          throw new Error(await errorMessage(response, "Could not change destructive access."));
+        if (await reload()) {
+          setNotice({
+            tone: "success",
+            text: allow
+              ? "This account may now run delete, replace and publish tools after you approve each change."
+              : "Delete, replace and publish tools are off for this account.",
+          });
+        }
+        void reloadActivity();
+      } catch (error) {
+        setNotice({
+          tone: "error",
+          text: error instanceof Error ? error.message : "Could not change destructive access.",
+        });
+      }
+    },
+    [reload, reloadActivity],
+  );
+
   const attention = useMemo(
     () =>
       loadState === "ready" && catalogsSettled && activityState !== "loading"
@@ -442,6 +472,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     saving,
     runAction,
     setAccessMode,
+    setAllowDestructive,
     toolCatalogs,
     activity,
     activityState,

@@ -28,7 +28,7 @@ import {
   type ConnectSession,
 } from "./connect.js";
 import { EXECUTABLE_TOOLS } from "./tool-permissions.js";
-import { modeAllowsTool, serviceConsented } from "./access.js";
+import { directToolPermission, effectiveDirectGrant } from "./access.js";
 import { HostedRepository } from "../../state/src/repository.js";
 import type {
   GoogleConnection,
@@ -429,16 +429,17 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
   };
   for (const connection of await repo.listConnections(tenant.id)) {
     if (connection.status !== "active") continue;
+    const resources = await repo.listResourceGrants(tenant.id, connection.id);
     if (connection.accessMode !== "custom") {
       // Approved default: consent, not a second grant layer, decides what the
-      // agent can call. Google still enforces the account's own permissions.
+      // agent can call. File tools still need a selected/app-created grant,
+      // and destructive tools need the explicit Advanced permission.
       for (const definition of EXECUTABLE_TOOLS) {
-        if (!modeAllowsTool(connection, definition.service, definition.write)) continue;
+        if (!directToolPermission(connection, definition, resources)) continue;
         add(definition.name, connection.id);
       }
       continue;
     }
-    const resources = await repo.listResourceGrants(tenant.id, connection.id);
     for (const grant of await repo.listToolGrants(tenant.id, connection.id)) {
       const definition = EXECUTABLE_TOOLS.find(
         (entry) => entry.name === grant.toolName && entry.service === grant.service,
@@ -490,24 +491,16 @@ function effectiveToolGrant(
   service: string,
   toolName: string,
   stored: ToolGrant[],
-  write: boolean,
+  definition: { write: boolean; destructive: boolean },
 ): ToolGrant | null {
   if (connection.accessMode !== "custom") {
-    if (!serviceConsented(connection, service)) return null;
-    if (connection.accessMode === "read-only" && write) return null;
-    if (!modeAllowsTool(connection, service, write)) return null;
-    return {
-      tenantId: connection.tenantId,
-      connectionId: connection.id,
+    const grant = effectiveDirectGrant(connection, {
       service,
-      toolName,
-      enabled: true,
-      // Owner chose everything; destructive work still needs the AI app's
-      // confirmation and the runner's own guards.
-      allowDestructive: connection.accessMode === "all",
-      allowBillable: false,
-      updatedAt: connection.updatedAt,
-    };
+      write: definition.write,
+      destructive: definition.destructive,
+      resource_type: "",
+    });
+    return grant ? { ...grant, toolName } : null;
   }
   return (
     stored.find(
@@ -651,14 +644,18 @@ async function resolveGrantedResource(
   );
   const write = definition?.write === true;
   const storedGrant = async (connection: GoogleConnection) => {
+    const definitionInfo = {
+      write,
+      destructive: definition?.destructive === true,
+    };
     if (connection.accessMode !== "custom")
-      return effectiveToolGrant(connection, mapping.service, toolName, [], write);
+      return effectiveToolGrant(connection, mapping.service, toolName, [], definitionInfo);
     return effectiveToolGrant(
       connection,
       mapping.service,
       toolName,
       await repo.listToolGrants(tenantId, connection.id),
-      write,
+      definitionInfo,
     );
   };
   if (mapping.resourceType === "") {
@@ -693,7 +690,7 @@ async function resolveGrantedResource(
     if (!toolGrant) return { kind: "deny", reason: "grant_denied" };
     // Direct modes hand the caller's resource ID to Google, which enforces the
     // account's own access. Custom keeps the explicit asset grant.
-    if (connection.accessMode !== "custom") {
+    if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
       return { kind: "ok", connection, grant: null, toolGrant };
     }
     const grant = (await repo.listResourceGrants(tenantId, connection.id)).find(matches);
@@ -710,11 +707,12 @@ async function resolveGrantedResource(
     if (connection.status !== "active") continue;
     const toolGrant = await storedGrant(connection);
     if (!toolGrant) continue;
-    if (connection.accessMode !== "custom") {
+    const connectionResources = await repo.listResourceGrants(tenantId, connection.id);
+    if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
       candidates.push({ connection, grant: null, toolGrant });
       continue;
     }
-    for (const grant of await repo.listResourceGrants(tenantId, connection.id)) {
+    for (const grant of connectionResources) {
       if (grant.enabled && matches(grant)) candidates.push({ connection, grant, toolGrant });
     }
   }
@@ -1113,6 +1111,9 @@ export async function handleToolCall(
         toolName: name,
         args,
         now: configuredNow(env),
+        // Consent can auto-enable every write in a direct mode; each one
+        // still needs the owner's exact one-use browser approval.
+        gateAllWrites: resolved.connection.accessMode !== "custom",
       });
     } catch {
       await writeToolAudit(

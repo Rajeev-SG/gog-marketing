@@ -25,9 +25,7 @@ describe("access mode migration", () => {
       "[]",
     );
     expect(connection.accessMode).toBe("custom");
-
-    await repo.updateConnectionAccessMode(tenant.id, connection.id, "all");
-    expect((await repo.getConnection(tenant.id, connection.id))!.accessMode).toBe("all");
+    expect(connection.allowDestructive).toBe(false);
 
     await repo.upsertResourceGrant(
       tenant.id,
@@ -39,8 +37,22 @@ describe("access mode migration", () => {
       false,
       "{}",
     );
-    await repo.setAllResourceGrantsEnabled(tenant.id, connection.id, true);
-    expect((await repo.listResourceGrants(tenant.id, connection.id))[0]!.enabled).toBe(true);
+    await repo.saveToolGrants(tenant.id, connection.id, [
+      {
+        service: "analytics",
+        toolName: "analytics_report",
+        enabled: false,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+
+    // All -> Custom must leave the owner's earlier opt-outs byte-identical.
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "all");
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "custom");
+    expect((await repo.getConnection(tenant.id, connection.id))!.accessMode).toBe("custom");
+    expect((await repo.listResourceGrants(tenant.id, connection.id))[0]!.enabled).toBe(false);
+    expect((await repo.listToolGrants(tenant.id, connection.id))[0]!.enabled).toBe(false);
     db.close();
   });
 
@@ -61,6 +73,9 @@ describe("access mode migration", () => {
       .run();
     const connection = (await repo.getConnection(tenant.id, "legacy"))!;
     expect(connection.accessMode).toBe("custom");
+    expect(connection.allowDestructive).toBe(false);
+    await repo.updateConnectionDestructivePermission(tenant.id, "legacy", true);
+    expect((await repo.getConnection(tenant.id, "legacy"))!.allowDestructive).toBe(true);
     expect(await repo.listResourceGrants(tenant.id, "legacy")).toEqual([]);
     db.close();
   });

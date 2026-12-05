@@ -46,6 +46,8 @@ export interface GoogleConnection {
   displayName: string;
   grantedScopesJson: string;
   accessMode: AccessMode;
+  /** Explicit permission for destructive tools in direct modes. */
+  allowDestructive: boolean;
   status: ConnectionStatus;
   lastError: string;
   lastValidatedAt: string | null;

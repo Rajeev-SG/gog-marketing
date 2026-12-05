@@ -19,6 +19,8 @@ export interface Connection {
   displayName?: string;
   status: string;
   accessMode?: "all" | "read-only" | "custom";
+  allowDestructive?: boolean;
+  grantedScopes?: string[];
   discovery: { status?: string };
   services?: string[];
   resources?: Resource[];
@@ -81,9 +83,7 @@ export function unsharedServices(
     const key = serviceKey(name);
     if (key) shared.add(key);
   }
-  return (connection.accessMode ?? "custom") === "custom"
-    ? []
-    : consentServices.filter((service) => !shared.has(service));
+  return consentServices.filter((service) => !shared.has(service));
 }
 export function discoveryDelayed(connection: Connection): boolean {
   return connection.discovery?.status === "error" || connection.discovery?.status === "unavailable";
