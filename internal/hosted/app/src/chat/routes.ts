@@ -12,6 +12,7 @@ import {
   type HtmlConfig,
 } from "../html.js";
 import { authenticateChatOwner, chatModelIdentifier, type ChatEnv } from "./access.js";
+import { canonicalHttpsOrigin, originTrialHeader } from "../origin-trial.js";
 
 function privateHeaders(env: ChatEnv, request: Request, initial?: Headers): Headers {
   const domain = deriveClerkDomain(env.CLERK_PUBLISHABLE_KEY ?? "");
@@ -267,5 +268,13 @@ export async function handleChat(
     '<script>window.addEventListener("load",async function(){await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});});</script>';
   const html = (await asset.text()).replace("</head>", bootstrap + "</head>");
   authenticatedHeaders.set("Content-Type", "text/html; charset=utf-8");
+  for (const [name, value] of Object.entries(
+    originTrialHeader(
+      url,
+      canonicalHttpsOrigin(env.GOG_HOSTED_CANONICAL_ORIGIN),
+      env.GOG_WEBMCP_ORIGIN_TRIAL_TOKEN,
+    ),
+  ))
+    authenticatedHeaders.set(name, value);
   return new Response(html, { headers: authenticatedHeaders });
 }

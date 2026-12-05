@@ -46,6 +46,8 @@ export interface ChatEnv extends ClerkEnv, McpEnv, ChatModelEnv {
   OPENROUTER_MODEL?: string;
   /** Optional shortening of the one-use approval window (1–600 seconds; default 600). */
   CHAT_APPROVAL_TTL_SECONDS?: string;
+  /** Optional WebMCP origin-trial token; sent only on canonical app/chat HTML. */
+  GOG_WEBMCP_ORIGIN_TRIAL_TOKEN?: string;
   /** Durable Object namespace bound by index/worker entrypoints. */
   Chat?: DurableObjectNamespace;
   /** Static asset binding for /chat.html and hashed bundles. */

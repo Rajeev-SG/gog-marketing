@@ -8,6 +8,8 @@ export interface HtmlConfig {
   authorizedParties: string[];
   clerkDomain: string;
   mcpOrigin: string;
+  /** Optional WebMCP origin-trial token for the canonical origin only. */
+  webmcpOriginTrialToken?: string;
 }
 
 /** Derive the Clerk Frontend API domain from a publishable key. */

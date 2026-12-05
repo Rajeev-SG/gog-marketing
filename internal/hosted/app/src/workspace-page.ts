@@ -1,6 +1,7 @@
 import { clerkScriptTags, type HtmlConfig } from "./html.js";
 import { renderAccessState } from "./access-pages.js";
 import { settingsFocusJson, settingsReturnHref, type SettingsFocus } from "./settings-deep-link.js";
+import { originTrialHeader } from "./origin-trial.js";
 
 /**
  * The signed-in workspace (Home, Settings) is the built React app in
@@ -24,6 +25,10 @@ export async function renderWorkspacePage(
   headers.set("Cache-Control", "no-store");
   if (!asset?.ok)
     return new Response(renderAccessState("unavailable", "/"), { status: 503, headers });
+  for (const [name, value] of Object.entries(
+    originTrialHeader(requestUrl, htmlConfig.mcpOrigin, htmlConfig.webmcpOriginTrialToken),
+  ))
+    headers.set(name, value);
   const mcpUrl = htmlConfig.mcpOrigin ? new URL("/mcp", htmlConfig.mcpOrigin).toString() : "";
   const config = workspaceConfig(mcpUrl, focus);
   const bootstrap =

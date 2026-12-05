@@ -386,6 +386,31 @@ describe("integrated chat identity boundary", () => {
     expect(new URL(assets.mock.calls[0]![0].url).pathname).toBe("/chat.html");
     expect((await worker.fetch(new Request(origin + "/chat.html"), env)).status).toBe(404);
   });
+  it("delivers the WebMCP origin-trial header only on matching first-party chat HTML", async () => {
+    clerkSession();
+    const token = "dGVzdC1vbmx5LW9yaWdpbi10cmlhbC10b2tlbg==";
+    const trialEnv = {
+      ...env,
+      GOG_HOSTED_CANONICAL_ORIGIN: origin,
+      GOG_WEBMCP_ORIGIN_TRIAL_TOKEN: token,
+    };
+    const page = await worker.fetch(await signed("/chat"), trialEnv);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("Origin-Trial")).toBe(token);
+
+    // Other routes and mismatched origins never receive the token.
+    const meta = await worker.fetch(await signed("/api/chat/session"), trialEnv);
+    expect(meta.headers.get("Origin-Trial")).toBeNull();
+    const mismatch = await worker.fetch(await signed("/chat"), {
+      ...trialEnv,
+      GOG_HOSTED_CANONICAL_ORIGIN: "https://other.example",
+    });
+    expect(mismatch.status).toBe(200);
+    expect(mismatch.headers.get("Origin-Trial")).toBeNull();
+    const unset = await worker.fetch(await signed("/chat"), env);
+    expect(unset.headers.get("Origin-Trial")).toBeNull();
+  });
+
   it("authenticates thread CRUD, blocks CSRF/forged ownership and keeps failed purge fail-closed", async () => {
     clerkSession();
     const mutate = async (path: string, method: string, body: unknown, originHeader = origin) => {

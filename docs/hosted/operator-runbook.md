@@ -42,6 +42,7 @@ repository or in command output.
 | `GOG_HOSTED_OAUTH_STATE_TTL_SECONDS` | OAuth state lifetime; default `600` seconds |
 | `GOG_MCP_TOOL_CALL_DAILY_LIMIT` | Per-tenant daily `tools/call` quota; default `100` |
 | `GOG_MCP_REQUESTS_PER_MINUTE_LIMIT` | Per-tenant and hashed-IP request limit; default `60` |
+| `GOG_WEBMCP_ORIGIN_TRIAL_TOKEN` | Optional WebMCP origin-trial token; sent as `Origin-Trial` only on canonical app/chat HTML, omitted when unset |
 
 `GOG_GOOGLE_OAUTH_AUTH_URL`, `GOG_GOOGLE_OAUTH_TOKEN_URL`,
 `GOG_GOOGLE_OAUTH_USERINFO_URL`, and `GOG_GOOGLE_OAUTH_REVOKE_URL` are
@@ -151,13 +152,19 @@ To stop cohort admission, remove/empty that variable while preserving the owner
 and all existing deployment variables. Do not delete transcripts, reset budget
 counters or change Google permissions as a rollout/rollback shortcut. Perform
 two-user deployed Clerk acceptance separately before claiming live multi-user
-readiness; fixture tests alone do not prove it. This change adds no migration.
+readiness; fixture tests alone do not prove it. This cohort change adds no
+migration.
+
+This release uses the reviewed pending migrations in filename order: `0007` is
+already required by threaded chat, and `0008` then `0009` follow for approvals
+and access modes.
 
 For this additive integration, use `wrangler deploy --keep-vars` plus the new
 owner/model variables so existing Google, Clerk, Picker, runner and MCP variables
-are retained. Do not replace existing secrets. Before deploying threaded chat,
-apply the pending additive `0007_chat_threads.sql` through the migration-tracking
-commands below. Existing native transcripts are not migrated.
+are retained. Do not replace existing secrets. Before deploying this integration, apply the
+reviewed pending migrations through the migration-tracking commands below
+(currently `0008` then `0009`, after `0007`). Existing native transcripts are
+not migrated.
 The new `integrated-chat-v1` Durable Object migration creates a fresh namespace
 inside `gog-marketing`; it does not transfer or delete the standalone namespace.
 Record the deployed version and verify shared sign-in, streaming and Google-settings
@@ -170,9 +177,11 @@ Worker imports the existing MCP policy/execution functions directly. Google
 credentials remain encrypted in D1 and pass only to the existing private runner,
 not to OpenRouter or the browser. Existing runner identity/configuration must work.
 
-Only the bounded `CHAT_GOOGLE_TOOLS` starter set is available to chat, further
-filtered by saved tool/resource grants. Nothing is automatically enabled. Each
-write shows native approval controls; its exact arguments and one-use approval
+Only the bounded `CHAT_GOOGLE_TOOLS` starter set is available to chat. Custom
+connections still use their saved tool/resource grants; direct modes use the
+same consent, write-scope, Advanced destructive and selected-file decision as
+public `tools/list` and `tools/call`. Each write shows native approval controls;
+its exact arguments and one-use approval
 live in the existing Chat Durable Object with a 10-minute expiry. A failed or
 interrupted write must not be blindly retried. Google settings remain authoritative.
 
@@ -200,7 +209,7 @@ Testing until the proper production publishing/verification process is completed
 
 ## Apply D1 migrations
 
-The seven migrations are additive, but they are not all safe to re-run:
+The nine migrations are additive, but they are not all safe to re-run:
 `0002` includes unconditional `ALTER TABLE ADD COLUMN` statements. Apply each
 migration at most once to the existing `gog-marketing` database; do not create
 another database or execute migration files directly with

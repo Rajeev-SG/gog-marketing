@@ -834,5 +834,6 @@ function buildHtmlConfig(env: Env): HtmlConfig {
     authorizedParties: [],
     clerkDomain: deriveClerkDomain(publishableKey),
     mcpOrigin,
+    webmcpOriginTrialToken: env.GOG_WEBMCP_ORIGIN_TRIAL_TOKEN,
   };
 }

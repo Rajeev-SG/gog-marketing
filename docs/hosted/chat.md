@@ -290,9 +290,20 @@ four bounded opaque fields, ignores any caller-supplied href/origin, and cleans
 up with `AbortController` (with optional `unregisterTool`). Missing
 `document.modelContext` leaves chat unchanged. A synchronous or asynchronous
 registration denial unregisters every tool, clears `names` and settles the
-registration as `denied`; it never reaches the UI as enabled. No WebMCP trial
-token is configured in this repository, and no claim is made that a live
-browser trial is enabled; support stays feature-detected.
+registration as `denied`; it never reaches the UI as enabled.
+
+Trial delivery is optional and server-side. Set
+`GOG_WEBMCP_ORIGIN_TRIAL_TOKEN` to a token enrolled for the canonical origin;
+when set, the signed-in app and chat HTML responses for that exact origin carry
+Chrome's documented `Origin-Trial` response header. The token is never
+interpolated into HTML, and unset, malformed or non-canonical requests receive
+no header. The production origin must be enrolled in the active WebMCP trial
+before a stable-Chrome claim is possible; the local
+`chrome://flags/#enable-webmcp-testing` (or `--enable-features=WebMCP`) path is
+development evidence only, not enrollment. Current code feature-detects
+`document.modelContext` (Chrome 150+); the Chrome 149 `navigator.modelContext`
+spelling is not handled. Unsupported or non-enrolled browsers keep the normal
+UI.
 
 Fixture coverage: reason mapping (including named and ambiguous properties and
 service-only readiness), tenant isolation, route auth/selection, action
