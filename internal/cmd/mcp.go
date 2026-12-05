@@ -128,12 +128,27 @@ func newMCPTool(tool mcpToolSpec) mcp.Tool {
 	opts := append([]mcp.ToolOption{
 		mcp.WithDescription(tool.Description),
 		mcp.WithReadOnlyHintAnnotation(tool.Risk == mcpRiskRead),
-		mcp.WithDestructiveHintAnnotation(tool.Risk == mcpRiskWrite),
+		mcp.WithDestructiveHintAnnotation(tool.Risk == mcpRiskWrite && destructiveMCPTool(tool.Name)),
 		mcp.WithIdempotentHintAnnotation(tool.Risk == mcpRiskRead),
 		mcp.WithOpenWorldHintAnnotation(true),
 		mcp.WithSchemaAdditionalProperties(false),
 	}, tool.Options...)
 	return mcp.NewTool(tool.Name, opts...)
+}
+
+// destructiveMCPTool marks only operations that delete, replace/overwrite or
+// publish. Additive creates and edits are non-destructive so MCP clients can
+// auto-allow them; every destructive tool still needs per-call confirmation.
+func destructiveMCPTool(name string) bool {
+	for _, marker := range []string{
+		"_delete", "_replace", "_publish", "_trash", "_clear",
+		"_remove_public", "_revoke", "_purge", "_overwrite",
+	} {
+		if strings.Contains(name, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 type mcpRunOptions struct {

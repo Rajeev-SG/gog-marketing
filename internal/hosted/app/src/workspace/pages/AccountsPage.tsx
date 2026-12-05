@@ -16,6 +16,7 @@ import { navigate, useLocation } from "../router.js";
 import { ServiceMark } from "../ServiceMark.js";
 import { LoadError, LoadingPanel } from "../states.js";
 import {
+  accessModeLabel,
   accountName,
   discoveryDelayed,
   enabledCount,
@@ -53,7 +54,7 @@ export function AccountsPage() {
           <div className="panel-head">
             <div>
               <h2 id="accounts-heading">Connected accounts</h2>
-              <p>AI tools can use an account only for the data and tools you enable.</p>
+              <p>Your AI apps can use what Google let this account share.</p>
             </div>
           </div>
           <ul className="account-list-cards">
@@ -64,31 +65,11 @@ export function AccountsPage() {
         </section>
       )}
 
-      <section className="access-strip" aria-labelledby="how-heading">
-        <Icon name="shield" />
-        <div>
-          <h2 id="how-heading">How access works</h2>
-          <ol className="access-steps-inline">
-            <li>
-              <strong>Share services.</strong> When you connect, you choose which Google services
-              the account shares. Reading and changing data are separate choices.
-            </li>
-            <li>
-              <strong>Enable data.</strong> AI tools see only the assets you enable in Data access.
-              New assets start disabled.
-            </li>
-            <li>
-              <strong>Enable tools.</strong> Each AI tool is enabled per account. Every Google
-              change is shown to you before it runs.
-            </li>
-          </ol>
-        </div>
-      </section>
-
       <ConnectForm
         key={target?.id ?? "new"}
         targetId={target?.id ?? null}
         targetName={target ? accountName(target) : ""}
+        targetMode={target?.accessMode ?? "all"}
       />
     </>
   );
@@ -104,6 +85,7 @@ function AccountCard({ connection }: { connection: Connection }) {
   const reconnect = connection.status !== "active";
   const update = `/settings/accounts?update=${encodeURIComponent(connection.id)}#connect`;
   const account = encodeURIComponent(connection.id);
+  const mode = connection.accessMode ?? "custom";
   return (
     <li className={"card account-card" + (tone === "needs_attention" ? " needs-attention" : "")}>
       <span className="avatar" aria-hidden="true">
@@ -112,9 +94,15 @@ function AccountCard({ connection }: { connection: Connection }) {
       <div>
         <h3>{who}</h3>
         <p className="muted">
-          {services.length} {plural(services.length, "service", "services")} shared ·{" "}
-          {enabledCount(connection)} of {(connection.resources ?? []).length} assets enabled
-          {tools ? ` · ${tools.enabled} AI ${plural(tools.enabled, "tool", "tools")} enabled` : ""}
+          {accessModeLabel(connection)} · {services.length}{" "}
+          {plural(services.length, "service", "services")} shared
+          {mode === "custom" ? (
+            <>
+              {" "}
+              · {enabledCount(connection)} of {(connection.resources ?? []).length} assets enabled
+            </>
+          ) : null}
+          {tools ? ` · ${tools.enabled} AI ${plural(tools.enabled, "tool", "tools")} ready` : ""}
         </p>
         {tone !== "ok" && (
           <p className="account-status">
@@ -128,8 +116,6 @@ function AccountCard({ connection }: { connection: Connection }) {
             Reconnect Google
           </LinkButton>
         )}
-        <LinkButton href={`/settings/data?account=${account}`}>Data</LinkButton>
-        <LinkButton href={`/settings/tools?account=${account}`}>AI tools</LinkButton>
         <ActionMenu
           label={`More actions for ${who}`}
           heading={`Actions for ${who}`}
@@ -138,6 +124,21 @@ function AccountCard({ connection }: { connection: Connection }) {
               id: "permissions",
               label: "Change shared services",
               onAction: () => navigate(update),
+            },
+            {
+              id: "access-all",
+              label: "Use everything this account shares",
+              onAction: () => void ws.setAccessMode(connection, "all"),
+            },
+            {
+              id: "access-readonly",
+              label: "Use read-only tools",
+              onAction: () => void ws.setAccessMode(connection, "read-only"),
+            },
+            {
+              id: "access-custom",
+              label: "Use my custom choices",
+              onAction: () => void ws.setAccessMode(connection, "custom"),
             },
             {
               id: "discover",
@@ -158,6 +159,27 @@ function AccountCard({ connection }: { connection: Connection }) {
           ]}
         />
       </div>
+      <Disclosure
+        className="granted-disclosure"
+        title="Advanced"
+        meta={accessModeLabel(connection)}
+      >
+        <p className="muted">
+          {mode === "custom"
+            ? "This account uses the exact assets and tools you chose."
+            : mode === "read-only"
+              ? "Every read tool for the services this account shared is available. Changes are off."
+              : "Every tool for the services this account shared is available. Your AI app asks before a change."}
+        </p>
+        <div className="card-actions">
+          <LinkButton href={`/settings/data?account=${account}`}>Choose assets</LinkButton>
+          <LinkButton href={`/settings/tools?account=${account}`}>Choose tools</LinkButton>
+          <LinkButton href="/settings/connect-ai">MCP link</LinkButton>
+        </div>
+        <p className="muted">
+          Not available: Gmail, full Drive and Drive Activity need a Google security assessment.
+        </p>
+      </Disclosure>
       {services.length > 0 && (
         <Disclosure
           className="granted-disclosure"
@@ -189,7 +211,15 @@ function AccountCard({ connection }: { connection: Connection }) {
   );
 }
 
-function ConnectForm({ targetId, targetName }: { targetId: string | null; targetName: string }) {
+function ConnectForm({
+  targetId,
+  targetName,
+  targetMode,
+}: {
+  targetId: string | null;
+  targetName: string;
+  targetMode: "all" | "read-only" | "custom";
+}) {
   const [read, setRead] = useState<Set<string>>(new Set());
   const [write, setWrite] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState(false);
@@ -219,9 +249,9 @@ function ConnectForm({ targetId, targetName }: { targetId: string | null; target
       return next;
     });
 
-  const submit = async () => {
+  const start = async (mode: "all" | "read-only" | "custom") => {
     if (pending) return;
-    if (!read.size) {
+    if (mode === "custom" && !read.size) {
       setStatus({ tone: "error", text: "Choose at least one Google service to share." });
       return;
     }
@@ -229,8 +259,8 @@ function ConnectForm({ targetId, targetName }: { targetId: string | null; target
     setStatus({ tone: "info", text: "Starting Google sign-in…" });
     try {
       const authorizationUrl = await requestConnection({
-        services: [...read],
-        writeServices: [...write],
+        mode,
+        ...(mode === "custom" ? { services: [...read], writeServices: [...write] } : {}),
         ...(targetId ? { connectionId: targetId } : {}),
       });
       window.location.assign(authorizationUrl);
@@ -248,90 +278,110 @@ function ConnectForm({ targetId, targetName }: { targetId: string | null; target
     <section className="panel connect-panel" id="connect" aria-labelledby="connect-heading">
       <div className="connect-layout">
         <div>
-          <p className="eyebrow">{targetId ? "Change shared services" : "Add an account"}</p>
+          <p className="eyebrow">{targetId ? "Reconnect" : "Add an account"}</p>
           <h2 id="connect-heading">
-            {targetId ? `Change shared services for ${targetName}` : "Connect a Google account"}
+            {targetId
+              ? `Change shared services for ${targetName}`
+              : "Connect Google to your AI apps"}
           </h2>
           {targetId ? (
             <Notice tone="info">
-              Changing what {targetName} shares. Services it already shares stay shared; select any
-              to add, then continue to Google.{" "}
-              <LinkButton href="/settings/accounts#connect">
-                Connect a different account instead
-              </LinkButton>
+              Your saved choices are kept. Sign in with the same Google account to restore access.
             </Notice>
           ) : (
             <p className="connect-help">
-              Select only what this account should use. Changes need a separate opt-in per service;
-              agents start with no assets enabled.
+              One click asks Google for every audit-free Google service. Everything this account can
+              reach is then available to your AI apps. Your AI app asks before it changes anything.
             </p>
           )}
-          <div className="connect-consent-toolbar">
-            <Button onPress={() => setRead(new Set(all))}>Select all services</Button>
-            <Button
-              onPress={() => {
-                setRead(new Set());
-                setWrite(new Set());
-              }}
-            >
-              Clear selection
-            </Button>
-          </div>
-          <p className="connect-consent-summary">
-            Tick a service to let gog-marketing read it; tick Writes to also allow changes. Sharing
-            a service doesn’t enable any assets or AI tools on its own.
-          </p>
-          <div
-            className="service-consent"
-            aria-label="Google service read and write consent"
-            role="group"
-          >
-            {CONSENT_GROUPS.map((group) => (
-              <fieldset
-                key={group.legend}
-                className="service-consent-group"
-                data-consent-group={group.legend}
-              >
-                <legend>{group.legend}</legend>
-                <div className="service-consent-list">
-                  {group.services.map((service) => {
-                    const info = HOSTED_SERVICES[service];
-                    const reading = read.has(service);
-                    return (
-                      <div className="service-choice" data-service={service} key={service}>
-                        <Checkbox
-                          isSelected={reading}
-                          onChange={(on) => setReadFor(service, on)}
-                          className="service-choice-read"
-                        >
-                          {info.label}
-                        </Checkbox>
-                        {info.writeScopes.length ? (
-                          <Checkbox
-                            isSelected={write.has(service)}
-                            isDisabled={!reading}
-                            onChange={(on) => setWriteFor(service, on)}
-                            aria-label={`Writes for ${info.label}`}
-                            className="service-choice-write"
-                          >
-                            Writes
-                          </Checkbox>
-                        ) : (
-                          <span className="service-choice-note">Read only</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ))}
-          </div>
           <div className="connect-actions">
-            <Button variant="primary" onPress={submit} isPending={pending}>
+            <Button
+              variant="primary"
+              onPress={() => start(targetId ? targetMode : "all")}
+              isPending={pending}
+            >
               <Icon name="plus" />
-              {targetId ? "Continue to Google" : "Connect Google account"}
+              {targetId ? "Reconnect Google" : "Connect Google account"}
             </Button>
+            {!targetId && (
+              <Button onPress={() => start("read-only")} isPending={pending}>
+                Connect read-only instead
+              </Button>
+            )}
           </div>
+          {!targetId && (
+            <p className="connect-consent-summary">
+              Google may say it hasn’t verified this app yet. Choose Advanced › Continue to
+              continue.
+            </p>
+          )}
+          <Disclosure className="granted-disclosure" title="Customise what’s shared">
+            <p className="connect-consent-summary">
+              Ask Google only for the services you choose. This keeps custom asset and tool choices
+              for the account.
+            </p>
+            <div className="connect-consent-toolbar">
+              <Button onPress={() => setRead(new Set(all))}>Select all services</Button>
+              <Button
+                onPress={() => {
+                  setRead(new Set());
+                  setWrite(new Set());
+                }}
+              >
+                Clear selection
+              </Button>
+            </div>
+            <div
+              className="service-consent"
+              aria-label="Google service read and write consent"
+              role="group"
+            >
+              {CONSENT_GROUPS.map((group) => (
+                <fieldset
+                  key={group.legend}
+                  className="service-consent-group"
+                  data-consent-group={group.legend}
+                >
+                  <legend>{group.legend}</legend>
+                  <div className="service-consent-list">
+                    {group.services.map((service) => {
+                      const info = HOSTED_SERVICES[service];
+                      const reading = read.has(service);
+                      return (
+                        <div className="service-choice" data-service={service} key={service}>
+                          <Checkbox
+                            isSelected={reading}
+                            onChange={(on) => setReadFor(service, on)}
+                            className="service-choice-read"
+                          >
+                            {info.label}
+                          </Checkbox>
+                          {info.writeScopes.length ? (
+                            <Checkbox
+                              isSelected={write.has(service)}
+                              isDisabled={!reading}
+                              onChange={(on) => setWriteFor(service, on)}
+                              aria-label={`Writes for ${info.label}`}
+                              className="service-choice-write"
+                            >
+                              Writes
+                            </Checkbox>
+                          ) : (
+                            <span className="service-choice-note">Read only</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <div className="connect-actions">
+              <Button onPress={() => start("custom")} isPending={pending}>
+                Connect with these choices
+              </Button>
+            </div>
+          </Disclosure>
           {status && (
             <p
               className={"connect-status " + status.tone}
@@ -342,10 +392,10 @@ function ConnectForm({ targetId, targetName }: { targetId: string | null; target
           )}
         </div>
         <aside className="safety-note">
-          <strong>Least privilege by default</strong>
+          <strong>Ready by default</strong>
           <p>
-            Sharing a service doesn't make any tool available. You still choose exact assets and
-            tools afterwards.
+            Consent decides what is available. You can switch to read-only or exact choices under
+            each account’s Advanced section.
           </p>
         </aside>
       </div>

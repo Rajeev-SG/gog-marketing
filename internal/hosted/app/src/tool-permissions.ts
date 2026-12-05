@@ -1,6 +1,7 @@
 import catalog from "./tool-catalog.generated.json";
 import { HostedRepository } from "../../state/src/repository.js";
 import { ConnectError, type ConnectSession } from "./connect.js";
+import { modeAllowsTool } from "./access.js";
 
 export const EXECUTABLE_TOOLS = catalog;
 
@@ -13,11 +14,13 @@ export async function toolPermissionView(
   session: ConnectSession,
   connectionId: string,
 ) {
-  if (!(await repo.getConnection(session.tenantId, connectionId)))
-    throw new ConnectError("connection_not_found", 404);
+  const connection = await repo.getConnection(session.tenantId, connectionId);
+  if (!connection) throw new ConnectError("connection_not_found", 404);
   const grants = await repo.listToolGrants(session.tenantId, connectionId);
+  const direct = connection.accessMode !== "custom";
   return {
     connectionId,
+    accessMode: connection.accessMode,
     tools: EXECUTABLE_TOOLS.map((entry) => {
       const grant = grants.find(
         (candidate) => candidate.toolName === entry.name && candidate.service === entry.service,
@@ -27,8 +30,12 @@ export async function toolPermissionView(
         service: entry.service,
         description: entry.tool.description,
         write: entry.write,
-        enabled: grant?.enabled ?? false,
-        allowDestructive: grant?.allowDestructive ?? false,
+        enabled: direct
+          ? modeAllowsTool(connection, entry.service, entry.write)
+          : (grant?.enabled ?? false),
+        allowDestructive: direct
+          ? entry.write && connection.accessMode === "all"
+          : (grant?.allowDestructive ?? false),
       };
     }),
   };

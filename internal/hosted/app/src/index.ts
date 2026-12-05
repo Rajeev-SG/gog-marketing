@@ -42,6 +42,7 @@ import {
   listResources,
   refreshConnection,
   saveResourceGrants,
+  setConnectionAccessMode,
   startConnect,
   type ConnectEnv,
   type ConnectSession,
@@ -135,7 +136,7 @@ const GOOGLE_API_PATHS = [
   "/oauth/google/callback",
 ];
 const GOOGLE_CONNECTION_ACTION =
-  /^\/api\/google\/connections\/([^/]+)\/(disconnect|refresh|discover)$/;
+  /^\/api\/google\/connections\/([^/]+)\/(disconnect|refresh|discover|access)$/;
 
 async function handleRoute(request: Request, env: Env, repo: HostedRepository): Promise<Response> {
   const url = new URL(request.url);
@@ -708,6 +709,18 @@ async function handleGoogleRoute(
       if (request.method === "POST" && match[2] === "discover") {
         const result = await discoverConnection(deps, session, connectionId);
         return Response.json(result, { headers: securityHeaders() });
+      }
+      if (request.method === "POST" && match[2] === "access") {
+        const body = (await request.json()) as Record<string, unknown>;
+        if (
+          body === null ||
+          typeof body !== "object" ||
+          Array.isArray(body) ||
+          Object.keys(body).some((key) => key !== "mode")
+        )
+          throw new ConnectError("invalid_request", 400);
+        const connection = await setConnectionAccessMode(repo, session, connectionId, body);
+        return Response.json({ connection }, { headers: securityHeaders() });
       }
     }
     return connectErrorResponse(405, "invalid_request", "Unsupported request for this route.");

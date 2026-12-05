@@ -67,6 +67,7 @@ interface WorkspaceValue {
     connection: Connection,
     action: "refresh" | "discover" | "disconnect",
   ) => Promise<void>;
+  setAccessMode: (connection: Connection, mode: "all" | "read-only" | "custom") => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
@@ -378,6 +379,37 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [confirm, reload, reloadActivity],
   );
 
+  const setAccessMode = useCallback(
+    async (connection: Connection, mode: "all" | "read-only" | "custom") => {
+      setNotice(null);
+      try {
+        const response = await postJson(
+          `/api/google/connections/${encodeURIComponent(connection.id)}/access`,
+          { mode },
+        );
+        if (!response.ok) throw new Error(await errorMessage(response, "Could not change access."));
+        if (await reload()) {
+          setNotice({
+            tone: "success",
+            text:
+              mode === "all"
+                ? "Everything this account shares is available to your AI apps."
+                : mode === "read-only"
+                  ? "This account now exposes read-only tools."
+                  : "This account uses your custom choices.",
+          });
+        }
+        void reloadActivity();
+      } catch (error) {
+        setNotice({
+          tone: "error",
+          text: error instanceof Error ? error.message : "Could not change access.",
+        });
+      }
+    },
+    [reload, reloadActivity],
+  );
+
   const attention = useMemo(
     () =>
       loadState === "ready" && catalogsSettled && activityState !== "loading"
@@ -409,6 +441,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     discardAll,
     saving,
     runAction,
+    setAccessMode,
     toolCatalogs,
     activity,
     activityState,

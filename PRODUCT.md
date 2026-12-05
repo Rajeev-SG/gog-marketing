@@ -33,10 +33,19 @@ the normal journey.
 - Never remove or hide existing standard gog functionality.
 - Never reimplement upstream commands; the product UI is a layer over the
   typed gog engine.
-- Request/enable only the services and scopes a user actually chooses.
+- Consent is the default access decision. Connecting an account makes every
+  audit-free service the account shared on Google's screen available to AI
+  apps, including new assets, without a second per-asset or per-tool switch.
+- Request/enable only audit-free scopes, and only services the user consented
+  to on Google's screen. Google's own account permissions bound what the
+  agent can reach.
+- Read-only access and exact per-asset/per-tool choices stay available under
+  each account's Advanced section. Existing accounts keep their explicit
+  choices until the owner opts into everything.
 - Use resource-level grants where a safe resource model exists (GA4
   properties, GTM containers, Search Console sites, Ads customers, BigQuery
-  projects); otherwise represent access at service/tool level.
+  projects). In the default mode Google, not a duplicate toggle, enforces the
+  account's access to a resource; in Custom mode explicit grants do.
 - **Not an analytics dashboard.** Product screens show connections, services,
   permissions, health and access configuration — never marketing KPIs or
   customer performance data.
@@ -49,6 +58,10 @@ the normal journey.
 
 - Multiple Google accounts connect independently; credentials and grants
   never mix across accounts.
+- Connecting a Google account ends on a ready screen with the MCP link. No
+  Data access or AI tools screen is required before an agent can work.
+- Partial Google consent still connects the account. Tools for services the
+  user unticked are absent, not shown as broken, and a single line names them.
 - Healthy accounts are visually quiet. Reconnect appears only when required.
 - Partial service failures never block healthy services.
 - Duplicate-account attempts are informational feedback, not errors.
@@ -67,3 +80,5 @@ the normal journey.
   real product behaviour.
 - Showing raw tokens, scopes or internal diagnostics in normal screens.
 - Removing existing capabilities from the product architecture.
+- Silently widening an existing account's access, or making the first-run
+  path depend on per-asset or per-tool toggles.

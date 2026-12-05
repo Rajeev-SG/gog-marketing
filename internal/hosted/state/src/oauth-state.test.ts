@@ -13,6 +13,7 @@ describe("hosted OAuth state binding (#62)", () => {
     db = createTestDatabase();
     applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
     applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
+    applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
     repo = new HostedRepository(db);
     const tenant = await repo.bootstrapTenant("clerk_user_a");
     tenantId = tenant.id;

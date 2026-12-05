@@ -21,6 +21,15 @@ export interface Tenant {
 export type ConnectionStatus = "active" | "needs_reconnect" | "revoked";
 
 /**
+ * How much of a connection's granted services the MCP catalogue exposes.
+ * - `all`: every tool for a consented service, assets and new assets included.
+ * - `read-only`: read tools only.
+ * - `custom`: today's explicit asset and tool grants.
+ * New connections default to `all`; rows created before this column are `custom`.
+ */
+export type AccessMode = "all" | "read-only" | "custom";
+
+/**
  * Persisted per-connection resource-discovery outcome. An empty string means
  * no discovery run has been recorded for the current grant state. These are
  * distinct outcomes: `empty` is a successful run with zero resources;
@@ -36,6 +45,7 @@ export interface GoogleConnection {
   email: string;
   displayName: string;
   grantedScopesJson: string;
+  accessMode: AccessMode;
   status: ConnectionStatus;
   lastError: string;
   lastValidatedAt: string | null;
@@ -65,6 +75,8 @@ export interface OAuthStateInput {
   redirectUri: string;
   scopes: string[];
   services: string[];
+  /** Defaults to custom for pre-Option-A callers; new connects always pass it. */
+  accessMode?: AccessMode;
   expiresAt: string;
 }
 
@@ -80,6 +92,7 @@ export interface OAuthStateRecord {
   redirectUri: string;
   scopes: string[];
   services: string[];
+  accessMode: AccessMode;
   createdAt: string;
   expiresAt: string;
   consumedAt: string | null;

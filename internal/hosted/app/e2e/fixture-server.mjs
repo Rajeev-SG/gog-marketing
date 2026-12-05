@@ -75,6 +75,10 @@ for (const migration of [
   "0002_oauth_states_discovery.sql",
   "0003_rate_limit_counters.sql",
   "0004_mcp_signal_counters.sql",
+  "0005_tool_grants.sql",
+  "0006_picker_sessions.sql",
+  "0007_chat_threads.sql",
+  "0009_access_mode.sql",
 ]) {
   const sql = await readFile(join(migrationRoot, migration), "utf8");
   for (const statement of migrationStatements(sql)) {

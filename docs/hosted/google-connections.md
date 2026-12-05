@@ -34,9 +34,33 @@ existing D1 database (`internal/hosted/state/`).
 4. **Discovery** — resource discovery runs through the #63 Go execution
    runner. Until that runner is configured, the outcome is explicitly
    `unavailable` (`runner_not_configured`): existing grants are never erased or
-   expanded, and no inventory is fabricated. Discovered resources persist as
-   grants defaulting to **disabled**; existing enable/disable choices are
-   preserved on rediscovery.
+   expanded, and no inventory is fabricated. In the default `all` and
+   `read-only` access modes new resources are available immediately; in
+   `custom` they persist as grants defaulting to **disabled**, and existing
+   enable/disable choices are always preserved on rediscovery.
+
+## Access modes (approved onboarding default, 5 Dec 2026)
+
+Each connection stores `access_mode`:
+
+| Mode | Requested scopes | MCP catalogue | New assets |
+| --- | --- | --- | --- |
+| `all` (new default) | Every audit-free service and write scope | Every tool for a consented service | Enabled |
+| `read-only` | Every audit-free read scope | Read tools only | Enabled |
+| `custom` | Explicit services/writes | Only explicit asset and tool grants | Disabled |
+
+Consent is the authority in `all` and `read-only`: a read tool is listed when
+all read scopes for its service appear in the encrypted grant's
+`granted_scopes`; a write tool also needs the service's write scopes. Partial
+Google consent therefore leaves those tools out instead of producing
+"enabled but can't run" drift. Google still enforces the account's own access
+to each resource, and `drive.file` remains limited by Google to picked or
+app-created files.
+
+Existing rows migrate to `custom`, so no account widens silently. Changing a
+mode is an explicit settings action recorded as an audit event and never
+changes Google scopes. Reconnect applies the mode only after Google confirms
+the grant, and uses `login_hint` so the same account is preselected.
 
 ## Binding and replay resistance
 

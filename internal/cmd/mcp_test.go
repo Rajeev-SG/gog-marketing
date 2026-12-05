@@ -505,3 +505,24 @@ func mcpResultText(result *mcp.CallToolResult) string {
 	}
 	return text.String()
 }
+
+func TestMCPDestructiveClassification(t *testing.T) {
+	cases := map[string]bool{
+		"docs_delete":                  true,
+		"docs_named_range_replace":     true,
+		"tagmanager_versions_publish":  true,
+		"drive_trash":                  true,
+		"tasks_clear":                  true,
+		"docs_write":                   false,
+		"docs_insert_text":             false,
+		"tasks_add":                    false,
+		"sheets_append_rows":           false,
+		"tagmanager_containers_update": false,
+		"calendar_event_create":        false,
+	}
+	for name, want := range cases {
+		if got := destructiveMCPTool(name); got != want {
+			t.Errorf("destructiveMCPTool(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

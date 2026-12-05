@@ -66,6 +66,7 @@ async function createEnv(overrides: Partial<Env> = {}): Promise<Env> {
     "0002_oauth_states_discovery.sql",
     "0005_tool_grants.sql",
     "0006_picker_sessions.sql",
+    "0009_access_mode.sql",
   ]) {
     for (const statement of splitMigrationStatements(loadMigrationSql(file))) {
       const result = await db.batch([db.prepare(statement)]);
