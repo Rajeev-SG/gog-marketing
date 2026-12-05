@@ -134,7 +134,8 @@ Set `OPENROUTER_MODEL` to the tested model if overriding the default. The paid
 owner default requires `CHAT_PAID_MODELS_ENABLED=true` and positive
 `CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD` / `CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD`;
 without them the owner sees a visible paid-disabled state rather than a silent
-free fallback.
+free fallback. Optional `CHAT_APPROVAL_TTL_SECONDS` (1–600, default 600)
+shortens the one-use write-approval window.
 
 Chat stays owner-only unless `CHAT_COHORT_USER_IDS` explicitly lists additional
 verified Clerk user IDs, separated by commas. Use exact `user_*` IDs from this

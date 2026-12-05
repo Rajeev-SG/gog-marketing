@@ -11,6 +11,7 @@ import { HostedRepository } from "../../../state/src/repository.js";
 import { generateTestKey, signTestToken, type TestKeyPair } from "../test-helpers.js";
 
 let mf: Miniflare;
+let bundleScript = "";
 let bundleDir: string;
 let cookie: string;
 let keys: TestKeyPair;
@@ -22,8 +23,10 @@ let rateLimited = false;
 let rateLimitAfterFirstDelta = false;
 let providerFailures = 0;
 let providerFailureStatus = 429;
+let networkFailures = 0;
 let failAfterDeltas = 0;
 let lastProviderBodyBytes = 0;
+let lastProviderBody = "";
 const providerModels: string[] = [];
 let sessionChecks = 0;
 let heldSessionCheck:
@@ -62,6 +65,7 @@ beforeAll(async () => {
     { timeout: 15000, stdio: "pipe", env: { ...process.env, NODE_ENV: "production" } },
   );
   const script = readFileSync(join(bundleDir, "worker.js"), "utf8");
+  bundleScript = script;
   mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -104,6 +108,7 @@ beforeAll(async () => {
             ) {
               providerCalls++;
               const raw = await request.clone().text();
+              lastProviderBody = raw;
               lastProviderBodyBytes = new TextEncoder().encode(raw).byteLength;
               const payload = JSON.parse(raw) as {
                 provider: unknown;
@@ -111,6 +116,10 @@ beforeAll(async () => {
                 models?: unknown;
               };
               providerModels.push(payload.model);
+              if (networkFailures > 0) {
+                networkFailures--;
+                throw new Error("synthetic network failure");
+              }
               const paid = payload.model.startsWith("deepseek/");
               expect(payload.provider).toMatchObject({
                 data_collection: "deny",
@@ -299,6 +308,7 @@ type Frame = {
   error?: boolean;
   success?: boolean;
   result?: unknown;
+  body?: unknown;
   messages?: { id: string; metadata?: { gogStopped?: boolean } }[];
 };
 
@@ -480,15 +490,17 @@ it("keeps native streams/history intact while excluding silent revoked and expir
   const cookieD = await cookieFor("sess_native_D");
   const socketD = await open(path, cookieD);
   rateLimited = true;
-  // A transient Clerk outage must not close the live socket or lose the turn's
-  // saved message. New inference still fails closed by re-checking auth.
-  expect((await modelRpc(socketD, "markStopped", [[]])).success).toBe(true);
-  expect(socketD.readyState).toBe(1);
+  // Inbound mutations fail closed with a retryable close while authorization
+  // is unavailable; only outbound already-validated frames may be buffered.
+  const retryableClose = closed(socketD);
+  socketD.send(
+    JSON.stringify({ type: "rpc", id: "rate-limit-proof", method: "markStopped", args: [[]] }),
+  );
+  expect(await retryableClose).toBe(1013);
   rateLimited = false;
   expect(
     (await mf.dispatchFetch(origin + "/api/chat/session", { headers: { Cookie: cookieD } })).status,
   ).toBe(200);
-  socketD.close();
 
   expect((await history(path, cookieB)).map((message) => message.id)).toEqual(
     beforeStop.map((message) => message.id),
@@ -1141,11 +1153,17 @@ it("keeps the stream and socket through a transient Clerk outage", async () => {
 it("fits a long replayed tool result into the model context and keeps the thread usable", async () => {
   const { sessionCookie, path } = await freshOwnerPath("sess-native-tool-context", "Tool context");
   const socket = await open(path, sessionCookie);
-  const huge = {
+  const structured = {
     rows: Array.from({ length: 4_000 }, (_, index) => ({
       index,
       text: "x".repeat(60),
     })),
+    nextPageToken: "cursor-3",
+  };
+  // Real MCP tool envelope shape, as produced by handleToolCall.
+  const envelope = {
+    content: [{ type: "text", text: JSON.stringify(structured) }],
+    structuredContent: structured,
   };
   const replay = [
     { id: "tool-context-user", role: "user", parts: [{ type: "text", text: "Old question" }] },
@@ -1159,7 +1177,7 @@ it("fits a long replayed tool result into the model context and keeps the thread
           toolCallId: "legacy-tool-context",
           state: "output-available",
           input: { connectionId: "fixture", range: "A1:Z4000" },
-          output: huge,
+          output: envelope,
         },
       ],
     },
@@ -1168,6 +1186,411 @@ it("fits a long replayed tool result into the model context and keeps the thread
   expect(new TextEncoder().encode(JSON.stringify(replay)).byteLength).toBeGreaterThan(100_000);
   await turn(socket, "tool-context-turn", replay);
   expect(lastProviderBodyBytes).toBeLessThan(100_000);
+  expect(lastProviderBody).toContain("totalItems");
+  expect(lastProviderBody).toContain("4000");
+  expect(lastProviderBody).toContain("sample");
+  expect(lastProviderBody).toContain("nextPageToken");
+  expect(lastProviderBody).toContain("cursor-3");
+  expect(lastProviderBody).not.toContain("structuredContent");
   expect(JSON.stringify(await history(path, sessionCookie))).toContain("Summarise now");
   socket.close();
 }, 15000);
+
+it("never releases a buffered frame to a socket connected during the auth await", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-buffer-owner", "Buffered frame");
+  const b = await open(path, sessionCookie);
+  const c = await open(path, await cookieFor("sess_native_buffer_C"));
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  heldSessionCheck = { sessionId: "sess_native_buffer_C", entered, release: releasePromise };
+  try {
+    const selected = modelRpc(b, "selectModel", ["xing-free"]);
+    await enteredPromise;
+    // This tab connects after delivery captured its recipient snapshot and
+    // before the buffered frame is released.
+    const e = await open(path, await cookieFor("sess_native_buffer_E"));
+    const seenE: string[] = [];
+    e.addEventListener("message", (event) => seenE.push(String(event.data)));
+    release();
+    await selected;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(seenE.join("")).not.toContain("gog-model-changed");
+    b.close();
+    c.close();
+    e.close();
+  } finally {
+    release();
+    heldSessionCheck = undefined;
+  }
+}, 15000);
+
+it("sends an unavailable approval notice only to the requesting tab", async () => {
+  const { path } = await freshOwnerPath("sess-notice-owner", "Notice tab");
+  const a = await open(path, await cookieFor("sess_native_notice_A"));
+  const b = await open(path, await cookieFor("sess_native_notice_B"));
+  const seenB: string[] = [];
+  b.addEventListener("message", (event) => seenB.push(String(event.data)));
+  rateLimited = true;
+  try {
+    const notice = frame(a, (value) => value.type === "gog-approval-unavailable");
+    a.send(
+      JSON.stringify({
+        type: "cf_agent_tool_approval",
+        toolCallId: "unavailable-approval",
+        approved: true,
+        autoContinue: true,
+      }),
+    );
+    expect(await notice).toMatchObject({ type: "gog-approval-unavailable" });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(seenB.join("")).not.toContain("gog-approval-unavailable");
+    expect(a.readyState).toBe(1);
+  } finally {
+    rateLimited = false;
+    a.close();
+    b.close();
+  }
+}, 15000);
+
+it("fails closed on save and clear mutations while authorization is unavailable", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-auth-mutations", "Auth mutations");
+  const socket = await open(path, sessionCookie);
+  await turn(socket, "auth-seed-turn", [
+    { id: "auth-seed-user", role: "user", parts: [{ type: "text", text: "Keep this" }] },
+  ]);
+  const seeded = await history(path, sessionCookie);
+  expect(seeded).toHaveLength(2);
+
+  const saveSocket = await open(path, sessionCookie);
+  rateLimited = true;
+  const saveClosed = closed(saveSocket);
+  saveSocket.send(
+    JSON.stringify({
+      type: "cf_agent_chat_messages",
+      messages: [
+        { id: "unverified-save", role: "user", parts: [{ type: "text", text: "Unverified save" }] },
+      ],
+    }),
+  );
+  expect(await saveClosed).toBe(1013);
+  rateLimited = false;
+  expect(JSON.stringify(await history(path, sessionCookie))).not.toContain("Unverified save");
+
+  const clearSocket = await open(path, sessionCookie);
+  rateLimited = true;
+  const clearClosed = closed(clearSocket);
+  clearSocket.send(JSON.stringify({ type: "cf_agent_chat_clear" }));
+  expect(await clearClosed).toBe(1013);
+  rateLimited = false;
+  expect(await history(path, sessionCookie)).toHaveLength(2);
+  socket.close();
+}, 20000);
+
+it("retries a transport failure once on the same model and clears the stale failure code", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-native-network", "Network retry");
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  const modelsBefore = providerModels.length;
+  networkFailures = 1;
+  try {
+    await turn(socket, "network-retry-turn", [
+      {
+        id: "network-retry-user",
+        role: "user",
+        parts: [{ type: "text", text: "Retry the network failure" }],
+      },
+    ]);
+  } finally {
+    networkFailures = 0;
+  }
+  expect(providerCalls - callsBefore).toBe(2);
+  expect(new Set(providerModels.slice(modelsBefore))).toEqual(
+    new Set(["deepseek/deepseek-v4.1-flash-1017"]),
+  );
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 20000);
+
+it("does not surface a stale busy error after a successful retry", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-native-stale", "Stale failure");
+  const socket = await open(path, sessionCookie);
+  providerFailureStatus = 429;
+  providerFailures = 1;
+  failAfterDeltas = 5;
+  const failed = await turnFrame(socket, "stale-code-turn", [
+    { id: "stale-code-user", role: "user", parts: [{ type: "text", text: "Retry then fail" }] },
+  ]);
+  providerFailures = 0;
+  failAfterDeltas = 0;
+  expect(failed).toHaveProperty("error", true);
+  expect(String(failed.body)).not.toContain("busy");
+  expect(String(failed.body)).toContain("could not respond");
+  await turn(socket, "stale-code-next", [
+    { id: "stale-code-next-user", role: "user", parts: [{ type: "text", text: "Continue" }] },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Continue");
+  socket.close();
+}, 20000);
+
+it("recovers an expired approval with one notice, no dispatch and a usable thread", async () => {
+  let expiryToolPending = true;
+  let expiryConnectionId = "";
+  const expiryFetch = async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.origin === "https://openrouter.ai" && url.pathname === "/api/v1/key")
+      return Response.json({
+        data: {
+          limit: 1,
+          limit_remaining: 1,
+          limit_reset: "monthly",
+          include_byok_in_limit: true,
+        },
+      });
+    if (url.origin === "https://openrouter.ai" && url.pathname === "/api/v1/chat/completions") {
+      const payload = (await request.clone().json()) as { model: string };
+      const chunk = {
+        id: "expiry-reply",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: payload.model,
+      };
+      if (expiryToolPending) {
+        expiryToolPending = false;
+        const frames = [
+          {
+            ...chunk,
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  role: "assistant",
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "expired-approval-call",
+                      type: "function",
+                      function: {
+                        name: "tasks_lists_create",
+                        arguments: JSON.stringify({
+                          title: "Expiry fixture",
+                          connectionId: expiryConnectionId,
+                        }),
+                      },
+                    },
+                  ],
+                },
+                finish_reason: null,
+              },
+            ],
+          },
+          { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+        ];
+        return new Response(
+          frames.map((value) => "data: " + JSON.stringify(value) + "\n\n").join("") +
+            "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+      const frames = Array.from("Expiry fixture reply.", (letter, index) => ({
+        ...chunk,
+        choices: [
+          {
+            index: 0,
+            delta: { ...(index === 0 ? { role: "assistant" } : {}), content: letter },
+            finish_reason: null,
+          },
+        ],
+      }));
+      frames.push({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] } as never);
+      return new Response(
+        frames.map((value) => "data: " + JSON.stringify(value) + "\n\n").join("") +
+          "data: [DONE]\n\n",
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    }
+    if (url.origin !== "https://api.clerk.com" || !url.pathname.startsWith("/v1/sessions/"))
+      throw new Error("Unexpected expiry fixture request");
+    const sessionId = url.pathname.split("/").at(-1)!;
+    return Response.json({
+      object: "session",
+      id: sessionId,
+      client_id: "client_expiry",
+      user_id: owner,
+      status: "active",
+      expire_at: Date.now() + 3600000,
+      abandon_at: Date.now() + 3600000,
+      last_active_at: Date.now(),
+      created_at: Date.now(),
+      updated_at: Date.now(),
+      actor: null,
+    });
+  };
+
+  const expiryMf = new Miniflare(
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: "native-expiry-approval",
+          modules: true,
+          script: bundleScript,
+          compatibilityDate: "2026-09-18",
+          compatibilityFlags: ["nodejs_compat"],
+          d1Databases: { DB: "native-expiry-approval" },
+          durableObjects: { Chat: { className: "Chat", useSQLite: true } },
+          bindings: {
+            CLERK_SECRET_KEY: "sk_test_native_fixture_only",
+            CLERK_PUBLISHABLE_KEY: "pk_test_b3JpZW50ZWQtd29tYmF0LTI4MTMuY2xlcmsuYWNjb3VudHMuZGV2JA",
+            CLERK_ISSUER: "https://oriented-wombat-2813.clerk.accounts.dev",
+            CLERK_AUTHORIZED_PARTIES: origin,
+            CLERK_JWT_KEY: keys.publicPem,
+            CHAT_OWNER_USER_ID: owner,
+            OPENROUTER_API_KEY: "fixture-only-not-a-real-provider-key",
+            CHAT_PAID_MODELS_ENABLED: "true",
+            CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD: "1000000",
+            CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD: "1000000",
+            CHAT_APPROVAL_TTL_SECONDS: "1",
+          },
+          outboundService: expiryFetch,
+        },
+      ],
+    }),
+  );
+  try {
+    const db = await expiryMf.getD1Database("DB");
+    for (const file of [
+      "0001_initial_schema.sql",
+      "0003_rate_limit_counters.sql",
+      "0004_mcp_signal_counters.sql",
+      "0005_tool_grants.sql",
+      "0007_chat_threads.sql",
+    ])
+      for (const sql of splitMigrationStatements(loadMigrationSql(file)))
+        await db.prepare(sql).run();
+    const repo = new HostedRepository(db as unknown as D1Database);
+    const tenant = await repo.bootstrapTenant(owner);
+    const connection = await repo.createConnection(
+      tenant.id,
+      "expiry-google",
+      "expiry@example.test",
+      "Expiry",
+      "[]",
+    );
+    expiryConnectionId = connection.id;
+    await repo.saveToolGrants(tenant.id, connection.id, [
+      {
+        service: "tasks",
+        toolName: "tasks_lists_create",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+    const sessionCookie = await cookieFor("sess-native-expiry");
+    const headers = { Cookie: sessionCookie, Origin: origin, "Content-Type": "application/json" };
+    const created = await expiryMf.dispatchFetch(origin + "/api/chat/threads", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title: "Expired approval" }),
+    });
+    expect(created.status).toBe(201);
+    const { thread } = (await created.json()) as { thread: { id: string } };
+    const meta = await expiryMf.dispatchFetch(origin + "/api/chat/session?thread=" + thread.id, {
+      headers,
+    });
+    const path =
+      origin + "/agents/chat/" + ((await meta.json()) as { conversation: string }).conversation;
+    const response = await expiryMf.dispatchFetch(path + "?_pk=" + crypto.randomUUID(), {
+      headers: { Cookie: sessionCookie, Origin: origin, Upgrade: "websocket" },
+    });
+    expect(response.status).toBe(101);
+    const socket = response.webSocket!;
+    socket.accept();
+    const ready = frame(socket, (value) => value.type === "cf_agent_stream_resume_none");
+    socket.send(
+      JSON.stringify({ type: "cf_agent_stream_resume_request", probeId: crypto.randomUUID() }),
+    );
+    await ready;
+    const historyAt = async () => {
+      const result = await expiryMf.dispatchFetch(path + "/get-messages", {
+        headers: { Cookie: sessionCookie },
+      });
+      expect(result.status).toBe(200);
+      return (await result.json()) as { role: string; parts: { type: string; text?: string }[] }[];
+    };
+    const sendTurn = (id: string, messages: unknown[]) => {
+      const done = frame(
+        socket,
+        (value) =>
+          value.type === "cf_agent_use_chat_response" &&
+          value.id === id &&
+          !!(value.done || value.error),
+      );
+      socket.send(
+        JSON.stringify({
+          type: "cf_agent_use_chat_request",
+          id,
+          init: { method: "POST", body: JSON.stringify({ messages, trigger: "submit-message" }) },
+        }),
+      );
+      return done;
+    };
+    const notices: string[] = [];
+    socket.addEventListener("message", (event) => {
+      if (String(event.data).includes("gog-approval-expired")) notices.push(String(event.data));
+    });
+    const first = await sendTurn("expiry-turn", [
+      {
+        id: "expiry-user",
+        role: "user",
+        parts: [{ type: "text", text: "Propose the expiry action" }],
+      },
+    ]);
+    expect(first).not.toHaveProperty("error", true);
+    await expect
+      .poll(async () => JSON.stringify(await historyAt()))
+      .toContain("approval-requested");
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_tool_approval",
+        toolCallId: "expired-approval-call",
+        approved: true,
+        autoContinue: true,
+      }),
+    );
+    await expect.poll(async () => JSON.stringify(await historyAt())).toContain("output-denied");
+    await expect
+      .poll(async () => JSON.stringify(await historyAt()))
+      .toContain("Expiry fixture reply.");
+    await expect.poll(async () => notices.length).toBe(1);
+    const assistants = (await historyAt()).filter((message) => message.role === "assistant");
+    expect(
+      assistants
+        .flatMap((message) => message.parts.filter((part) => part.type === "text"))
+        .map((part) => part.text)
+        .filter(Boolean),
+    ).toEqual(["Expiry fixture reply."]);
+    expect(
+      (await db
+        .prepare(
+          "SELECT COUNT(*) AS count FROM hosted_audit_events WHERE action = 'mcp.tools.call'",
+        )
+        .first<{ count: number }>())!.count,
+    ).toBe(0);
+    const next = await sendTurn("expiry-next-turn", [
+      ...(await historyAt()),
+      { id: "expiry-next-user", role: "user", parts: [{ type: "text", text: "After expiry" }] },
+    ]);
+    expect(next).not.toHaveProperty("error", true);
+    expect(JSON.stringify(await historyAt())).toContain("After expiry");
+    socket.close();
+  } finally {
+    await expiryMf.dispose();
+  }
+}, 30000);

@@ -19,7 +19,7 @@ import {
  * Native /get-messages is additionally gated by the Worker routes. No raw
  * provider exception is ever surfaced; inference errors use a fixed message.
  */
-import { GoogleApprovals, googleTools, fitToolContext } from "./tools.js";
+import { GoogleApprovals, googleTools, fitToolContext, approvalTtlMs } from "./tools.js";
 import { executableTool } from "../tool-permissions.js";
 import { parseProtocolMessage } from "agents/chat";
 import { AIChatAgent } from "@cloudflare/ai-chat";
@@ -220,7 +220,10 @@ export class Chat extends AIChatAgent<ChatEnv> {
           this.closeConnection(connection, 1013, "Session check temporarily unavailable", true);
       }
       this.deliveryHoldStartedAt = 0;
-      const blocked = connections
+      // Recompute from the live connection set at release time: a socket that
+      // connected during the auth/hold awaits is not in `allowed` and must not
+      // receive any frame buffered before it was verified.
+      const blocked = Array.from(this.getConnections())
         .filter((connection) => !allowed.has(connection.id))
         .map((connection) => connection.id);
       for (const frame of frames) super.broadcast(frame.message, [...frame.without, ...blocked]);
@@ -240,6 +243,15 @@ export class Chat extends AIChatAgent<ChatEnv> {
       connection.close(code, reason);
     } catch {
       /* Already closed. */
+    }
+  }
+
+  /** Fixed, data-free notices to exactly the requesting socket, bypassing the private delivery gate. */
+  private notifyConnection(connection: Connection, payload: Record<string, string>): void {
+    try {
+      connection.send(JSON.stringify(payload));
+    } catch {
+      /* Socket already closed; the card state still reflects the decision. */
     }
   }
 
@@ -270,20 +282,35 @@ export class Chat extends AIChatAgent<ChatEnv> {
         this.closeConnection(connection, 4401, "Sign in again");
         return;
       }
-      if (authorization === "unavailable" && event?.type === "tool-approval") {
-        // Do not lose the turn or the socket to a transient Clerk outage: keep
-        // the pending card and let the user retry the decision.
-        this.broadcast(JSON.stringify({ type: "gog-approval-unavailable" }));
+      if (authorization === "unavailable") {
+        if (event?.type === "tool-approval") {
+          // Do not lose the turn or the socket to a transient Clerk outage: keep
+          // the pending card and let the user retry the decision. Nothing is
+          // dispatched without a live authorization check. This fixed notice
+          // carries no user data and goes only to the requesting socket; private
+          // frames still pass the live delivery gate.
+          this.notifyConnection(connection, { type: "gog-approval-unavailable" });
+        } else {
+          // Every other inbound frame can mutate native state (save, clear,
+          // stop, inference). Fail closed with a retryable close; only outbound
+          // frames that were already validated may be buffered through an
+          // outage (see deliverPending).
+          this.closeConnection(connection, 1013, "Session check temporarily unavailable");
+        }
         return;
       }
       if (event?.type === "tool-approval") {
         const state = connection.state as ChatConnectionState;
         const tenant = await new HostedRepository(this.env.DB).getTenant(state.tenantId);
         const decision = tenant
-          ? await new GoogleApprovals(this.ctx.storage).decide(event.toolCallId, event.approved, {
-              ...state,
-              tenant,
-            })
+          ? await new GoogleApprovals(this.ctx.storage, approvalTtlMs(this.env)).decide(
+              event.toolCallId,
+              event.approved,
+              {
+                ...state,
+                tenant,
+              },
+            )
           : "not_found";
         if (decision === "not_found" || decision === "forbidden") {
           this.closeConnection(connection, 4400, "Approval expired or invalid");
@@ -292,7 +319,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
         if (decision === "expired" || decision === "replayed") {
           // Typed recovery: deny the already-invalid approval and keep the turn
           // usable. Nothing is dispatched; the card explains why.
-          this.broadcast(JSON.stringify({ type: "gog-approval-expired", reason: decision }));
+          this.notifyConnection(connection, { type: "gog-approval-expired", reason: decision });
           const denied = JSON.parse(message) as Record<string, unknown>;
           denied.approved = false;
           return nativeMessage(connection, JSON.stringify(denied));
@@ -396,12 +423,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
   }
 
   private async selectedModelKey(userId: string): Promise<string> {
-    return storedChatModelKey(
-      await this.ctx.storage.get<string>("chat-model"),
-      (await this.ctx.storage.get<boolean>("chat-model-explicit")) === true,
-      this.env,
-      userId,
-    );
+    return storedChatModelKey(await this.ctx.storage.get<string>("chat-model"), this.env, userId);
   }
 
   async onChatMessage(
@@ -509,9 +531,12 @@ export class Chat extends AIChatAgent<ChatEnv> {
           failed: (code) => {
             modelFailure = code;
           },
+          succeeded: () => {
+            modelFailure = undefined;
+          },
         }),
       });
-      const approvals = new GoogleApprovals(this.ctx.storage);
+      const approvals = new GoogleApprovals(this.ctx.storage, approvalTtlMs(this.env));
       const tools = await googleTools(this.env, repo, session, approvals, authorize);
       const result = streamText({
         model: provider.chat(selectedModel.id, modelProviderSettings(selectedModel)),
@@ -639,8 +664,6 @@ export class Chat extends AIChatAgent<ChatEnv> {
     selectChatModel(key, this.env, state.userId, !!verified);
     await this.modelConnection();
     await this.ctx.storage.put("chat-model", key);
-    // Mark deliberate selections so the old default migration never overrides them.
-    await this.ctx.storage.put("chat-model-explicit", true);
     this.broadcast(JSON.stringify({ type: "gog-model-changed" }));
     return this.modelSettings();
   }

@@ -3,6 +3,35 @@ import { capToolResult, fitToolContext } from "./tools.js";
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
+it("caps a real MCP envelope by its structured value without dropping rows, totals or cursor", () => {
+  const rows = Array.from({ length: 2_000 }, (_, index) => ({
+    index,
+    name: "row-" + index,
+    values: "x".repeat(40),
+  }));
+  const structured = { rows, nextPageToken: "cursor-2" };
+  const envelope = {
+    content: [{ type: "text", text: JSON.stringify(structured) }],
+    structuredContent: structured,
+  };
+  const capped = capToolResult("sheets_read_range", envelope, 4_000);
+  const value = capped.value as {
+    content?: unknown;
+    totalItems?: number;
+    preview?: {
+      nextPageToken?: string;
+      rows?: { items?: unknown[]; totalItems?: number; nextOffset?: number };
+    };
+  };
+  expect(capped.bytes).toBeLessThanOrEqual(4_000);
+  expect(value.content).toBeUndefined();
+  expect(value.totalItems).toBe(2_000);
+  expect(value.preview?.nextPageToken).toBe("cursor-2");
+  expect(value.preview?.rows?.totalItems).toBe(2_000);
+  expect(value.preview?.rows?.items?.length).toBeGreaterThan(0);
+  expect(value.preview?.rows?.nextOffset).toBe(value.preview?.rows?.items?.length);
+});
+
 it("caps a long tool result but keeps complete totals and a paging cursor", () => {
   const rows = Array.from({ length: 500 }, (_, index) => ({
     id: index,

@@ -135,21 +135,19 @@ export function defaultChatModelKey(env: ChatModelEnv, userId = ""): string {
 }
 
 /**
- * Resolve a saved thread preference. The old implicit free default ("free-router"
- * with no explicit marker) migrates to the current default. Other saved choices
- * are deliberate preferences and are kept; unknown/retired keys fall back to the
- * default rather than a removed model.
+ * Resolve a saved thread preference. The baseline only persisted user
+ * selections, so any still-allowed saved key (including "free-router") is
+ * deliberate and is kept. The default applies only when nothing was saved or
+ * the saved model was retired; paid gates are still enforced by selectChatModel.
  */
 export function storedChatModelKey(
   stored: string | undefined,
-  explicit: boolean,
   env: ChatModelEnv,
   userId = "",
 ): string {
-  if (stored && MODELS.some((model) => model.key === stored)) {
-    if (explicit || stored !== DEFAULT_CHAT_MODEL_KEY) return stored;
-  }
-  return defaultChatModelKey(env, userId);
+  return stored && MODELS.some((model) => model.key === stored)
+    ? stored
+    : defaultChatModelKey(env, userId);
 }
 
 export function chatModelById(key: string): ChatModelPolicy | undefined {
@@ -174,15 +172,15 @@ export function modelFailureMessage(code: ModelFailure): string {
     case "model_not_allowed":
       return "That model is not available for this account. Choose an allowed model.";
     case "paid_not_enabled":
-      return "Paid models are disabled without explicit owner authorization and verified spending limits. Choose a free model.";
+      return "Paid models are disabled without explicit owner authorization and verified spending limits. Choose another available model.";
     case "budget":
       return "You've reached the chat usage limit for this model. Per-minute limits clear within a minute; daily allowances reset at 00:00 UTC. Open Model details to see today's usage. No different model is used automatically.";
     case "provider_busy":
-      return "The free model service is busy right now. Wait a minute and retry, or choose another free model. Your message is saved and no paid model is used automatically.";
+      return "The selected model is busy right now. Wait a minute and retry, or choose another model. Your message is saved and no different model is used automatically.";
     case "context":
       return "This conversation or enabled tool set is too large for the model budget. Start a shorter conversation or enable fewer tools.";
     case "privacy":
-      return "No eligible provider is available under the required privacy policy. Try another free model or retry later; privacy settings are never relaxed.";
+      return "No eligible provider is available under the required privacy policy. Try another model or retry later; privacy settings are never relaxed.";
     default:
       return "The selected model could not respond. Your conversation is saved. Try another allowed model or retry later. No automatic model switch was made.";
   }

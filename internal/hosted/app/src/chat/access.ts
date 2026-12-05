@@ -39,8 +39,13 @@ export interface ChatEnv extends ClerkEnv, McpEnv, ChatModelEnv {
   CHAT_COHORT_USER_IDS?: string;
   /** OpenRouter secret key; model calls fail closed without it. */
   OPENROUTER_API_KEY?: string;
-  /** Legacy preference: a curated free ID can set the initial free-pool model. Paid selection requires explicit owner/budget authorization. */
+  /**
+   * Legacy preference: a curated free ID can set the initial free-pool model.
+   * Paid selection requires explicit owner/budget authorization.
+   */
   OPENROUTER_MODEL?: string;
+  /** Optional shortening of the one-use approval window (1–600 seconds; default 600). */
+  CHAT_APPROVAL_TTL_SECONDS?: string;
   /** Durable Object namespace bound by index/worker entrypoints. */
   Chat?: DurableObjectNamespace;
   /** Static asset binding for /chat.html and hashed bundles. */

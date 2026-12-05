@@ -62,13 +62,18 @@ it("defaults the owner to the paid DeepSeek model, keeps free choices, and rejec
   );
 });
 
-it("migrates the old implicit free default without overriding deliberate choices", () => {
-  expect(storedChatModelKey(undefined, false, env, "owner")).toBe("deepseek-1017");
-  expect(storedChatModelKey("free-router", false, env, "owner")).toBe("deepseek-1017");
-  expect(storedChatModelKey("free-router", true, env, "owner")).toBe("free-router");
-  expect(storedChatModelKey("xing-free", false, env, "owner")).toBe("xing-free");
-  expect(storedChatModelKey("retired-model", true, env, "owner")).toBe("deepseek-1017");
-  expect(storedChatModelKey(undefined, false, env, "cohort")).toBe("free-router");
+it("defaults only when no model was saved or the saved model was retired", () => {
+  expect(storedChatModelKey(undefined, env, "owner")).toBe("deepseek-1017");
+  // The baseline only persisted explicit selections, including free-router.
+  expect(storedChatModelKey("free-router", env, "owner")).toBe("free-router");
+  expect(storedChatModelKey("xing-free", env, "owner")).toBe("xing-free");
+  expect(storedChatModelKey("retired-model", env, "owner")).toBe("deepseek-1017");
+  expect(storedChatModelKey(undefined, env, "cohort")).toBe("free-router");
+  // Paid gates are still enforced after the default resolves.
+  const ownerEnv = { CHAT_OWNER_USER_ID: "owner" };
+  expect(() =>
+    selectChatModel(storedChatModelKey(undefined, ownerEnv, "owner"), ownerEnv, "owner"),
+  ).toThrow(modelFailureMessage("paid_not_enabled"));
 });
 it("requires an existing provider hard cap without changing its settings", async () => {
   const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>

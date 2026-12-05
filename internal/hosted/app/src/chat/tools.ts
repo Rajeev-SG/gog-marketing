@@ -14,6 +14,7 @@ export const MAX_TOOL_RESULT_BYTES = 16_000;
 export const MAX_TURN_TOOL_RESULT_BYTES = 40_000;
 const TRUNCATION_NOTE =
   "Result exceeded the chat size limit. Totals are complete; request a narrower range, fewer columns or the next page to retrieve the rest.";
+const PAGING_KEYS = ["nextPageToken", "next_page_token", "pageToken"];
 
 function jsonBytes(value: unknown): number {
   try {
@@ -24,15 +25,83 @@ function jsonBytes(value: unknown): number {
 }
 
 /**
+ * The MCP bridge wraps tool output as {content:[{type:"text",text:<JSON>}],
+ * structuredContent}. Cap the structured value itself so rows, totals and the
+ * paging cursor survive; never keep the original unbounded text alongside it.
+ */
+export function mcpToolValue(result: unknown): unknown {
+  if (result === null || typeof result !== "object" || Array.isArray(result)) return result;
+  const record = result as Record<string, unknown>;
+  if (record.structuredContent !== undefined && record.structuredContent !== null)
+    return record.structuredContent;
+  if (Array.isArray(record.content)) {
+    const text = record.content
+      .map((part) =>
+        part !== null && typeof part === "object"
+          ? (part as Record<string, unknown>).text
+          : undefined,
+      )
+      .find((value): value is string => typeof value === "string");
+    if (typeof text === "string") {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        return text;
+      }
+    }
+  }
+  return result;
+}
+
+/** The primary array in a tool value, plus the key that holds it. */
+function collectionInfo(value: unknown): { key?: string; items: unknown[] } | undefined {
+  if (Array.isArray(value)) return { items: value };
+  if (value !== null && typeof value === "object")
+    for (const key of ["rows", "items", "values", "results", "files", "messages"])
+      if (Array.isArray((value as Record<string, unknown>)[key]))
+        return { key, items: (value as Record<string, unknown>)[key] as unknown[] };
+  return undefined;
+}
+
+function sampleItems(items: unknown[], maxBytes: number): unknown[] {
+  const sample: unknown[] = [];
+  for (const item of items.slice(0, 20)) {
+    const next = [...sample, item];
+    if (jsonBytes(next) > maxBytes) break;
+    sample.push(item);
+  }
+  return sample;
+}
+
+/** Rebuild the MCP envelope from the bounded value; never keep the original text. */
+export function rebuildMcpResult(original: unknown, bounded: unknown): unknown {
+  if (
+    original === null ||
+    typeof original !== "object" ||
+    Array.isArray(original) ||
+    (!("structuredContent" in (original as Record<string, unknown>)) &&
+      !Array.isArray((original as Record<string, unknown>).content))
+  )
+    return bounded;
+  return {
+    content: [{ type: "text", text: JSON.stringify(bounded) }],
+    ...(bounded !== null && typeof bounded === "object" && !Array.isArray(bounded)
+      ? { structuredContent: bounded }
+      : {}),
+  };
+}
+
+/**
  * Keep a bounded, honest preview: complete totals plus as many leading items or
  * keys as fit, so the model can narrow or page the same tool instead of losing
  * the thread to an oversized transcript.
  */
 export function capToolResult(
   toolName: string,
-  value: unknown,
+  rawValue: unknown,
   budgetBytes = MAX_TOOL_RESULT_BYTES,
 ): { value: unknown; bytes: number } {
+  const value = mcpToolValue(rawValue);
   const totalBytes = jsonBytes(value);
   if (totalBytes <= budgetBytes) return { value, bytes: totalBytes };
   const base = { truncatedForTool: true, tool: toolName, totalBytes };
@@ -62,39 +131,70 @@ export function capToolResult(
   }
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>);
-    let preview: Record<string, unknown> = {};
+    const cursor = entries.find(([key]) => PAGING_KEYS.includes(key));
     const totals = {
       totalKeys: entries.length,
-      ...(collectionTotal(value) === undefined ? {} : { totalItems: collectionTotal(value) }),
+      ...(collectionInfo(value) === undefined
+        ? {}
+        : { totalItems: collectionInfo(value)!.items.length }),
     };
+    const build = (preview: Record<string, unknown>, omitted: number) => {
+      const merged = { ...preview, ...(cursor ? { [cursor[0]]: cursor[1] } : {}) };
+      return finish({
+        ...totals,
+        returnedKeys: Object.keys(merged).length,
+        ...(omitted ? { omittedKeys: omitted } : {}),
+        preview: merged,
+      });
+    };
+    let preview: Record<string, unknown> = {};
+    let omitted = 0;
     for (const [key, item] of entries) {
-      const next = { ...preview, [key]: item };
-      const candidate = finish({
-        ...totals,
-        returnedKeys: Object.keys(next).length,
-        preview: next,
-      });
-      if (candidate.bytes > budgetBytes) break;
-      preview = next;
+      if (cursor && key === cursor[0]) continue;
+      const direct = { ...preview, [key]: item };
+      if (build(direct, omitted).bytes <= budgetBytes) {
+        preview = direct;
+        continue;
+      }
+      const collection = collectionInfo(item);
+      if (collection?.items.length) {
+        let low = 1;
+        let high = collection.items.length;
+        let best = 0;
+        let bestValue: unknown;
+        while (low <= high) {
+          const middle = Math.floor((low + high) / 2);
+          const wrapped =
+            collection.key === undefined
+              ? {
+                  truncatedForTool: true,
+                  totalItems: collection.items.length,
+                  items: collection.items.slice(0, middle),
+                  nextOffset: middle,
+                }
+              : {
+                  ...(item as Record<string, unknown>),
+                  [collection.key]: {
+                    truncatedForTool: true,
+                    totalItems: collection.items.length,
+                    items: collection.items.slice(0, middle),
+                    nextOffset: middle,
+                  },
+                };
+          if (build({ ...preview, [key]: wrapped }, omitted).bytes <= budgetBytes) {
+            best = middle;
+            bestValue = wrapped;
+            low = middle + 1;
+          } else high = middle - 1;
+        }
+        if (best > 0) {
+          preview = { ...preview, [key]: bestValue };
+          continue;
+        }
+      }
+      omitted++;
     }
-    const candidate = finish({
-      ...totals,
-      returnedKeys: Object.keys(preview).length,
-      preview,
-    });
-    // A pagination cursor is the one field worth keeping even when the body is large.
-    const cursor = entries.find(([key]) =>
-      ["nextPageToken", "next_page_token", "pageToken"].includes(key),
-    );
-    if (cursor && !(cursor[0] in preview)) {
-      const withCursor = finish({
-        ...totals,
-        returnedKeys: 1,
-        preview: { [cursor[0]]: cursor[1] },
-      });
-      if (withCursor.bytes <= budgetBytes) return withCursor;
-    }
-    return candidate;
+    return build(preview, omitted);
   }
   const text = typeof value === "string" ? value : String(value);
   const marker = finish({ preview: "" });
@@ -106,22 +206,8 @@ export function capToolResult(
 }
 
 /**
- * Count the primary collection in a tool result so a trimmed context summary
- * still reports a complete total.
- */
-function collectionTotal(value: unknown): number | undefined {
-  if (Array.isArray(value)) return value.length;
-  if (value !== null && typeof value === "object")
-    for (const key of ["rows", "items", "values", "results", "files", "messages"]) {
-      const candidate = (value as Record<string, unknown>)[key];
-      if (Array.isArray(candidate)) return candidate.length;
-    }
-  return undefined;
-}
-
-/**
  * Bound the model context without rewriting saved history: older tool outputs
- * become totals-only summaries until the payload fits. User text is untouched.
+ * become totals/sample summaries until the payload fits. User text is untouched.
  */
 export function fitToolContext<M>(messages: M[], maxBytes: number): M[] | null {
   if (jsonBytes(messages) <= maxBytes) return messages;
@@ -144,11 +230,26 @@ export function fitToolContext<M>(messages: M[], maxBytes: number): M[] | null {
       )
         continue;
       const output = part.output;
-      const total = collectionTotal(output);
+      const normalized = mcpToolValue(output);
+      const collection = collectionInfo(normalized);
+      const sample = collection ? sampleItems(collection.items, 600) : [];
+      const cursor =
+        normalized !== null && typeof normalized === "object" && !Array.isArray(normalized)
+          ? PAGING_KEYS.map(
+              (key) => [key, (normalized as Record<string, unknown>)[key]] as const,
+            ).find(([, value]) => value !== undefined)
+          : undefined;
       part.output = {
         truncatedForContext: true,
         totalBytes: jsonBytes(output),
-        ...(total !== undefined ? { totalItems: total } : {}),
+        ...(collection
+          ? {
+              totalItems: collection.items.length,
+              sample,
+              nextOffset: sample.length,
+            }
+          : {}),
+        ...(cursor ? { [cursor[0]]: cursor[1] } : {}),
         note: TRUNCATION_NOTE,
       };
       if (jsonBytes(copy) <= maxBytes) return copy;
@@ -271,6 +372,14 @@ const CHAT_GOOGLE_TOOLS = new Set([
 ]);
 const PREFIX = "google-approval:";
 const TTL = 10 * 60_000;
+
+/** Optional operator shortening of the approval window; never longer than 10 minutes. */
+export function approvalTtlMs(env: { CHAT_APPROVAL_TTL_SECONDS?: string }): number {
+  const raw = (env.CHAT_APPROVAL_TTL_SECONDS ?? "").trim();
+  if (!/^\d{1,3}$/.test(raw)) return TTL;
+  const seconds = Number(raw);
+  return seconds >= 1 && seconds <= 600 ? seconds * 1000 : TTL;
+}
 interface Approval {
   name: string;
   input: string;
@@ -298,7 +407,10 @@ export type ApprovalDecision = "ok" | "expired" | "not_found" | "forbidden" | "r
 
 /** Durable, one-use approval independently gates writes even if browser history is forged. */
 export class GoogleApprovals {
-  constructor(private storage: DurableObjectStorage) {}
+  constructor(
+    private storage: DurableObjectStorage,
+    private ttlMs: number = TTL,
+  ) {}
   async request(
     id: string,
     name: string,
@@ -336,7 +448,7 @@ export class GoogleApprovals {
         input: canonical(input),
         tenantId: session.tenant.id,
         userId: session.userId,
-        expiresAt: Date.now() + TTL,
+        expiresAt: Date.now() + this.ttlMs,
         state: "pending",
       });
       return "user-approval";
@@ -495,13 +607,15 @@ export async function googleTools(
           session,
         );
         const body = response.body as { result?: unknown; error?: unknown };
-        return capped(
-          definition.name,
-          body.result ?? {
-            isError: true,
-            message: "Google action unavailable or denied. Check Google settings before retrying.",
-          },
-        );
+        const raw =
+          body.result === undefined
+            ? {
+                isError: true,
+                message:
+                  "Google action unavailable or denied. Check Google settings before retrying.",
+              }
+            : body.result;
+        return rebuildMcpResult(raw, capped(definition.name, raw));
       },
     });
   }

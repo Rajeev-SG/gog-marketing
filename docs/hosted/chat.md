@@ -45,9 +45,9 @@ and account-scoped.
 The owner's model defaults to the paid `deepseek/deepseek-v4.1-flash-1017`
 (DeepSeek V4.1 Flash, 1017 snapshot). Cohort accounts default to the curated
 free pool. Each conversation saves its server-validated model choice; the
-selector also offers curated free tool-capable alternatives. A saved implicit
-`free-router` migrates to the new default, while any other saved choice and any
-explicit free selection is kept. `OPENROUTER_MODEL` can still select a curated
+selector also offers curated free tool-capable alternatives. A saved model choice
+(including `free-router`) is kept; only a missing or retired saved model resolves
+to the current default. `OPENROUTER_MODEL` can still select a curated
 free initial preference, never authorize a paid model. A missing paid gate fails
 visibly; no turn silently falls back to free or to a different model. Free and
 paid requests use independent counters: free remains 10 model starts per minute,
@@ -66,19 +66,24 @@ Provider failures are redacted. Native streaming, stop, reconnect and saved
 messages are retained, including after a failure that arrives after visible text.
 A retryable start failure (429/5xx/network) gets one SDK retry of the same model
 before any output; a failure after the first delta is never retried. Tool results
-are capped for the model and transcript with complete item/byte totals and any
-pagination cursor; older persisted tool output is trimmed to totals only for the
-model request, so a long result cannot strand the thread. Recipient sessions are
+are capped for the model and transcript from the MCP structured value (not the
+serialized envelope), keeping sample rows, complete totals and the original
+paging cursor; older persisted tool output is trimmed to totals/sample only for
+the model request, so a long result cannot strand the thread. Recipient sessions are
 rechecked before native outbound
 batches, including idle sockets; expired/revoked recipients are closed before
 new conversation data is delivered. Delivery is coalesced to at most one fresh
 recipient check per 250 ms, respecting Clerk's development-instance limit of
 [100 Backend API requests per 10 seconds](https://clerk.com/docs/guides/how-clerk-works/system-limits#backend-api-requests).
 This is delivery batching, not a positive-authorization cache: each batch is
-checked immediately before release. A temporary auth outage/rate limit holds the
-same frames open for up to five seconds instead of ending the stream, then closes
-with retryable 1013 if it persists. Definitive revocation or expiry closes with
-4401. This bounded, in-memory authorization buffer
+checked immediately before release and the release set is recomputed from live
+connections, so a socket opened during the check never receives an older frame.
+A temporary auth outage/rate limit holds already-validated outbound frames for up
+to five seconds, then closes with retryable 1013 if it persists. Inbound mutations
+(chat requests, saves, clears, stop, tool results) fail closed with 1013 while
+authorization is unavailable; an approval decision gets a fixed, data-free notice
+on only the requesting tab and is never dispatched. Definitive revocation or
+expiry closes with 4401. This bounded, in-memory authorization buffer
 does not replace the SDK protocol or store a second transcript. Size limits use
 UTF-8 bytes, and stopped-message annotations retain the full conversation snapshot.
 A failed Clerk sign-out closes the local chat but shows an explicit retry rather
@@ -142,7 +147,8 @@ rechecks account/tool/resource authority, including changes made after approval.
 AI SDK 7's native `toolApproval` flow and assistant-ui tool cards provide inline
 **Approve Google action / Don't run** controls, showing exact account/resource
 arguments. A separate server-side Durable Object approval binds the generated
-call ID, owner, tenant, tool and canonical arguments. It expires after 10 minutes;
+call ID, owner, tenant, tool and canonical arguments. It expires after 10 minutes
+(configurable shorter with `CHAT_APPROVAL_TTL_SECONDS`, 1–600);
 authenticated approval is one-use and is consumed before dispatch. Denied,
 expired, changed or replayed approvals cannot execute. Browser-invented approvals
 or tool results cannot authorize Google actions. Approved calls may resume through
@@ -223,8 +229,8 @@ production owner/model configuration. Model IDs are owned by
 the server catalogue, not browser text. Switching preserves messages, drafts,
 thread identity and one-use Google approvals. Choices are thread-scoped, while
 budgets are tenant/application-wide and never reset on model/thread switches.
-A saved implicit `free-router` migrates to the current default; any other saved
-key, and any explicit selection, is preserved.
+A saved model key (including `free-router`) is preserved; only an absent or
+retired key resolves to the current default.
 
 Every actual OpenRouter completion HTTP request—including native tool steps and
 approval continuations—reserves capacity atomically in existing D1 rate counters.
