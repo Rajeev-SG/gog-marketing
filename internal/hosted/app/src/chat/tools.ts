@@ -6,6 +6,8 @@ import type { AuthSession } from "../auth.js";
 import { handleToolCall, policyTools, type McpEnv } from "../mcp.js";
 import { executableTool } from "../tool-permissions.js";
 import { HostedRepository } from "../../../state/src/repository.js";
+import { diagnoseAccess } from "./access-diagnosis.js";
+import { accessQueryFromInput } from "./ui-actions.js";
 
 // A bounded starter surface, not CLI parity. These are existing fixed runner mappings.
 const CHAT_GOOGLE_TOOLS = new Set([
@@ -306,6 +308,35 @@ export async function googleTools(
       },
     }),
   };
+  // Read-only diagnosis: explains missing access and returns one validated
+  // settings action. It never changes grants and is not a write/approval tool.
+  tools.google_access_diagnose = tool({
+    description:
+      "Explain why a Google account, service, property/site or tool is unavailable, from the user's current saved access. Read-only. Returns a reason, one validated in-app Settings action, and (when ready) one bounded read to offer. Call this before guessing about missing access.",
+    inputSchema: jsonSchema<Record<string, unknown>>({
+      type: "object",
+      properties: {
+        service: {
+          type: "string",
+          description: "Google service key, e.g. analytics or searchconsole.",
+        },
+        account: { type: "string", description: "Connected Google account email or ID." },
+        resource: { type: "string", description: "Property, site or other discovered asset ID." },
+        tool: { type: "string", description: "Exact Google tool name." },
+      },
+      additionalProperties: false,
+    }),
+    execute: async (input) => {
+      await authorize();
+      const query = accessQueryFromInput(input ?? {});
+      if (!query)
+        return {
+          isError: true,
+          message: "That Google access reference is not valid. Nothing was changed.",
+        };
+      return diagnoseAccess(repo, session.tenant.id, query);
+    },
+  });
   for (const definition of available) {
     const write = executableTool(definition.name)!.write;
     tools[definition.name] = tool({

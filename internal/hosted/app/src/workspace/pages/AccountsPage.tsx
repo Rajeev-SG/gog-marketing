@@ -12,6 +12,7 @@ import {
   StatusBadge,
 } from "../../ui/index.js";
 import { useWorkspace } from "../state.js";
+import { useFocusHighlight } from "../focus-dom.js";
 import { navigate, useLocation } from "../router.js";
 import { ServiceMark } from "../ServiceMark.js";
 import { LoadError, LoadingPanel } from "../states.js";
@@ -30,6 +31,7 @@ import {
 export function AccountsPage() {
   const ws = useWorkspace();
   const url = useLocation();
+  useFocusHighlight(ws.loadState === "ready");
   const target = ws.connections.find((item) => item.id === url.searchParams.get("update"));
 
   return (
@@ -49,7 +51,11 @@ export function AccountsPage() {
       {ws.loadState === "loading" && <LoadingPanel />}
       {ws.loadState === "error" && <LoadError onRetry={ws.reload} />}
       {ws.loadState === "ready" && ws.connections.length > 0 && (
-        <section className="panel" aria-labelledby="accounts-heading">
+        <section
+          className="panel"
+          aria-labelledby="accounts-heading"
+          data-settings-alias="accounts"
+        >
           <div className="panel-head">
             <div>
               <h2 id="accounts-heading">Connected accounts</h2>
@@ -105,7 +111,10 @@ function AccountCard({ connection }: { connection: Connection }) {
   const update = `/settings/accounts?update=${encodeURIComponent(connection.id)}#connect`;
   const account = encodeURIComponent(connection.id);
   return (
-    <li className={"card account-card" + (tone === "needs_attention" ? " needs-attention" : "")}>
+    <li
+      className={"card account-card" + (tone === "needs_attention" ? " needs-attention" : "")}
+      data-settings-account={connection.id}
+    >
       <span className="avatar" aria-hidden="true">
         {who.slice(0, 1).toUpperCase()}
       </span>
@@ -245,7 +254,12 @@ function ConnectForm({ targetId, targetName }: { targetId: string | null; target
   };
 
   return (
-    <section className="panel connect-panel" id="connect" aria-labelledby="connect-heading">
+    <section
+      className="panel connect-panel"
+      id="connect"
+      data-settings-alias="connect"
+      aria-labelledby="connect-heading"
+    >
       <div className="connect-layout">
         <div>
           <p className="eyebrow">{targetId ? "Change shared services" : "Add an account"}</p>

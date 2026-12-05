@@ -1,5 +1,7 @@
 import { renderAccessState } from "../access-pages.js";
 import { ChatThreads, publicThread, threadTitle, validThreadId } from "./threads.js";
+import { diagnoseAccess } from "./access-diagnosis.js";
+import { accessQueryFromInput } from "./ui-actions.js";
 /** Same-origin chat routes. Existing product, Google and MCP routes fall through unchanged. */
 import type { HostedRepository } from "../../../state/src/repository.js";
 import {
@@ -66,7 +68,8 @@ export async function handleChat(
   const collection = url.pathname === "/api/chat/threads";
   const threadPath = /^\/api\/chat\/threads\/([^/]+)$/.exec(url.pathname);
   const agent = /^\/agents\/chat\/([^/]+)(\/get-messages)?$/.exec(url.pathname);
-  if (!page && !metadata && !agent && !collection && !threadPath) {
+  const diagnose = url.pathname === "/api/chat/access/diagnose";
+  if (!page && !metadata && !agent && !collection && !threadPath && !diagnose) {
     if (url.pathname.startsWith("/agents/") || url.pathname.startsWith("/api/chat/"))
       return errorResponse(404, "Not found.", false, privateHeaders(env, request));
     return null;
@@ -219,6 +222,25 @@ export async function handleChat(
       },
       { headers: authenticatedHeaders },
     );
+  }
+  if (diagnose) {
+    const query = accessQueryFromInput({
+      service: url.searchParams.get("service") ?? "",
+      account: url.searchParams.get("account") ?? "",
+      resource: url.searchParams.get("resource") ?? "",
+      tool: url.searchParams.get("tool") ?? "",
+    });
+    if (!query)
+      return errorResponse(
+        400,
+        "That Google access reference is not valid.",
+        false,
+        authenticatedHeaders,
+      );
+    // Read-only: the same tenant-scoped grants that gate hosted MCP access.
+    return Response.json(await diagnoseAccess(repo, outcome.session.tenant.id, query), {
+      headers: authenticatedHeaders,
+    });
   }
   if (agent) {
     await registry.ensureOriginal();

@@ -56,7 +56,11 @@ export function ConnectAiPage() {
           </p>
         </div>
       </header>
-      <section className="panel connect-panel" aria-labelledby="mcp-heading">
+      <section
+        className="panel connect-panel"
+        data-settings-alias="settings"
+        aria-labelledby="mcp-heading"
+      >
         <h2 id="mcp-heading">Your connection address</h2>
         {url ? (
           <>

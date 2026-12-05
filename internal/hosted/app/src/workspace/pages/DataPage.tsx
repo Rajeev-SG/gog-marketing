@@ -21,6 +21,7 @@ import {
 } from "../../ui/index.js";
 import { useWorkspace } from "../state.js";
 import { useLocation } from "../router.js";
+import { settingsFocus, useFocusHighlight } from "../focus-dom.js";
 import { AccountSwitcher } from "../AccountSwitcher.js";
 import { AttentionList } from "./SettingsPage.js";
 import { ServiceMark } from "../ServiceMark.js";
@@ -160,11 +161,17 @@ function AssetPanel({
   const activeService = groups.some((group) => group.service === active)
     ? active
     : (groups[0]?.service ?? "");
+  useFocusHighlight(true);
   const selected = Array.from(ws.draft.values()).filter(Boolean).length;
   const [tone, text] = safeStatus(connection);
 
   return (
-    <section className="panel" id="assets" aria-labelledby="asset-heading">
+    <section
+      className="panel"
+      id="assets"
+      data-settings-alias="assets"
+      aria-labelledby="asset-heading"
+    >
       <div className="panel-head">
         <div>
           <h2 id="asset-heading">Assets in {accountName(connection)}</h2>
@@ -268,7 +275,13 @@ function AssetPanel({
                       )}
                       <ul className="rows" aria-label={`${group.label} assets`}>
                         {visible.map((resource) => (
-                          <li key={resourceKey(resource)} className="row">
+                          <li
+                            key={resourceKey(resource)}
+                            className="row"
+                            data-settings-resource={
+                              resource.service + "\u0000" + resource.resourceId
+                            }
+                          >
                             <Checkbox
                               isSelected={ws.draft.get(resourceKey(resource)) === true}
                               onChange={(on) => ws.setAssetEnabled(resource, on)}
@@ -303,11 +316,14 @@ const FILTERS = [
 function ToolPanel({ connection }: { connection: Connection }) {
   const ws = useWorkspace();
   const confirm = useConfirm();
-  const [search, setSearch] = useState("");
+  // A tool deep link opens with that exact tool in the list (groups expand on search).
+  const focus = settingsFocus();
+  const linkedTool = focus?.section === "tools" ? focus.tool : "";
+  const [search, setSearch] = useState(linkedTool);
   const [filter, setFilter] = useState<ToolFilter>("all");
   const [showUnshared, setShowUnshared] = useState(false);
   useEffect(() => {
-    setSearch("");
+    setSearch(linkedTool);
     setFilter("all");
     setShowUnshared(false);
   }, [connection.id]);
@@ -322,6 +338,7 @@ function ToolPanel({ connection }: { connection: Connection }) {
   const visible = groups.flatMap((group) => group.tools);
   const enabledVisible = visible.filter((tool) => ws.toolChoices.get(tool.name)?.enabled).length;
   const ready = ws.toolState === "ready";
+  useFocusHighlight(ready);
   const canEnableReads = groups.some(
     (group) =>
       group.shared &&
@@ -370,7 +387,12 @@ function ToolPanel({ connection }: { connection: Connection }) {
   };
 
   return (
-    <section className="panel" id="tools" aria-labelledby="tool-heading">
+    <section
+      className="panel"
+      id="tools"
+      data-settings-alias="tools"
+      aria-labelledby="tool-heading"
+    >
       <div className="panel-head">
         <div>
           <h2 id="tool-heading">Tools for {who}</h2>
@@ -508,7 +530,7 @@ function ToolPanel({ connection }: { connection: Connection }) {
                       const choice = ws.toolChoices.get(tool.name);
                       if (!choice) return null;
                       return (
-                        <li key={tool.name} className="tool-choice">
+                        <li key={tool.name} className="tool-choice" data-settings-tool={tool.name}>
                           <Checkbox
                             isSelected={choice.enabled}
                             onChange={(on) => void toggleTool(tool, on)}

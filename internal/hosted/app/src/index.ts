@@ -62,6 +62,7 @@ import { actionApprovalId, handleActionApprovalPage } from "./mcp-approvals.js";
 import { LEGACY_WORKSPACE_PATHS, WORKSPACE_PATHS } from "./product-navigation.js";
 import { activityView } from "./activity.js";
 import { renderWorkspacePage } from "./workspace-page.js";
+import { parseSettingsFocus } from "./settings-deep-link.js";
 
 export interface Env extends ClerkEnv, ConnectEnv, ChatEnv {
   CLERK_SECRET_KEY?: string;
@@ -477,7 +478,13 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
         headers.set("Allow", "GET");
         return new Response(null, { status: 405, headers });
       }
-      return renderWorkspacePage(env.ASSETS, url, htmlConfig, headers);
+      return renderWorkspacePage(
+        env.ASSETS,
+        url,
+        htmlConfig,
+        headers,
+        parseSettingsFocus(url.searchParams),
+      );
     }
     case "handshake":
       return new Response(null, { status: 307, headers: outcome.headers });

@@ -191,7 +191,54 @@ Thread deletion is reached only through the authenticated product API. Native
 budget/purge suffixes are internal namespace requests and are never routed from
 public `/agents` URLs or exposed as browser-callable methods.
 
+## Explain missing Google access (#155)
+
+`google_access_diagnose` is a read-only chat tool. It resolves an optional
+service, account, resource and tool reference against the signed-in tenant's
+connections, granted scopes, discovered resource grants and tool grants — the
+same state that gates hosted MCP access. It never calls Google, starts OAuth,
+changes a grant or performs a write.
+
+Results use one stable reason (`not_connected`, `account_needs_reconnect`,
+`missing_service_scope`, `no_assets`, `discovery_unavailable`/`failed`,
+`asset_disabled`, `tool_disabled`, `ambiguous_account`, `unknown_reference`,
+`provider_failure` or `ready`). A successful empty discovery is reported as
+`no_assets`, separate from an unavailable account or API, and does not send the
+user through consent. Ambiguous names return one account choice. References
+that are stale or belong to another tenant are indistinguishable from not
+found, and raw tokens/provider errors never enter model-visible output.
+
+At most one action is returned, with an allowlisted Settings section
+(`connect`, `accounts`, `assets`, `tools`, `settings`) plus the exact account,
+service, resource or tool. `src/chat/ui-actions.ts` is the shared contract;
+`settingsActionHref` rebuilds a same-origin product path, and
+`src/settings-deep-link.ts` validates it again on the server before the Settings
+script applies focus. Stable selectors (`data-settings-account`,
+`data-settings-resource`, `data-settings-tool`) and section aliases
+(`data-settings-alias`) stay behind Advanced for the simplified setup UI. A
+chat-originated action carries `from=chat&thread=<id>` so Back and the rendered
+return link restore the same conversation, and `Check again` rereads state
+without changing the conversation.
+
+The same two actions are registered through the WebMCP imperative API on the
+signed-in chat view: `diagnose_google_access` (read-only) and
+`open_google_access_settings` (navigation only). Registration accepts only the
+four bounded opaque fields, ignores any caller-supplied href/origin, and cleans
+up with `AbortController` (with optional `unregisterTool`). Missing or denied
+`document.modelContext` leaves chat unchanged. WebMCP is an origin-trial
+feature (Chrome 149+ with a token, or local
+`chrome://flags/#enable-webmcp-testing`); for local verification Chrome
+exposed `document.modelContext` with `--enable-features=WebMCP`, registration
+appeared in `getTools()` and abort removed it. No native trial token is
+required for that local path, and no deployed claim is made without one.
+
+Fixture coverage: reason mapping, tenant isolation, route auth/selection,
+action validation, WebMCP registration/cleanup/unsupported/denied paths, and
+Playwright browser registration, cleanup and exact account/section navigation.
+Real Google reads on signed-in accounts remain parent-verified acceptance.
+
 Google verification preparation is in [google-verification/README.md](google-verification/README.md).
+
 It distinguishes checked console facts, prepared drafts and genuine owner/external
 gates. Do not call Testing status or draft legal text Google production approval.
 

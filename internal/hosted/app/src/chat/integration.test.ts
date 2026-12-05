@@ -49,7 +49,12 @@ beforeAll(async () => {
     }),
   );
   const db = await mf.getD1Database("DB");
-  for (const file of ["0001_initial_schema.sql", "0007_chat_threads.sql"])
+  for (const file of [
+    "0001_initial_schema.sql",
+    "0002_oauth_states_discovery.sql",
+    "0005_tool_grants.sql",
+    "0007_chat_threads.sql",
+  ])
     for (const statement of splitMigrationStatements(loadMigrationSql(file)))
       await db.prepare(statement).run();
   env = {
@@ -504,5 +509,97 @@ describe("integrated chat identity boundary", () => {
     nativeRoute.mockClear();
     expect((await del()).status).toBe(204);
     expect(nativeRoute).not.toHaveBeenCalled();
+  });
+
+  it("diagnoses access only for the verified owner tenant", async () => {
+    clerkSession();
+    const mine = await repo.bootstrapTenant(owner);
+    const other = await repo.bootstrapTenant("user_other_tenant");
+    const { scopesForServices } = await import("../scopes.js");
+    const connection = await repo.createConnection(
+      mine.id,
+      "google-sub-mine",
+      "owner-account@example.com",
+      "Owner account",
+      JSON.stringify(scopesForServices(["analytics"])),
+    );
+    await repo.upsertResourceGrant(
+      mine.id,
+      connection.id,
+      "analytics",
+      "properties/1",
+      "property",
+      "Main property",
+      true,
+      "{}",
+    );
+    await repo.saveToolGrants(mine.id, connection.id, [
+      {
+        service: "analytics",
+        toolName: "analytics_properties_get",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+    await repo.updateConnectionDiscovery(
+      mine.id,
+      connection.id,
+      "ok",
+      "",
+      new Date().toISOString(),
+    );
+    const foreign = await repo.createConnection(
+      other.id,
+      "google-sub-other",
+      "other-tenant@example.com",
+      "Other tenant",
+      JSON.stringify(scopesForServices(["analytics"])),
+    );
+
+    const anonymous = await worker.fetch(
+      new Request(origin + "/api/chat/access/diagnose?service=analytics"),
+      env,
+    );
+    expect(anonymous.status).toBe(401);
+
+    const notOwner = await worker.fetch(
+      await signed("/api/chat/access/diagnose?service=analytics", "user_not_invited"),
+      env,
+    );
+    expect(notOwner.status).toBe(403);
+
+    const own = await worker.fetch(
+      await signed("/api/chat/access/diagnose?service=analytics"),
+      env,
+    );
+    expect(own.status).toBe(200);
+    const ownBody = (await own.json()) as {
+      reason: string;
+      account: { id: string; email: string } | null;
+      action: { section: string } | null;
+    };
+    expect(ownBody.reason).toBe("ready");
+    expect(ownBody.account).toEqual({
+      id: connection.id,
+      email: "owner-account@example.com",
+    });
+    expect(own.headers.get("Cache-Control")).toBe("no-store");
+
+    const stale = await worker.fetch(
+      await signed("/api/chat/access/diagnose?account=" + encodeURIComponent(foreign.id)),
+      env,
+    );
+    expect(stale.status).toBe(200);
+    const staleBody = (await stale.json()) as { reason: string; account: unknown };
+    expect(staleBody.reason).toBe("unknown_reference");
+    expect(staleBody.account).toBeNull();
+    expect(JSON.stringify(staleBody)).not.toContain("other-tenant@example.com");
+
+    const invalid = await worker.fetch(
+      await signed("/api/chat/access/diagnose?account=" + encodeURIComponent("a\nb")),
+      env,
+    );
+    expect(invalid.status).toBe(400);
   });
 });

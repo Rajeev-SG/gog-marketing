@@ -14,6 +14,7 @@ export default defineConfig({
     "chat-multiuser.spec.ts",
     "audit-regressions.spec.ts",
     "visual-capture.spec.ts",
+    "ui-actions.spec.ts",
   ],
   fullyParallel: false,
   workers: 1,
