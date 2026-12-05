@@ -8,11 +8,18 @@ CodeQL, source uploads, or production changes.
 | Gate | Scanners | Purpose | Cadence |
 | --- | --- | --- | --- |
 | `make security-fast` | Gitleaks, zizmor | Secret leaks and GitHub Actions policy | Pull request |
-| `make security-nightly` | Semgrep, OSV-Scanner, Trivy | Source, dependencies, configuration, and container image | Nightly and manual |
+| `make security-nightly` | Semgrep, OSV-Scanner, Trivy | Source, dependencies, configuration, and container image | Weekly (Monday) and manual |
 
 The fast gate intentionally avoids the expensive nightly scanners on every PR.
 The nightly gate scans both locally built existing Go images (CLI and hosted runner)
 and never publishes them. CLI --help is smoke-tested with networking disabled.
+
+Scheduled runs are **report-only**: the SARIF reports are uploaded as the
+`security-nightly-reports` artefact and the job stays green, so a base-image CVE
+without an upstream fix does not turn every run red. Trivy image scans pass
+`--ignore-unfixed` for the same reason. A manual `workflow_dispatch`, and
+`make security-nightly` locally, still exit non-zero on findings so the gate can
+be used before a release.
 
 ## Commands
 
@@ -95,6 +102,8 @@ treated as proof that the workflow gate enforces findings.
 ## Maintenance
 
 - Nightly scans can change when upstream vulnerability or rule data changes.
+- The scheduled gate runs weekly to keep that churn away from the daily signal;
+  move it back to daily only when the residual findings are actionable again.
 - Scanner versions and checksums are reviewed at least monthly.
 - Failed findings are triaged by severity, exploitability, and evidence. Do
   not add file-wide audit disables or unexplained suppressions.
