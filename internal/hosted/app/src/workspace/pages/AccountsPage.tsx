@@ -275,9 +275,11 @@ function ConnectForm({
       return next;
     });
 
-  const start = async (mode: "all" | "read-only" | "custom") => {
+  // A normal reconnect of a saved custom account sends only its handle: the
+  // server keeps the previously consented scopes and saved custom choices.
+  const start = async (mode: "all" | "read-only" | "custom", preserveCustom = false) => {
     if (pending) return;
-    if (mode === "custom" && !read.size) {
+    if (mode === "custom" && !read.size && !preserveCustom) {
       setStatus({ tone: "error", text: "Choose at least one Google service to share." });
       return;
     }
@@ -286,7 +288,9 @@ function ConnectForm({
     try {
       const authorizationUrl = await requestConnection({
         mode,
-        ...(mode === "custom" ? { services: [...read], writeServices: [...write] } : {}),
+        ...(mode === "custom" && !preserveCustom
+          ? { services: [...read], writeServices: [...write] }
+          : {}),
         ...(targetId ? { connectionId: targetId } : {}),
       });
       window.location.assign(authorizationUrl);
@@ -328,7 +332,9 @@ function ConnectForm({
           <div className="connect-actions">
             <Button
               variant="primary"
-              onPress={() => start(targetId ? targetMode : "all")}
+              onPress={() =>
+                start(targetId ? targetMode : "all", Boolean(targetId) && targetMode === "custom")
+              }
               isPending={pending}
             >
               <Icon name="plus" />

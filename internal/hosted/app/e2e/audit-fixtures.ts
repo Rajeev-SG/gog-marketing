@@ -25,6 +25,7 @@ export function fixtureConnections() {
         id: "conn-populated",
         email: "owner@example.com",
         status: "active",
+        accessMode: "custom",
         discovery: { status: "complete" },
         services: ["Google Analytics 4", "Google Tag Manager", "Drive (selected files)"],
         resources: [
@@ -38,6 +39,7 @@ export function fixtureConnections() {
         id: "conn-empty",
         email: "empty@example.com",
         status: "active",
+        accessMode: "custom",
         discovery: { status: "empty" },
         services: ["Google Analytics 4", "Drive (selected files)"],
         resources: [],

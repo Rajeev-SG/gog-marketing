@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { horizontalOverflow, openHome } from "./audit-fixtures.js";
+import { fixtureConnections, horizontalOverflow, openHome } from "./audit-fixtures.js";
 
 const ALL_SERVICES = [
   "Calendar",
@@ -193,3 +193,26 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 });
+
+// Migrated custom accounts reconnect from Advanced: the normal Reconnect button
+// sends only the handle so the server keeps the consented scopes and choices.
+for (const width of [1280, 390]) {
+  test(`@deterministic custom reconnect preserves scopes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    const connectBodies: unknown[] = [];
+    await openHome(page, fixtureConnections(), {
+      path: "/settings/accounts?update=conn-populated#connect",
+      connectBodies,
+    });
+    await expect(
+      page.getByRole("heading", { name: /Change shared services for owner@example.com/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Reconnect Google" }).click();
+    await expect.poll(() => connectBodies.length).toBe(1);
+    const body = connectBodies[0] as Record<string, unknown>;
+    expect(body).toEqual({ mode: "custom", connectionId: "conn-populated" });
+    expect(body).not.toHaveProperty("services");
+    expect(body).not.toHaveProperty("writeServices");
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+}
