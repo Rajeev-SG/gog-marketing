@@ -78,16 +78,45 @@ func NativeToolCatalog(tools []native.Tool) []NativeToolDescription {
 		if binding.ResourceArgument != "" && !slices.Contains(tool.Tool.InputSchema.Required, binding.ResourceArgument) {
 			tool.Tool.InputSchema.Required = append(tool.Tool.InputSchema.Required, binding.ResourceArgument)
 		}
-		destructive := binding.destructive
+		destructive := potentialDestructive(binding)
 		tool.Tool.Annotations.DestructiveHint = &destructive
 		catalog = append(catalog, NativeToolDescription{
 			Name: binding.Name, Service: binding.Service, ResourceType: binding.ResourceType,
 			ResourceArgument: binding.ResourceArgument, Write: binding.Write,
-			Destructive: binding.destructive, Tool: tool.Tool,
+			Destructive: destructive, Tool: tool.Tool,
 		})
 	}
 
 	return catalog
+}
+
+// potentialDestructive reports whether any supported invocation of a tool can
+// require destructive authority. Catalogue hints and direct-mode defaults use
+// this potential; execution still checks the exact arguments below.
+//
+// Keep this in sync with every name- or argument-sensitive branch in
+// validateToolInvocation and its supplemental validators. A tool listed here
+// is not automatically destructive for every call.
+func potentialDestructive(binding NativeToolBinding) bool {
+	if binding.destructive {
+		return true
+	}
+
+	switch binding.Name {
+	case "slides_delete_slide", "slides_update_notes", "docs_write",
+		"slides_replace_text", "forms_publish", "sheets_update_note",
+		"docs_cell_update", "docs_named_range_replace", "docs_find_replace",
+		"slides_insert_text":
+		return true
+	}
+
+	// Analytics Admin updates can name a wildcard mask, which is a full
+	// replacement.
+	if binding.Service == ServiceAnalytics && strings.HasSuffix(binding.Name, "_update") {
+		return true
+	}
+
+	return false
 }
 
 func exactPaths(prefix, suffix string) func(string) []string {

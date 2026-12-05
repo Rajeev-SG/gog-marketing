@@ -185,11 +185,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1257,11 +1257,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1411,11 +1411,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -2944,11 +2944,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -3639,11 +3639,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -3817,11 +3817,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -3995,11 +3995,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -4173,11 +4173,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -4351,11 +4351,11 @@
     "resource_type": "property",
     "resource_argument": "property",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -5619,11 +5619,11 @@
     "resource_type": "file",
     "resource_argument": "form_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -7738,11 +7738,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -7911,11 +7911,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10259,11 +10259,11 @@
     "resource_type": "file",
     "resource_argument": "spreadsheet_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10546,11 +10546,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10723,11 +10723,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -10860,11 +10860,11 @@
     "resource_type": "file",
     "resource_argument": "document_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -11876,11 +11876,11 @@
     "resource_type": "file",
     "resource_argument": "presentation_id",
     "write": true,
-    "destructive": false,
+    "destructive": true,
     "tool": {
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },

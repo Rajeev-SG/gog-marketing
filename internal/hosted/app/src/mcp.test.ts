@@ -703,6 +703,66 @@ describe("MCP Streamable HTTP and bearer authority (#65)", () => {
     expect(mock.requests).toHaveLength(0);
   });
 
+  it("routes argument-dependent destructive docs_write only with Advanced permission and approval", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_docs_destructive", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/documents.readonly",
+      "https://www.googleapis.com/auth/documents",
+      "https://www.googleapis.com/auth/drive.file",
+    ]);
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "docs",
+      "selected-doc",
+      "file",
+      "Selected doc",
+      true,
+      "{}",
+    );
+    const token = await tokenFor("user_docs_destructive");
+    const before = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(before.result.tools.map((tool: { name: string }) => tool.name)).not.toContain(
+      "docs_write",
+    );
+
+    await repo.updateConnectionDestructivePermission(fixture.tenantId, fixture.connectionId, true);
+    const after = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(after.result.tools.map((tool: { name: string }) => tool.name)).toContain("docs_write");
+
+    const params = {
+      name: "docs_write",
+      arguments: { document_id: "selected-doc", text: "replacement", replace: true },
+    };
+    const pending = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(pending.error.data.reason).toBe("approval_required");
+    expect(mock.requests).toHaveLength(0);
+
+    const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+    const approvals = new ActionApprovals(repo);
+    expect(
+      await approvals.decide({
+        id: approvalId,
+        tenantId: fixture.tenantId,
+        userId: "user_docs_destructive",
+        decision: "approve",
+        now: Date.now(),
+      }),
+    ).toBe("approved");
+
+    const approved = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(approved.result).toBeDefined();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]?.nativeTool).toMatchObject({
+      name: "docs_write",
+      allowDestructive: true,
+      arguments: { document_id: "selected-doc", text: "replacement", replace: true },
+    });
+  });
+
   it("keeps Drive/Docs file tools behind a real selected-file grant", async () => {
     const mock = mockToolRunner();
     const env = await createEnv({ __testToolRunner: mock.runner });

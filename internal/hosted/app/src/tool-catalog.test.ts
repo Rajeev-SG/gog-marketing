@@ -20,6 +20,17 @@ describe("MCP tool annotations", () => {
       "drive_bulk_update_role",
       "analytics_retention_update",
       "tagmanager_versions_publish",
+      "slides_delete_slide",
+      "slides_update_notes",
+      "docs_write",
+      "slides_replace_text",
+      "forms_publish",
+      "sheets_update_note",
+      "docs_cell_update",
+      "docs_named_range_replace",
+      "docs_find_replace",
+      "slides_insert_text",
+      "analytics_properties_update",
     ]) {
       const entry = catalog.find((candidate) => candidate.name === name);
       expect(entry, name).toBeDefined();
@@ -29,7 +40,7 @@ describe("MCP tool annotations", () => {
   });
 
   it("keeps additive writes non-destructive", () => {
-    for (const name of ["tasks_add", "calendar_event_create", "docs_write"]) {
+    for (const name of ["tasks_add", "calendar_event_create", "sheets_append_range"]) {
       const entry = catalog.find((candidate) => candidate.name === name);
       if (entry) {
         expect(entry.destructive, name).toBe(false);

@@ -66,9 +66,14 @@ Two boundaries remain server-side in direct modes:
   durable approval and is never prompted twice.
 - **Destructive tools are off by default.** `drive_share`, `appscript_run`,
   deletes, replaces, publishing and other runner-destructive operations use
-  the runner's shared `destructive` classification. They are absent until the
-  account's Advanced "Allow delete, replace and publish tools" permission is
-  on, and even then each call still needs the exact-argument approval.
+  the runner's shared potential-destructive classification. That includes
+  always-destructive tools and tools whose explicit arguments can replace or
+  remove content (`docs_write` replace, `slides_replace_text` empty
+  replacement, `forms_publish` unpublish, empty range/note replacement and
+  wildcard Admin updates). They are absent until the account's Advanced
+  "Allow delete, replace and publish tools" permission is on, and even then
+  each call still needs the exact-argument approval. The runner still checks
+  the exact arguments before provider dispatch.
 
 `drive.file` keeps its selected-file boundary: Drive, Docs, Sheets and Slides
 `file` tools require an enabled Picker-selected or app-created file grant even
