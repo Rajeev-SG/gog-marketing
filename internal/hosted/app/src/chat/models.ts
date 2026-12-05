@@ -1,7 +1,7 @@
 import type { OpenRouterChatSettings } from "@openrouter/ai-sdk-provider";
 
 export const DEFAULT_CHAT_MODEL = "openrouter/free";
-export const PAID_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const PAID_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 const DEFAULT_CHAT_MODEL_KEY = "free-router";
 const PAID_CHAT_MODEL_KEY = "deepseek-1017";
 /** Price ceilings in USD per million tokens. Reservation uses these, not the cheapest endpoint. */

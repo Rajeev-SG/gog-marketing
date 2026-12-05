@@ -12,8 +12,8 @@ import { chatLog } from "./chat-log.js";
 
 const ENCODER = new TextEncoder();
 /** Long tool output is capped for the model and the saved transcript. */
-export const MAX_TOOL_RESULT_BYTES = 16_000;
-export const MAX_TURN_TOOL_RESULT_BYTES = 40_000;
+const MAX_TOOL_RESULT_BYTES = 16_000;
+const MAX_TURN_TOOL_RESULT_BYTES = 40_000;
 const TRUNCATION_NOTE =
   "Result exceeded the chat size limit. Totals are complete; request a narrower range, fewer columns or the next page to retrieve the rest.";
 const PAGING_KEYS = ["nextPageToken", "next_page_token", "pageToken"];
@@ -31,7 +31,7 @@ function jsonBytes(value: unknown): number {
  * structuredContent}. Cap the structured value itself so rows, totals and the
  * paging cursor survive; never keep the original unbounded text alongside it.
  */
-export function mcpToolValue(result: unknown): unknown {
+function mcpToolValue(result: unknown): unknown {
   if (result === null || typeof result !== "object" || Array.isArray(result)) return result;
   const record = result as Record<string, unknown>;
   if (record.structuredContent !== undefined && record.structuredContent !== null)
@@ -76,7 +76,7 @@ function sampleItems(items: unknown[], maxBytes: number): unknown[] {
 }
 
 /** Rebuild the MCP envelope from the bounded value; never keep the original text. */
-export function rebuildMcpResult(original: unknown, bounded: unknown): unknown {
+function rebuildMcpResult(original: unknown, bounded: unknown): unknown {
   if (
     original === null ||
     typeof original !== "object" ||

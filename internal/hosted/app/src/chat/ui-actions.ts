@@ -15,21 +15,14 @@
 export const SETTINGS_SECTIONS = ["connect", "accounts", "assets", "tools", "settings"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
-/** Stable anchors and selectors shared with the Settings page. Keep names stable. */
-export const SETTINGS_SECTION_ANCHORS: Readonly<Record<SettingsSection, string>> = {
+/** Stable anchors shared with the Settings page. Keep names stable. */
+const SETTINGS_SECTION_ANCHORS: Readonly<Record<SettingsSection, string>> = {
   connect: "connect-panel",
   accounts: "google-data",
   assets: "asset-workspace",
   tools: "tool-workspace",
   settings: "settings",
 };
-
-/** Stable navigable selectors the simplified setup UI must keep behind Advanced. */
-export const SETTINGS_SELECTORS = {
-  account: "[data-settings-account]",
-  resource: "[data-settings-resource]",
-  tool: "[data-settings-tool]",
-} as const;
 
 export const ACCESS_REASONS = [
   "ready",

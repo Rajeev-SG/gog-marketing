@@ -24,7 +24,7 @@ import type {
   SettingsSection,
 } from "./ui-actions.js";
 
-export interface SnapshotResource {
+interface SnapshotResource {
   service: string;
   id: string;
   type: string;
@@ -32,7 +32,7 @@ export interface SnapshotResource {
   enabled: boolean;
 }
 
-export interface SnapshotTool {
+interface SnapshotTool {
   service: string;
   name: string;
   enabled: boolean;
@@ -42,7 +42,7 @@ export interface SnapshotTool {
   destructive: boolean;
 }
 
-export interface SnapshotAccount {
+interface SnapshotAccount {
   id: string;
   email: string;
   displayName: string;
@@ -78,7 +78,7 @@ function parseScopes(json: string): string[] {
 }
 
 /** Live snapshot assembled from the authoritative tenant-scoped sources. */
-export async function loadAccessSnapshot(
+async function loadAccessSnapshot(
   repo: HostedRepository,
   tenantId: string,
 ): Promise<AccessSnapshot> {

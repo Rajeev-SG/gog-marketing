@@ -14,7 +14,7 @@ export interface ToolPermissionDefinition {
   resource_type: string;
 }
 
-export function grantedScopesFor(connection: GoogleConnection): string[] {
+function grantedScopesFor(connection: GoogleConnection): string[] {
   try {
     const parsed = JSON.parse(connection.grantedScopesJson);
     return Array.isArray(parsed) ? parsed.map(String) : [];
@@ -23,7 +23,7 @@ export function grantedScopesFor(connection: GoogleConnection): string[] {
   }
 }
 
-export function serviceConsented(connection: GoogleConnection, service: string): boolean {
+function serviceConsented(connection: GoogleConnection, service: string): boolean {
   const info = HOSTED_SERVICES[service];
   if (!info) return false;
   const granted = grantedScopesFor(connection);
@@ -50,7 +50,7 @@ export function modeAllowsTool(
 }
 
 /** An enabled Picker-selected or app-created file grant for this service. */
-export function hasSelectedFile(
+function hasSelectedFile(
   resources: readonly Pick<ResourceGrant, "service" | "resourceType" | "enabled">[],
   service: string,
 ): boolean {

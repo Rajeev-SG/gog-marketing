@@ -11,13 +11,12 @@
  */
 import {
   accessQueryFromInput,
-  parseAccessDiagnosis,
   settingsActionHref,
   type AccessDiagnosis,
   type AccessQuery,
 } from "./ui-actions.js";
 
-export interface WebMcpTool {
+interface WebMcpTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
@@ -37,7 +36,7 @@ export interface WebMcpDeps {
   navigate: (href: string) => void;
 }
 
-export type WebMcpStatus = "registered" | "unsupported" | "denied";
+type WebMcpStatus = "registered" | "unsupported" | "denied";
 
 export interface WebMcpRegistration {
   /**
@@ -206,5 +205,3 @@ export function registerWebMcpAccessActions(deps: WebMcpDeps): WebMcpRegistratio
 export function webMcpSupported(): boolean {
   return typeof modelContext()?.registerTool === "function";
 }
-
-export { parseAccessDiagnosis };

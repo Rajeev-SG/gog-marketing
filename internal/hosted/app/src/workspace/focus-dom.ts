@@ -14,7 +14,7 @@ function text(value: unknown): string {
 }
 
 /** The validated focus for this page load, or null. Read from the server config. */
-export function readSettingsFocus(): SettingsFocus | null {
+function readSettingsFocus(): SettingsFocus | null {
   try {
     const raw = document.getElementById("gog-config")?.textContent ?? "{}";
     const config = JSON.parse(raw) as WorkspaceConfig;

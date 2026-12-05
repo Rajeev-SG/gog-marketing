@@ -22,7 +22,7 @@ export type FocusFields = {
 export type SettingsFocus = FocusFields & { returnHref: string | null };
 
 /** One plain-language line per reason; unknown reasons get the neutral line. */
-export const FOCUS_REASONS: Readonly<Record<string, string>> = {
+const FOCUS_REASONS: Readonly<Record<string, string>> = {
   ready: "Access is ready. Return to chat to run the read.",
   not_connected:
     "Connect the Google account you want to use. Nothing is granted until Google consent.",
@@ -45,7 +45,7 @@ export const FOCUS_REASONS: Readonly<Record<string, string>> = {
   unknown_reference: "That reference isn’t available in this workspace. Nothing was changed.",
 };
 
-export const NEUTRAL_FOCUS =
+const NEUTRAL_FOCUS =
   "Review the highlighted account and permission. Nothing is changed until you choose it.";
 
 const NUL = "\u0000";
