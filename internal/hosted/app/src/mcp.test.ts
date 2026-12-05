@@ -28,7 +28,9 @@ import type { ToolExecutionRequest, ToolRunner } from "./tool-runner.js";
 const RESOURCE = "https://mcp.example.test/mcp";
 const ORIGIN = "https://mcp.example.test";
 const CLERK_ISSUER = "https://oriented-wombat-2813.clerk.accounts.dev";
-const CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from(new URL(CLERK_ISSUER).host + "$").toString("base64")}`;
+const CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from(new URL(CLERK_ISSUER).host + "$")
+  .toString("base64")
+  .replace(/=+$/, "")}`;
 const CREDENTIAL_KEY = Buffer.alloc(32, 7).toString("base64");
 const ACCESS_TOKEN = "ya29.hosted-tool-secret-access-token";
 const REFRESH_TOKEN = "1//hosted-tool-secret-refresh-token";
