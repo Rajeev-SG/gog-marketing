@@ -179,7 +179,7 @@ describe("access diagnosis reason mapping (#155)", () => {
     });
   });
 
-  it("follows the live grant rule rather than discovery state for a known asset", () => {
+  it("does not report ready for a known enabled asset without a usable tool", () => {
     const result = evaluateAccess(
       snapshot({
         discovery: "empty",
@@ -195,7 +195,8 @@ describe("access diagnosis reason mapping (#155)", () => {
       }),
       { ...EMPTY_QUERY, service: "analytics", resource: "properties/1" },
     );
-    expect(result.reason).toBe("ready");
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action).toMatchObject({ section: "tools", service: "analytics" });
   });
 
   it("never echoes a stored provider error", () => {
@@ -254,7 +255,7 @@ describe("named property diagnosis (#155 repair)", () => {
     expect(byNumber.action?.resource).toBe("properties/514235667");
   });
 
-  it("canonicalizes Search Console domain aliases and display names", () => {
+  it("matches only the exact Search Console site URL/host or display name", () => {
     const site = {
       service: "searchconsole",
       id: "sc-domain:singulyr.com",
@@ -262,7 +263,7 @@ describe("named property diagnosis (#155 repair)", () => {
       name: "singulyr.com",
       enabled: false,
     };
-    for (const reference of ["https://www.singulyr.com/", "Singulyr", "singulyr.com"]) {
+    for (const reference of ["https://singulyr.com/", "singulyr.com", "SINGULYR.COM"]) {
       const result = evaluateAccess(snapshot({ services: ["searchconsole"], resources: [site] }), {
         ...EMPTY_QUERY,
         service: "searchconsole",
@@ -271,6 +272,62 @@ describe("named property diagnosis (#155 repair)", () => {
       expect(result.reason).toBe("asset_disabled");
       expect(result.action?.resource).toBe("sc-domain:singulyr.com");
     }
+    for (const reference of [
+      "Singulyr staging",
+      "https://blog.singulyr.com/",
+      "https://www.singulyr.com/",
+    ]) {
+      const result = evaluateAccess(snapshot({ services: ["searchconsole"], resources: [site] }), {
+        ...EMPTY_QUERY,
+        service: "searchconsole",
+        resource: reference,
+      });
+      expect(result.reason).toBe("unknown_reference");
+      expect(result.action).toBeNull();
+    }
+  });
+
+  it("keeps a path-prefixed Search Console property distinct from its host root", () => {
+    const root = {
+      service: "searchconsole",
+      id: "https://singulyr.com/",
+      type: "site",
+      name: "singulyr.com root",
+      enabled: false,
+    };
+    const blog = {
+      service: "searchconsole",
+      id: "https://singulyr.com/blog/",
+      type: "site",
+      name: "singulyr.com blog",
+      enabled: false,
+    };
+    const snapshotWithSites = snapshot({ services: ["searchconsole"], resources: [root, blog] });
+    const byPath = evaluateAccess(snapshotWithSites, {
+      ...EMPTY_QUERY,
+      service: "searchconsole",
+      resource: "https://singulyr.com/blog/",
+    });
+    expect(byPath.reason).toBe("asset_disabled");
+    expect(byPath.action?.resource).toBe("https://singulyr.com/blog/");
+
+    const byHost = evaluateAccess(snapshotWithSites, {
+      ...EMPTY_QUERY,
+      service: "searchconsole",
+      resource: "singulyr.com",
+    });
+    expect(byHost.reason).toBe("asset_disabled");
+    expect(byHost.action?.resource).toBe("https://singulyr.com/");
+  });
+
+  it("does not map a near Analytics name to the Singulyr property", () => {
+    const result = evaluateAccess(snapshot({ resources: [SINGULYR] }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      resource: "Singulyr staging",
+    });
+    expect(result.reason).toBe("unknown_reference");
+    expect(result.action).toBeNull();
   });
 
   it("prefers an exact id over any name or number alias", () => {
@@ -292,12 +349,12 @@ describe("named property diagnosis (#155 repair)", () => {
     expect(result.action?.resource).toBe("properties/1");
   });
 
-  it("offers one choice when several properties match, never guessing", () => {
+  it("offers one choice when several properties share the exact name, never guessing", () => {
     const result = evaluateAccess(
       snapshot({
         resources: [
-          { ...SINGULYR, id: "properties/1", name: "Singulyr EU" },
-          { ...SINGULYR, id: "properties/2", name: "Singulyr US" },
+          { ...SINGULYR, id: "properties/1", name: "Singulyr" },
+          { ...SINGULYR, id: "properties/2", name: "Singulyr" },
         ],
       }),
       { ...EMPTY_QUERY, service: "analytics", resource: "Singulyr" },
@@ -346,6 +403,105 @@ describe("named property diagnosis (#155 repair)", () => {
       { ...EMPTY_QUERY, service: "analytics" },
     );
     expect(result.reason).toBe("ready");
+  });
+
+  it("returns tool_disabled for an exact name or bare id with no tool", () => {
+    for (const resource of ["Singulyr property", "514235667", "properties/514235667"]) {
+      const result = evaluateAccess(snapshot({ resources: [{ ...SINGULYR, enabled: true }] }), {
+        ...EMPTY_QUERY,
+        service: "analytics",
+        resource,
+      });
+      expect(result.reason).toBe("tool_disabled");
+      expect(result.action).toMatchObject({ section: "tools", service: "analytics" });
+    }
+  });
+
+  it("returns tool_disabled for an exact enabled asset with a disabled tool", () => {
+    const result = evaluateAccess(
+      snapshot({
+        resources: [{ ...SINGULYR, enabled: true }],
+        tools: [
+          { service: "analytics", name: "analytics_report", enabled: false, available: false },
+        ],
+      }),
+      { ...EMPTY_QUERY, service: "analytics", resource: "Singulyr property" },
+    );
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action?.section).toBe("tools");
+  });
+
+  it("resolves a named asset to its account before asking which account", () => {
+    const other = {
+      ...snapshot().accounts[0]!,
+      id: "conn-2",
+      email: "b@example.com",
+      displayName: "B",
+      resources: [{ ...SINGULYR }],
+    };
+    const person = {
+      ...snapshot().accounts[0]!,
+      resources: [
+        {
+          service: "analytics",
+          id: "properties/1",
+          type: "property",
+          name: "Personal",
+          enabled: true,
+        },
+      ],
+    };
+    const resolved = evaluateAccess(
+      { accounts: [person, other] },
+      {
+        ...EMPTY_QUERY,
+        service: "analytics",
+        resource: "Singulyr property",
+      },
+    );
+    expect(resolved.reason).toBe("asset_disabled");
+    expect(resolved.account).toEqual({ id: "conn-2", email: "b@example.com" });
+    expect(resolved.action).toMatchObject({ account: "conn-2", resource: SINGULYR.id });
+  });
+
+  it("offers account choices when several accounts share the exact asset", () => {
+    const other = {
+      ...snapshot().accounts[0]!,
+      id: "conn-2",
+      email: "b@example.com",
+      displayName: "B",
+      resources: [{ ...SINGULYR }],
+    };
+    const result = evaluateAccess(
+      { accounts: [{ ...snapshot().accounts[0]!, resources: [{ ...SINGULYR }] }, other] },
+      { ...EMPTY_QUERY, service: "analytics", resource: "Singulyr" },
+    );
+    expect(result.reason).toBe("ambiguous_account");
+    expect(result.choices.map((choice) => choice.id)).toEqual(["conn-1", "conn-2"]);
+    expect(result.action?.section).toBe("accounts");
+  });
+
+  it("keeps an explicit account bound instead of spilling to another account", () => {
+    const other = {
+      ...snapshot().accounts[0]!,
+      id: "conn-2",
+      email: "b@example.com",
+      displayName: "B",
+      resources: [{ ...SINGULYR }],
+    };
+    const result = evaluateAccess(
+      { accounts: [snapshot().accounts[0]!, other] },
+      {
+        ...EMPTY_QUERY,
+        account: "conn-1",
+        service: "analytics",
+        resource: "Singulyr property",
+      },
+    );
+    expect(result.reason).toBe("unknown_reference");
+    expect(result.account).toEqual({ id: "conn-1", email: "a@example.com" });
+    expect(JSON.stringify(result)).not.toContain("properties/514235667");
+    expect(JSON.stringify(result)).not.toContain("Singulyr");
   });
 
   it("builds the stable exact Settings link for the matched asset", () => {
@@ -456,6 +612,85 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
       account: connection.id,
       tool: "analytics_report",
     });
+  });
+
+  it("resolves a named asset across compatible accounts before asking which one", async () => {
+    const { tenant, connection } = await seedAccount("user_a", "personal@example.com", [
+      "analytics",
+    ]);
+    const singulyr = await repo.createConnection(
+      tenant.id,
+      "sub-singulyr",
+      "singulyr@example.com",
+      "Singulyr",
+      JSON.stringify(scopesForServices(["analytics"])),
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/1",
+      "property",
+      "Personal",
+      true,
+      "{}",
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      singulyr.id,
+      "analytics",
+      "properties/514235667",
+      "property",
+      "Singulyr",
+      false,
+      "{}",
+    );
+
+    // Both accounts share Analytics; only the Singulyr one has this asset.
+    const resolved = await diagnoseAccess(repo, tenant.id, {
+      service: "analytics",
+      account: "",
+      resource: "Singulyr property",
+      tool: "",
+    });
+    expect(resolved.reason).toBe("asset_disabled");
+    expect(resolved.account).toEqual({ id: singulyr.id, email: "singulyr@example.com" });
+    expect(resolved.action).toMatchObject({
+      section: "assets",
+      account: singulyr.id,
+      resource: "properties/514235667",
+    });
+
+    // An explicit account still bounds the lookup.
+    const bounded = await diagnoseAccess(repo, tenant.id, {
+      service: "analytics",
+      account: connection.id,
+      resource: "Singulyr property",
+      tool: "",
+    });
+    expect(bounded.reason).toBe("unknown_reference");
+
+    // The same exact name in both accounts is a choice, never a guess.
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/2",
+      "property",
+      "Singulyr",
+      false,
+      "{}",
+    );
+    const ambiguous = await diagnoseAccess(repo, tenant.id, {
+      service: "analytics",
+      account: "",
+      resource: "Singulyr",
+      tool: "",
+    });
+    expect(ambiguous.reason).toBe("ambiguous_account");
+    expect(ambiguous.choices.map((choice) => choice.id).sort()).toEqual(
+      [connection.id, singulyr.id].sort(),
+    );
   });
 
   it("keeps another tenant's account and resource invisible", async () => {

@@ -187,37 +187,6 @@ function nextRead(
   return null;
 }
 
-const RESOURCE_STOPWORDS = new Set([
-  "the",
-  "a",
-  "an",
-  "my",
-  "our",
-  "and",
-  "for",
-  "of",
-  "property",
-  "properties",
-  "site",
-  "sites",
-  "domain",
-  "account",
-  "google",
-  "analytics",
-  "ga4",
-  "gtm",
-  "tag",
-  "manager",
-  "search",
-  "console",
-  "data",
-  "stream",
-  "view",
-  "www",
-  "com",
-  "sc",
-]);
-
 function folded(value: string): string {
   return value
     .toLowerCase()
@@ -225,14 +194,11 @@ function folded(value: string): string {
     .trim();
 }
 
-function meaningfulWords(value: string): string[] {
-  return folded(value)
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(/\s+/)
-    .filter((word) => word.length > 1 && !RESOURCE_STOPWORDS.has(word));
-}
-
-/** Every name a discovered asset is known by: id, display name, bare domain. */
+/**
+ * The exact names a discovered asset is known by: its id, its display name and,
+ * for Search Console, the bare domain or exact URL host. No parent-domain or
+ * word-subset aliases: a subdomain or a different name is a different asset.
+ */
 function resourceAliases(resource: SnapshotResource): string[] {
   const aliases = new Set<string>();
   const add = (value: string) => {
@@ -241,13 +207,14 @@ function resourceAliases(resource: SnapshotResource): string[] {
   };
   add(resource.id);
   add(resource.name);
-  if (resource.id.startsWith("sc-domain:")) add(resource.id.slice("sc-domain:".length));
-  for (const candidate of [resource.id, resource.name]) {
-    if (!/^https?:\/\//i.test(candidate)) continue;
+  if (resource.id.startsWith("sc-domain:")) {
+    add(resource.id.slice("sc-domain:".length));
+  } else if (/^https?:\/\//i.test(resource.id)) {
     try {
-      const url = new URL(candidate);
-      add(url.hostname);
-      add(url.hostname.replace(/^www\./, ""));
+      const url = new URL(resource.id);
+      // Only a site-root URL means the whole host. A path-prefixed property
+      // stays exact: /blog must not answer for /.
+      if (url.pathname === "/" || url.pathname === "") add(url.hostname);
     } catch {
       /* not a URL; the plain alias above still applies */
     }
@@ -255,17 +222,24 @@ function resourceAliases(resource: SnapshotResource): string[] {
   return [...aliases];
 }
 
-/** The reference as given, plus the canonical GA4/domain spellings a user would say. */
-function referenceAliases(reference: string): string[] {
+/**
+ * The reference as given plus only its canonical spellings: a bare GA4 number
+ * (Analytics) and an exact URL host. The example's generic trailing "property"
+ * is harmless for Analytics; no other word is dropped or approximated.
+ */
+function referenceAliases(reference: string, service: string): string[] {
   const value = reference.trim();
-  const aliases = new Set<string>([folded(value)]);
-  const digits = /^(?:properties\/)?(\d+)$/.exec(value);
-  if (digits) aliases.add("properties/" + digits[1]);
+  const base = folded(value);
+  const aliases = new Set<string>([base]);
+  if (service === "analytics" || service === "") {
+    const withoutSuffix = base.replace(/\s+(?:property|properties)$/, "");
+    if (withoutSuffix !== base) aliases.add(withoutSuffix);
+    const digits = /^(?:properties\/)?(\d+)$/.exec(value);
+    if (digits) aliases.add(folded("properties/" + digits[1]));
+  }
   if (/^https?:\/\//i.test(value)) {
     try {
-      const url = new URL(value);
-      aliases.add(folded(url.hostname));
-      aliases.add(folded(url.hostname.replace(/^www\./, "")));
+      aliases.add(folded(new URL(value).hostname));
     } catch {
       /* handled as a plain reference */
     }
@@ -283,34 +257,23 @@ function pickResources(matches: SnapshotResource[]): {
 }
 
 /**
- * Resolve one reference inside one account's service pool: exact id, then the
- * canonical id (bare GA4 digits), then display name / domain aliases, then a
- * distinctive-word match. Several hits are a choice, never a guess.
+ * Resolve one reference inside one account's service pool: exact id, then an
+ * exact canonical id/name/domain alias. Several hits are a choice, never a
+ * guess; a near name or subdomain is not a match.
  */
 function matchResource(
   pool: SnapshotResource[],
   reference: string,
+  service: string,
 ): { resource: SnapshotResource | null; ambiguous: SnapshotResource[] } {
   const exact = pool.filter((candidate) => candidate.id === reference);
   if (exact.length) return pickResources(exact);
 
-  const references = referenceAliases(reference);
+  const references = referenceAliases(reference, service);
   const aliasMatches = pool.filter((candidate) =>
     resourceAliases(candidate).some((alias) => references.includes(alias)),
   );
-  if (aliasMatches.length) return pickResources(aliasMatches);
-
-  const referenceWords = meaningfulWords(reference);
-  if (!referenceWords.length) return { resource: null, ambiguous: [] };
-  const wordMatches = pool.filter((candidate) => {
-    const candidateWords = meaningfulWords(candidate.name + " " + candidate.id);
-    if (!candidateWords.length) return false;
-    return (
-      referenceWords.every((word) => candidateWords.includes(word)) ||
-      candidateWords.every((word) => referenceWords.includes(word))
-    );
-  });
-  return pickResources(wordMatches);
+  return pickResources(aliasMatches);
 }
 
 /** One discovered but disabled asset, with the exact Settings link. */
@@ -502,6 +465,44 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     );
   }
 
+  // A named asset can identify its account when the user did not name one.
+  // Only an exact asset match narrows the account; several accounts stay a choice.
+  if (!accountQuery && service && query.resource && candidates.length > 1) {
+    const matching = candidates.filter((candidate) => {
+      const pool = candidate.resources.filter((resource) => resource.service === service);
+      const matched = matchResource(pool, query.resource, service);
+      return Boolean(matched.resource || matched.ambiguous.length);
+    });
+    if (matching.length === 1) candidates = matching;
+    else if (matching.length > 1) {
+      const result = base(
+        "ambiguous_account",
+        "action_needed",
+        "More than one connected account has a matching asset.",
+        "Choose the account this question is about. Nothing is opened or changed until you choose.",
+      );
+      result.service = service;
+      result.choices = matching.slice(0, 10).map((account) => ({
+        id: account.id,
+        email: account.email,
+        label: account.email,
+      }));
+      result.action = action("accounts", "ambiguous_account", "Choose a Google account", {
+        service,
+      });
+      return result;
+    } else {
+      const result = base(
+        "unknown_reference",
+        "unavailable",
+        "That property or site is not available in this workspace.",
+        "Nothing was changed. Open Settings to review discovered assets before selecting it.",
+      );
+      result.service = service;
+      return result;
+    }
+  }
+
   if (candidates.length > 1) {
     const result = base(
       "ambiguous_account",
@@ -610,7 +611,7 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     const pool = account.resources.filter(
       (candidate) => !effectiveService || candidate.service === effectiveService,
     );
-    const matched = matchResource(pool, query.resource);
+    const matched = matchResource(pool, query.resource, effectiveService);
     if (matched.ambiguous.length) return finish(ambiguousAsset(account, matched.ambiguous));
     if (!matched.resource) {
       return finish(
@@ -711,7 +712,9 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     }
   }
 
-  if (effectiveService && !query.resource && !toolDefinition) {
+  // A named, enabled asset is not ready on its own: some effective tool for the
+  // service must be usable, or the answer names the tool/asset that blocks it.
+  if (effectiveService && !toolDefinition) {
     const usable = account.tools.some(
       (candidate) => candidate.service === effectiveService && candidate.available,
     );

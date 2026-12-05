@@ -207,18 +207,29 @@ discovery is reported as `no_assets`, separate from an unavailable account or
 API, and does not send the user through consent. Ambiguous names return one
 account choice.
 
-A property or site reference does not need an ID. Inside the resolved account
-and service, the diagnosis matches the exact ID first, then the canonical ID
-(bare GA4 property number, `sc-domain:`/URL-prefixed site), then a
-case-insensitive display-name or domain alias, then distinctive words of the
-name. A discovered-but-disabled match is `asset_disabled` with the exact asset,
-even though `google_access` lists only enabled IDs; several distinct matches
-return `ambiguous_asset` choices and are never guessed. A service-only question
-is `ready` only when at least one of that service's tools can actually run;
-otherwise it names the blocking asset or points at the service's tool
-permissions. References that are stale or belong to another tenant are
-indistinguishable from not found, and raw tokens/provider errors never enter
-model-visible output.
+A property or site reference does not need an ID. Inside the account and
+service, the diagnosis matches the exact ID first, then only exact canonical
+spellings: a bare Analytics property number and an exact Search Console site
+URL/host, plus an exact case-insensitive display name. Analytics also accepts
+the example's harmless trailing "property"/"properties". There is no word
+subset, parent-domain or near-name matching: "Singulyr staging" or
+`https://blog.singulyr.com/` is not the Singulyr property.
+
+When the account is omitted and several connected accounts share the service,
+an exact named asset narrows the account first: one match resolves to that
+account, several matches return `ambiguous_account` choices, and no match is
+`unknown_reference`. An explicit account always bounds the lookup. A
+discovered-but-disabled match is `asset_disabled` with the exact asset, even
+though `google_access` lists only enabled IDs; several distinct exact matches
+return `ambiguous_asset` choices and are never guessed.
+
+A service-only question, or a named asset without a specific tool, is `ready`
+only when at least one of that service's tools can actually run; otherwise it
+names the blocking asset or points at the service's tool permissions. A named
+enabled asset with no tool, or only a disabled tool, is `tool_disabled`.
+References that are stale or belong to another tenant are indistinguishable
+from not found, and raw tokens/provider errors never enter model-visible
+output.
 
 At most one action is returned, with an allowlisted Settings section
 (`connect`, `accounts`, `assets`, `tools`, `settings`) plus the exact account,
