@@ -1,5 +1,6 @@
 import { HostedRepository } from "../../../state/src/repository.js";
 import { reserveModelRequest, DEFAULT_MODEL_REQUEST_LIMITS } from "./model-budgets.js";
+import { chatLog } from "./chat-log.js";
 import {
   ChatModelError,
   modelRequestReservation,
@@ -27,7 +28,14 @@ export function budgetedModelFetch(options: {
 }): typeof fetch {
   const underlying = options.fetcher ?? fetch;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const startedAt = Date.now();
     const fail = (code: ModelFailure): never => {
+      chatLog("chat.model", {
+        modelId: options.model.id,
+        http: 0,
+        providerError: code,
+        ms: Date.now() - startedAt,
+      });
       options.failed(code);
       throw new ChatModelError(code);
     };
@@ -83,17 +91,24 @@ export function budgetedModelFetch(options: {
     } catch {
       return fail("provider");
     }
+    const code = response.ok
+      ? undefined
+      : response.status === 429
+        ? "provider_busy"
+        : response.status === 404
+          ? "privacy"
+          : "provider";
+    chatLog("chat.model", {
+      modelId: options.model.id,
+      http: response.status,
+      ...(code ? { providerError: code } : {}),
+      ms: Date.now() - startedAt,
+    });
     if (!response.ok) {
       // "budget" is reserved for our own D1 counters. Upstream 402 (provider
       // credits) and 403 (provider moderation) are provider failures, not the
       // user's allowance: live counters showed users told "limit reached" at 3/100.
-      options.failed(
-        response.status === 429
-          ? "provider_busy"
-          : response.status === 404
-            ? "privacy"
-            : "provider",
-      );
+      options.failed(code!);
     }
     return response;
   }) as typeof fetch;

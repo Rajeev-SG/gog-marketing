@@ -131,7 +131,7 @@ it("rechecks session and current selection after reservation and never dispatche
   expect(fetcher).not.toHaveBeenCalled();
 });
 it("permits an explicitly authorized paid request only under both provider and local hard caps", async () => {
-  const model = selectChatModel("gpt41-mini", env, "owner", true);
+  const model = selectChatModel("deepseek-1017", env, "owner", true);
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith("/key"))
       return Response.json({
@@ -143,8 +143,9 @@ it("permits an explicitly authorized paid request only under both provider and l
         },
       });
     const payload = JSON.parse(String(init?.body));
-    expect(payload.provider.only).toEqual(["openai"]);
-    expect(payload.provider.max_price).toMatchObject({ prompt: 0.4, completion: 1.6, request: 0 });
+    expect(payload.provider.allow_fallbacks).toBe(true);
+    expect(payload.provider.only).toBeUndefined();
+    expect(payload.provider.max_price).toMatchObject({ prompt: 0.15, completion: 0.6 });
     return completion(model.id);
   });
   const provider = createOpenRouter({

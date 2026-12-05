@@ -102,6 +102,8 @@ it("caps tenant and global tokens and cost under 100 concurrent reservations", a
     globalDay: 100,
     tenantDayTokens: 25,
     globalDayTokens: 25,
+    paidTenantDayTokens: 25,
+    paidGlobalDayTokens: 25,
     tenantMonthCostMicroUsd: 33,
     globalMonthCostMicroUsd: 33,
   };
@@ -113,8 +115,8 @@ it("caps tenant and global tokens and cost under 100 concurrent reservations", a
 
   expect(results.filter(Boolean).length).toBeLessThanOrEqual(3);
   const day = String(Math.floor(now / 86_400_000));
-  expect(await counter(tenantScope(tenant.id), `model-tokens-day:${day}`)).toBe(21);
-  expect(await counter("gog-chat:global", `model-tokens-day:${day}`)).toBe(21);
+  expect(await counter(tenantScope(tenant.id), `paid-model-tokens-day:${day}`)).toBe(21);
+  expect(await counter("gog-chat:global", `paid-model-tokens-day:${day}`)).toBe(21);
   expect(await counter(tenantScope(tenant.id), `model-cost-micro-usd-month:2026-04`)).toBe(33);
   expect(await counter("gog-chat:global", `model-cost-micro-usd-month:2026-04`)).toBe(33);
 }, 20_000);
@@ -244,6 +246,36 @@ it("does not block zero-cost routing after paid budgets are exhausted or disable
       now,
     ),
   ).toBe(false);
+});
+
+it("keeps paid and free request lanes independent while paid money caps still bind", async () => {
+  const now = Date.parse("2026-11-03T12:00:00Z");
+  const tenant = await repo.bootstrapTenant("model-budgets-lanes");
+  const limits: ModelRequestLimits = {
+    ...DEFAULT_MODEL_REQUEST_LIMITS,
+    tenantMinute: 10,
+    tenantDay: 1,
+    paidTenantMinute: 10,
+    paidTenantDay: 5,
+    tenantMonthCostMicroUsd: 10,
+    globalMonthCostMicroUsd: 10,
+  };
+  const free = reservation({ costMicroUsd: 0, paid: false });
+  const paid = reservation({ inputTokens: 1, outputTokens: 1, costMicroUsd: 10, paid: true });
+
+  expect(await reserveModelRequest(repo, tenant.id, free, limits, now)).toBe(true);
+  expect(await reserveModelRequest(repo, tenant.id, free, limits, now)).toBe(false);
+  // The exhausted free lane does not block a paid request.
+  expect(await reserveModelRequest(repo, tenant.id, paid, limits, now)).toBe(true);
+  // The monthly cost cap, not the paid lane's day count, refuses the next spend.
+  expect(await reserveModelRequest(repo, tenant.id, paid, limits, now)).toBe(false);
+  const day = String(Math.floor(now / 86_400_000));
+  expect(await counter(tenantScope(tenant.id), `model-requests-day:${day}`)).toBe(1);
+  // Denied batches may retain earlier counter increments; money is still capped.
+  expect(
+    await counter(tenantScope(tenant.id), `paid-model-requests-day:${day}`),
+  ).toBeGreaterThanOrEqual(1);
+  expect(await counter(tenantScope(tenant.id), "model-cost-micro-usd-month:2026-11")).toBe(10);
 });
 
 it("reads today's tenant and shared usage with the next UTC reset (C05)", async () => {

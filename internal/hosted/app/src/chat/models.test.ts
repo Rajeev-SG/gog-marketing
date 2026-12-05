@@ -4,10 +4,12 @@ import { generateText } from "ai";
 import {
   availableChatModels,
   DEFAULT_CHAT_MODEL,
+  defaultChatModelKey,
   modelProviderSettings,
   modelRequestReservation,
   paidModelConfigured,
   selectChatModel,
+  storedChatModelKey,
   modelFailureMessage,
   safeModelFailureMessage,
   verifyPaidProviderBudget,
@@ -37,8 +39,13 @@ it("keeps actionable native failure notices but never displays arbitrary upstrea
     expect(safeModelFailureMessage(error)).toBe(modelFailureMessage("provider"));
 });
 
-it("uses a server-owned free default, hides paid from cohorts and rejects forged model ids", () => {
+it("defaults the owner to the paid DeepSeek model, keeps free choices, and rejects forged ids", () => {
   expect(DEFAULT_CHAT_MODEL).toBe("openrouter/free");
+  expect(defaultChatModelKey({}, "owner")).toBe("free-router");
+  expect(defaultChatModelKey(env, "owner")).toBe("deepseek-1017");
+  expect(defaultChatModelKey({ ...env, CHAT_OWNER_USER_ID: "someone-else" }, "owner")).toBe(
+    "free-router",
+  );
   expect(availableChatModels({}, "cohort").every((x) => x.free)).toBe(true);
   expect(
     availableChatModels({}, "cohort")
@@ -47,12 +54,21 @@ it("uses a server-owned free default, hides paid from cohorts and rejects forged
   ).toEqual(["free-router", "xing-free"]);
   expect(availableChatModels(env, "owner").find((x) => !x.free)?.enabled).toBe(false);
   expect(() => selectChatModel("openai/gpt-4.1-mini", env, "owner", true)).toThrow();
-  expect(() => selectChatModel("gpt41-mini", env, "cohort", true)).toThrow();
-  expect(() => selectChatModel("gpt41-mini", {}, "owner", true)).toThrow();
-  expect(selectChatModel("gpt41-mini", env, "owner", true).free).toBe(false);
+  expect(() => selectChatModel("deepseek-1017", env, "cohort", true)).toThrow();
+  expect(() => selectChatModel("deepseek-1017", {}, "owner", true)).toThrow();
+  expect(selectChatModel("deepseek-1017", env, "owner", true).free).toBe(false);
   expect(paidModelConfigured({ ...env, CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD: "-1" }, "owner")).toBe(
     false,
   );
+});
+
+it("migrates the old implicit free default without overriding deliberate choices", () => {
+  expect(storedChatModelKey(undefined, false, env, "owner")).toBe("deepseek-1017");
+  expect(storedChatModelKey("free-router", false, env, "owner")).toBe("deepseek-1017");
+  expect(storedChatModelKey("free-router", true, env, "owner")).toBe("free-router");
+  expect(storedChatModelKey("xing-free", false, env, "owner")).toBe("xing-free");
+  expect(storedChatModelKey("retired-model", true, env, "owner")).toBe("deepseek-1017");
+  expect(storedChatModelKey(undefined, false, env, "cohort")).toBe("free-router");
 });
 it("requires an existing provider hard cap without changing its settings", async () => {
   const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -130,13 +146,32 @@ it("rejects relaxed privacy, media, forged fallback and uncapped paid routing be
     { ...valid, max_tokens: 99999 },
   ])
     expect(() => modelRequestReservation(JSON.stringify(bad), model)).toThrow();
-  const paid = selectChatModel("gpt41-mini", env, "owner", true);
+  const paid = selectChatModel("deepseek-1017", env, "owner", true);
   const reservation = modelRequestReservation(
     JSON.stringify({ ...valid, model: paid.id, ...modelProviderSettings(paid) }),
     paid,
   );
   expect(reservation.paid).toBe(true);
   expect(reservation.costMicroUsd).toBeGreaterThan(0);
+  expect(modelProviderSettings(paid).provider).toMatchObject({
+    zdr: true,
+    data_collection: "deny",
+    allow_fallbacks: true,
+    require_parameters: true,
+    max_price: { prompt: 0.15, completion: 0.6, request: 0, image: 0, audio: 0 },
+  });
+  expect(modelProviderSettings(paid).provider?.only).toBeUndefined();
+  for (const badProvider of [
+    { ...modelProviderSettings(paid).provider, allow_fallbacks: false },
+    { ...modelProviderSettings(paid).provider, allow_fallbacks: true, only: ["openai"] },
+    { ...modelProviderSettings(paid).provider, zdr: false },
+  ])
+    expect(() =>
+      modelRequestReservation(
+        JSON.stringify({ ...valid, model: paid.id, provider: badProvider }),
+        paid,
+      ),
+    ).toThrow();
 });
 
 it("disables known privacy-incompatible free choices without relaxing policy or silently changing a thread", () => {

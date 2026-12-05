@@ -6,6 +6,156 @@ import type { AuthSession } from "../auth.js";
 import { handleToolCall, policyTools, type McpEnv } from "../mcp.js";
 import { executableTool } from "../tool-permissions.js";
 import { HostedRepository } from "../../../state/src/repository.js";
+import { chatLog } from "./chat-log.js";
+
+const ENCODER = new TextEncoder();
+/** Long tool output is capped for the model and the saved transcript. */
+export const MAX_TOOL_RESULT_BYTES = 16_000;
+export const MAX_TURN_TOOL_RESULT_BYTES = 40_000;
+const TRUNCATION_NOTE =
+  "Result exceeded the chat size limit. Totals are complete; request a narrower range, fewer columns or the next page to retrieve the rest.";
+
+function jsonBytes(value: unknown): number {
+  try {
+    return ENCODER.encode(JSON.stringify(value)).byteLength;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
+  }
+}
+
+/**
+ * Keep a bounded, honest preview: complete totals plus as many leading items or
+ * keys as fit, so the model can narrow or page the same tool instead of losing
+ * the thread to an oversized transcript.
+ */
+export function capToolResult(
+  toolName: string,
+  value: unknown,
+  budgetBytes = MAX_TOOL_RESULT_BYTES,
+): { value: unknown; bytes: number } {
+  const totalBytes = jsonBytes(value);
+  if (totalBytes <= budgetBytes) return { value, bytes: totalBytes };
+  const base = { truncatedForTool: true, tool: toolName, totalBytes };
+  const finish = (preview: Record<string, unknown>) => {
+    const candidate = { ...base, ...preview, note: TRUNCATION_NOTE };
+    return { value: candidate, bytes: jsonBytes(candidate) };
+  };
+  if (Array.isArray(value)) {
+    let items: unknown[] = [];
+    for (const item of value) {
+      const next = [...items, item];
+      const candidate = finish({
+        totalItems: value.length,
+        returnedItems: next.length,
+        nextOffset: next.length,
+        items: next,
+      });
+      if (candidate.bytes > budgetBytes) break;
+      items = next;
+    }
+    return finish({
+      totalItems: value.length,
+      returnedItems: items.length,
+      nextOffset: items.length,
+      items,
+    });
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    let preview: Record<string, unknown> = {};
+    const totals = {
+      totalKeys: entries.length,
+      ...(collectionTotal(value) === undefined ? {} : { totalItems: collectionTotal(value) }),
+    };
+    for (const [key, item] of entries) {
+      const next = { ...preview, [key]: item };
+      const candidate = finish({
+        ...totals,
+        returnedKeys: Object.keys(next).length,
+        preview: next,
+      });
+      if (candidate.bytes > budgetBytes) break;
+      preview = next;
+    }
+    const candidate = finish({
+      ...totals,
+      returnedKeys: Object.keys(preview).length,
+      preview,
+    });
+    // A pagination cursor is the one field worth keeping even when the body is large.
+    const cursor = entries.find(([key]) =>
+      ["nextPageToken", "next_page_token", "pageToken"].includes(key),
+    );
+    if (cursor && !(cursor[0] in preview)) {
+      const withCursor = finish({
+        ...totals,
+        returnedKeys: 1,
+        preview: { [cursor[0]]: cursor[1] },
+      });
+      if (withCursor.bytes <= budgetBytes) return withCursor;
+    }
+    return candidate;
+  }
+  const text = typeof value === "string" ? value : String(value);
+  const marker = finish({ preview: "" });
+  const room = Math.max(0, budgetBytes - marker.bytes);
+  const encoded = ENCODER.encode(text);
+  return finish({
+    preview: new TextDecoder().decode(encoded.slice(0, Math.max(0, room - 4))),
+  });
+}
+
+/**
+ * Count the primary collection in a tool result so a trimmed context summary
+ * still reports a complete total.
+ */
+function collectionTotal(value: unknown): number | undefined {
+  if (Array.isArray(value)) return value.length;
+  if (value !== null && typeof value === "object")
+    for (const key of ["rows", "items", "values", "results", "files", "messages"]) {
+      const candidate = (value as Record<string, unknown>)[key];
+      if (Array.isArray(candidate)) return candidate.length;
+    }
+  return undefined;
+}
+
+/**
+ * Bound the model context without rewriting saved history: older tool outputs
+ * become totals-only summaries until the payload fits. User text is untouched.
+ */
+export function fitToolContext<M>(messages: M[], maxBytes: number): M[] | null {
+  if (jsonBytes(messages) <= maxBytes) return messages;
+  let copy: M[];
+  try {
+    copy = JSON.parse(JSON.stringify(messages)) as M[];
+  } catch {
+    return null;
+  }
+  for (const message of copy as unknown[]) {
+    const parts = (message as { parts?: unknown[] })?.parts;
+    if (!Array.isArray(parts)) continue;
+    for (const raw of parts) {
+      const part = raw as Record<string, unknown> | null;
+      if (
+        !part ||
+        part.state !== "output-available" ||
+        part.output === undefined ||
+        part.truncatedForContext === true
+      )
+        continue;
+      const output = part.output;
+      const total = collectionTotal(output);
+      part.output = {
+        truncatedForContext: true,
+        totalBytes: jsonBytes(output),
+        ...(total !== undefined ? { totalItems: total } : {}),
+        note: TRUNCATION_NOTE,
+      };
+      if (jsonBytes(copy) <= maxBytes) return copy;
+    }
+  }
+  return jsonBytes(copy) <= maxBytes ? copy : null;
+}
 
 // A bounded starter surface, not CLI parity. These are existing fixed runner mappings.
 const CHAT_GOOGLE_TOOLS = new Set([
@@ -144,6 +294,8 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+export type ApprovalDecision = "ok" | "expired" | "not_found" | "forbidden" | "replayed";
+
 /** Durable, one-use approval independently gates writes even if browser history is forged. */
 export class GoogleApprovals {
   constructor(private storage: DurableObjectStorage) {}
@@ -191,21 +343,39 @@ export class GoogleApprovals {
     });
   }
   async respond(id: string, approved: boolean, session: AuthSession): Promise<boolean> {
+    return (await this.decide(id, approved, session)) === "ok";
+  }
+  async decide(id: string, approved: boolean, session: AuthSession): Promise<ApprovalDecision> {
     return this.storage.transaction(async (tx) => {
       const record = await tx.get<Approval>(PREFIX + id);
-      if (
-        !record ||
-        record.expiresAt <= Date.now() ||
-        record.userId !== session.userId ||
-        record.tenantId !== session.tenant.id
-      )
-        return false;
+      if (!record) {
+        chatLog("chat.approval", { state: "not_found" });
+        return "not_found";
+      }
+      if (record.userId !== session.userId || record.tenantId !== session.tenant.id) {
+        chatLog("chat.approval", { state: "forbidden" });
+        return "forbidden";
+      }
+      // Expiry is a normal user-visible outcome: deny and let the turn continue.
+      if (record.expiresAt <= Date.now() || record.state === "expired") {
+        if (record.state !== "expired")
+          await tx.put(PREFIX + id, { ...record, name: "", input: "", state: "expired" });
+        chatLog("chat.approval", { state: "expired", tool: record.name });
+        return "expired";
+      }
       // A connection can disappear between durable decision and native apply.
       // Repeat delivery of the same decision is safe; reversal/re-execution is not.
-      if (record.state === (approved ? "approved" : "denied")) return true;
-      if (record.state !== "pending") return false;
+      if (record.state === (approved ? "approved" : "denied")) {
+        chatLog("chat.approval", { state: "decided", tool: record.name });
+        return "ok";
+      }
+      if (record.state !== "pending") {
+        chatLog("chat.approval", { state: "replayed", tool: record.name });
+        return "replayed";
+      }
       await tx.put(PREFIX + id, { ...record, state: approved ? "approved" : "denied" });
-      return true;
+      chatLog("chat.approval", { state: approved ? "decided" : "denied", tool: record.name });
+      return "ok";
     });
   }
   async consume(id: string, name: string, input: unknown, session: AuthSession): Promise<boolean> {
@@ -235,6 +405,16 @@ export async function googleTools(
   approvals: GoogleApprovals,
   authorize: () => Promise<void>,
 ): Promise<ToolSet> {
+  let turnToolBytes = MAX_TURN_TOOL_RESULT_BYTES;
+  const capped = (name: string, value: unknown) => {
+    const result = capToolResult(
+      name,
+      value,
+      Math.max(512, Math.min(MAX_TOOL_RESULT_BYTES, turnToolBytes)),
+    );
+    turnToolBytes = Math.max(0, turnToolBytes - result.bytes);
+    return result.value;
+  };
   const available = (await policyTools(repo, session.tenant)).filter((t) =>
     CHAT_GOOGLE_TOOLS.has(t.name),
   );
@@ -279,10 +459,10 @@ export async function googleTools(
             resources,
           });
         }
-        return {
+        return capped("google_access", {
           accounts,
           note: "Only enabled tools/resources may be used. Writes require approval of exact arguments. Manage access in Google settings.",
-        };
+        });
       },
     }),
   };
@@ -315,11 +495,12 @@ export async function googleTools(
           session,
         );
         const body = response.body as { result?: unknown; error?: unknown };
-        return (
+        return capped(
+          definition.name,
           body.result ?? {
             isError: true,
             message: "Google action unavailable or denied. Check Google settings before retrying.",
-          }
+          },
         );
       },
     });

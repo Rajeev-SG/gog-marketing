@@ -1,5 +1,5 @@
 /** Actual Workerd/native Agents protocol; remote Clerk and OpenRouter are explicit fixtures. */
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,12 @@ const expiries = new Map<string, number>();
 let providerCalls = 0;
 let nextToolCall: { id: string; connectionId: string } | null = null;
 let rateLimited = false;
+let rateLimitAfterFirstDelta = false;
+let providerFailures = 0;
+let providerFailureStatus = 429;
+let failAfterDeltas = 0;
+let lastProviderBodyBytes = 0;
+const providerModels: string[] = [];
 let sessionChecks = 0;
 let heldSessionCheck:
   | { sessionId: string; entered: () => void; release: Promise<void> }
@@ -76,35 +82,66 @@ beforeAll(async () => {
             CHAT_OWNER_USER_ID: owner,
             CHAT_COHORT_USER_IDS: cohortA + "," + cohortB,
             OPENROUTER_API_KEY: "fixture-only-not-a-real-provider-key",
+            CHAT_PAID_MODELS_ENABLED: "true",
+            CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD: "1000000",
+            CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD: "1000000",
           },
           outboundService: async (request: Request) => {
             const url = new URL(request.url);
             outboundRoutes.push(url.origin + url.pathname);
+            if (url.origin === "https://openrouter.ai" && url.pathname === "/api/v1/key")
+              return Response.json({
+                data: {
+                  limit: 1,
+                  limit_remaining: 1,
+                  limit_reset: "monthly",
+                  include_byok_in_limit: true,
+                },
+              });
             if (
               url.origin === "https://openrouter.ai" &&
               url.pathname === "/api/v1/chat/completions"
             ) {
               providerCalls++;
-              const payload = (await request.clone().json()) as {
+              const raw = await request.clone().text();
+              lastProviderBodyBytes = new TextEncoder().encode(raw).byteLength;
+              const payload = JSON.parse(raw) as {
                 provider: unknown;
                 model: string;
                 models?: unknown;
               };
+              providerModels.push(payload.model);
+              const paid = payload.model.startsWith("deepseek/");
               expect(payload.provider).toMatchObject({
                 data_collection: "deny",
                 zdr: true,
-                allow_fallbacks: false,
-                max_price: { prompt: 0, completion: 0, request: 0, image: 0, audio: 0 },
+                allow_fallbacks: paid,
+                require_parameters: true,
+                max_price: paid
+                  ? { prompt: 0.15, completion: 0.6, request: 0, image: 0, audio: 0 }
+                  : { prompt: 0, completion: 0, request: 0, image: 0, audio: 0 },
               });
               expect(payload.models).toBeUndefined();
-              expect(["openrouter/free", "xingchen-agi/xing4.0-29b-a4b:free"]).toContain(
-                payload.model,
-              );
+              expect([
+                "deepseek/deepseek-v4.1-flash-1017",
+                "openrouter/free",
+                "xingchen-agi/xing4.0-29b-a4b:free",
+              ]).toContain(payload.model);
+              if (providerFailures > 0) {
+                providerFailures--;
+                return new Response(
+                  JSON.stringify({ error: { message: "synthetic provider failure" } }),
+                  {
+                    status: providerFailureStatus,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                );
+              }
               const chunk = {
                 id: "fixture-reply",
                 object: "chat.completion.chunk",
                 created: 1,
-                model: "xingchen-agi/xing4.0-29b-a4b:free",
+                model: payload.model,
               };
               if (nextToolCall) {
                 const call = nextToolCall;
@@ -164,10 +201,27 @@ beforeAll(async () => {
               });
               const body = new ReadableStream<Uint8Array>({
                 async start(controller) {
+                  let sent = 0;
                   for (const value of chunks) {
                     controller.enqueue(
                       new TextEncoder().encode("data: " + JSON.stringify(value) + "\n\n"),
                     );
+                    sent++;
+                    if (rateLimitAfterFirstDelta && sent === 1) {
+                      rateLimited = true;
+                      setTimeout(() => {
+                        rateLimited = false;
+                      }, 900);
+                    }
+                    if (failAfterDeltas && sent === failAfterDeltas) {
+                      controller.enqueue(
+                        new TextEncoder().encode(
+                          'data: {"error":{"message":"synthetic mid-stream failure"}}\n\n',
+                        ),
+                      );
+                      controller.close();
+                      return;
+                    }
                     await new Promise((resolve) => setTimeout(resolve, 20));
                   }
                   controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
@@ -223,6 +277,16 @@ beforeAll(async () => {
 afterAll(async () => {
   await mf?.dispose();
   if (bundleDir) rmSync(bundleDir, { recursive: true, force: true });
+});
+beforeEach(async () => {
+  if (!mf) return;
+  // Tests share one minute of wall-clock time; per-minute lane counters are
+  // intentionally reset so each scenario exercises its own budget path.
+  const db = await mf.getD1Database("DB");
+  await db
+    .prepare("DELETE FROM hosted_rate_limit_counters WHERE period LIKE '%model-requests-minute:%'")
+    .run();
+  await db.prepare("DELETE FROM hosted_quota_counters WHERE period LIKE 'chat-minute:%'").run();
 });
 
 type Socket = NonNullable<Awaited<ReturnType<Miniflare["dispatchFetch"]>>["webSocket"]>;
@@ -304,6 +368,11 @@ async function history(path: string, sessionCookie: string) {
   }[];
 }
 async function turn(socket: Socket, id: string, messages: unknown[]) {
+  const result = await turnFrame(socket, id, messages);
+  expect(result, JSON.stringify(result)).not.toHaveProperty("error", true);
+  return result;
+}
+function turnFrame(socket: Socket, id: string, messages: unknown[]) {
   const done = frame(
     socket,
     (value) =>
@@ -318,8 +387,7 @@ async function turn(socket: Socket, id: string, messages: unknown[]) {
       init: { method: "POST", body: JSON.stringify({ messages, trigger: "submit-message" }) },
     }),
   );
-  const result = await done;
-  expect(result, JSON.stringify(result)).not.toHaveProperty("error", true);
+  return done;
 }
 
 it("keeps native streams/history intact while excluding silent revoked and expired recipients", async () => {
@@ -388,8 +456,9 @@ it("keeps native streams/history intact while excluding silent revoked and expir
   const denied = await mf.dispatchFetch(path + "/get-messages", { headers: { Cookie: cookie } });
   expect(denied.status).toBe(401);
 
-  // Five individually valid CJK messages are >100 KB UTF-8 but <100,000 UTF-16 units.
-  const unicode = Array.from({ length: 5 }, (_, n) => ({
+  // A replayed transcript may exceed the 100 KB model budget (it is trimmed for
+  // the model), but the wire frame itself is still bounded at 1 MB.
+  const unicode = Array.from({ length: 60 }, (_, n) => ({
     id: "unicode-" + n,
     role: "user",
     parts: [{ type: "text", text: "汉".repeat(8000) }],
@@ -402,8 +471,7 @@ it("keeps native streams/history intact while excluding silent revoked and expir
       body: JSON.stringify({ messages: unicode, trigger: "submit-message" }),
     },
   });
-  expect(packet.length).toBeLessThan(100000);
-  expect(new TextEncoder().encode(packet).byteLength).toBeGreaterThan(100000);
+  expect(new TextEncoder().encode(packet).byteLength).toBeGreaterThan(1_000_000);
   const callsBefore = providerCalls;
   const closedB = closed(socketB);
   socketB.send(packet);
@@ -412,15 +480,15 @@ it("keeps native streams/history intact while excluding silent revoked and expir
   const cookieD = await cookieFor("sess_native_D");
   const socketD = await open(path, cookieD);
   rateLimited = true;
-  const retryableClose = closed(socketD);
-  socketD.send(
-    JSON.stringify({ type: "rpc", id: "rate-limit-proof", method: "markStopped", args: [[]] }),
-  );
-  expect(await retryableClose).toBe(1013);
+  // A transient Clerk outage must not close the live socket or lose the turn's
+  // saved message. New inference still fails closed by re-checking auth.
+  expect((await modelRpc(socketD, "markStopped", [[]])).success).toBe(true);
+  expect(socketD.readyState).toBe(1);
   rateLimited = false;
   expect(
     (await mf.dispatchFetch(origin + "/api/chat/session", { headers: { Cookie: cookieD } })).status,
   ).toBe(200);
+  socketD.close();
 
   expect((await history(path, cookieB)).map((message) => message.id)).toEqual(
     beforeStop.map((message) => message.id),
@@ -805,7 +873,10 @@ it("persists allowed model selection per thread, rejects paid/forged choices, an
     b = await open(paths[1], sessionCookie);
   const initial = await modelRpc(a, "modelSettings");
   expect(initial.success).toBe(true);
-  expect(initial.result).toMatchObject({ selectedKey: "free-router", model: "openrouter/free" });
+  expect(initial.result).toMatchObject({
+    selectedKey: "deepseek-1017",
+    model: "deepseek/deepseek-v4.1-flash-1017",
+  });
   const before = providerCalls;
   for (const choice of [
     "gpt41-mini",
@@ -823,7 +894,9 @@ it("persists allowed model selection per thread, rejects paid/forged choices, an
     selectedKey: "xing-free",
     model: "xingchen-agi/xing4.0-29b-a4b:free",
   });
-  expect((await modelRpc(b, "modelSettings")).result).toMatchObject({ selectedKey: "free-router" });
+  expect((await modelRpc(b, "modelSettings")).result).toMatchObject({
+    selectedKey: "deepseek-1017",
+  });
   await turn(a, "model-selected-turn", [
     {
       id: "model-user",
@@ -875,9 +948,9 @@ it("enforces application-wide provider request limits before dispatch without lo
   const db = await mf.getD1Database("DB");
   await db
     .prepare(
-      `INSERT INTO hosted_rate_limit_counters(scope_kind,scope_key,period,value,updated_at) VALUES('tenant','gog-chat:global',?1,50,?2) ON CONFLICT(scope_kind,scope_key,period) DO UPDATE SET value=50`,
+      `INSERT INTO hosted_rate_limit_counters(scope_kind,scope_key,period,value,updated_at) VALUES('tenant','gog-chat:global',?1,400,?2) ON CONFLICT(scope_kind,scope_key,period) DO UPDATE SET value=400`,
     )
-    .bind("model-requests-day:" + Math.floor(Date.now() / 86400000), new Date().toISOString())
+    .bind("paid-model-requests-day:" + Math.floor(Date.now() / 86400000), new Date().toISOString())
     .run();
   const before = providerCalls;
   const response = frame(
@@ -911,6 +984,12 @@ it("enforces application-wide provider request limits before dispatch without lo
   expect(JSON.stringify(await history(path, sessionCookie))).toContain(
     "A saved but limited request",
   );
+  // Leave later tests free of this deliberately exhausted shared counter.
+  await db
+    .prepare(
+      "DELETE FROM hosted_rate_limit_counters WHERE scope_key='gog-chat:global' AND period LIKE 'paid-model-requests-day:%'",
+    )
+    .run();
   socket.close();
 });
 
@@ -955,3 +1034,140 @@ it("rejects inherited remote MCP management and lifecycle RPCs without outbound 
   expect(await history(path, sessionCookie)).toEqual([]);
   socket.close(1000);
 });
+
+async function freshOwnerPath(sessionId: string, title: string) {
+  const sessionCookie = await cookieFor(sessionId);
+  const headers = { Cookie: sessionCookie, Origin: origin, "Content-Type": "application/json" };
+  const created = await mf.dispatchFetch(origin + "/api/chat/threads", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ title }),
+  });
+  expect(created.status).toBe(201);
+  const { thread } = (await created.json()) as { thread: { id: string } };
+  const meta = await mf.dispatchFetch(origin + "/api/chat/session?thread=" + thread.id, {
+    headers,
+  });
+  const path =
+    origin + "/agents/chat/" + ((await meta.json()) as { conversation: string }).conversation;
+  return { sessionCookie, path };
+}
+
+for (const [label, status] of [
+  ["429", 429],
+  ["503", 503],
+] as const) {
+  it(`retries a retryable provider ${label} once before output without switching models`, async () => {
+    const { sessionCookie, path } = await freshOwnerPath(
+      "sess-native-retry-" + status,
+      "Retry " + status,
+    );
+    const socket = await open(path, sessionCookie);
+    const callsBefore = providerCalls;
+    const modelsBefore = providerModels.length;
+    providerFailureStatus = status;
+    providerFailures = 1;
+    try {
+      await turn(socket, "retry-turn-" + status, [
+        {
+          id: "retry-user-" + status,
+          role: "user",
+          parts: [{ type: "text", text: "Retry fixture " + status }],
+        },
+      ]);
+    } finally {
+      providerFailures = 0;
+    }
+    expect(providerCalls - callsBefore).toBe(2);
+    const models = providerModels.slice(modelsBefore);
+    expect(models).toHaveLength(2);
+    expect(new Set(models)).toEqual(new Set(["deepseek/deepseek-v4.1-flash-1017"]));
+    expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+    socket.close();
+  }, 15000);
+}
+
+it("does not retry or duplicate after deltas and keeps the thread usable", async () => {
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-native-post-delta",
+    "Post-delta failure",
+  );
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  failAfterDeltas = 5;
+  const failed = await turnFrame(socket, "post-delta-turn", [
+    { id: "post-delta-user", role: "user", parts: [{ type: "text", text: "Fail mid-stream" }] },
+  ]);
+  failAfterDeltas = 0;
+  expect(failed).toHaveProperty("error", true);
+  expect(providerCalls - callsBefore).toBe(1);
+  const partial = await history(path, sessionCookie);
+  expect(partial).toHaveLength(2);
+  expect(JSON.stringify(partial)).toContain("Nati");
+  // The same thread accepts the next turn; no write is replayed.
+  await turn(socket, "post-delta-next", [
+    ...partial,
+    {
+      id: "post-delta-next-user",
+      role: "user",
+      parts: [{ type: "text", text: "Continue please" }],
+    },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Continue please");
+  socket.close();
+}, 15000);
+
+it("keeps the stream and socket through a transient Clerk outage", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-native-clerk-outage", "Clerk outage");
+  const socket = await open(path, sessionCookie);
+  rateLimitAfterFirstDelta = true;
+  try {
+    await turn(socket, "clerk-outage-turn", [
+      {
+        id: "clerk-outage-user",
+        role: "user",
+        parts: [{ type: "text", text: "Survive the outage" }],
+      },
+    ]);
+  } finally {
+    rateLimitAfterFirstDelta = false;
+    rateLimited = false;
+  }
+  expect(socket.readyState).toBe(1);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 20000);
+
+it("fits a long replayed tool result into the model context and keeps the thread usable", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-native-tool-context", "Tool context");
+  const socket = await open(path, sessionCookie);
+  const huge = {
+    rows: Array.from({ length: 4_000 }, (_, index) => ({
+      index,
+      text: "x".repeat(60),
+    })),
+  };
+  const replay = [
+    { id: "tool-context-user", role: "user", parts: [{ type: "text", text: "Old question" }] },
+    {
+      id: "tool-context-assistant",
+      role: "assistant",
+      parts: [
+        {
+          type: "dynamic-tool",
+          toolName: "sheets_read_range",
+          toolCallId: "legacy-tool-context",
+          state: "output-available",
+          input: { connectionId: "fixture", range: "A1:Z4000" },
+          output: huge,
+        },
+      ],
+    },
+    { id: "tool-context-next", role: "user", parts: [{ type: "text", text: "Summarise now" }] },
+  ];
+  expect(new TextEncoder().encode(JSON.stringify(replay)).byteLength).toBeGreaterThan(100_000);
+  await turn(socket, "tool-context-turn", replay);
+  expect(lastProviderBodyBytes).toBeLessThan(100_000);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Summarise now");
+  socket.close();
+}, 15000);

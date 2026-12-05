@@ -211,7 +211,7 @@ export async function handleChat(
     if (!record) return errorResponse(404, "Conversation not found.", false, authenticatedHeaders);
     return Response.json(
       {
-        model: chatModelIdentifier(env),
+        model: chatModelIdentifier(env, outcome.session.userId),
         conversation: record.conversation,
         draftKey: record.conversation,
         thread: publicThread(record),

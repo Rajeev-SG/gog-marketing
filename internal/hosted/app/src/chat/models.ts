@@ -1,7 +1,12 @@
 import type { OpenRouterChatSettings } from "@openrouter/ai-sdk-provider";
 
 export const DEFAULT_CHAT_MODEL = "openrouter/free";
+export const PAID_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 const DEFAULT_CHAT_MODEL_KEY = "free-router";
+const PAID_CHAT_MODEL_KEY = "deepseek-1017";
+/** Price ceilings in USD per million tokens. Reservation uses these, not the cheapest endpoint. */
+const PAID_PROMPT_MICRO_USD_PER_MILLION = 150_000;
+const PAID_COMPLETION_MICRO_USD_PER_MILLION = 600_000;
 export const MAX_MODEL_OUTPUT_TOKENS = 2048;
 const MAX_MODEL_INPUT_BYTES = 500_000;
 
@@ -10,6 +15,7 @@ export interface ChatModelEnv {
   CHAT_PAID_MODELS_ENABLED?: string;
   CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD?: string;
   CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD?: string;
+  OPENROUTER_MODEL?: string;
 }
 export interface ChatModelOption {
   key: string;
@@ -44,6 +50,10 @@ export interface ChatModelPolicy {
   free: boolean;
   promptMicroUsdPerMillion: number;
   completionMicroUsdPerMillion: number;
+  /** Same-model provider failover within the privacy/price filters. Never another model. */
+  allowFallbacks: boolean;
+  /** Fixed provider allowlist, when the model must stay on one provider. */
+  only?: string[];
   unavailableReason?: string;
 }
 const MODELS: readonly ChatModelPolicy[] = Object.freeze([
@@ -55,6 +65,7 @@ const MODELS: readonly ChatModelPolicy[] = Object.freeze([
     free: true,
     promptMicroUsdPerMillion: 0,
     completionMicroUsdPerMillion: 0,
+    allowFallbacks: false,
   },
   {
     key: "xing-free",
@@ -65,6 +76,7 @@ const MODELS: readonly ChatModelPolicy[] = Object.freeze([
     free: true,
     promptMicroUsdPerMillion: 0,
     completionMicroUsdPerMillion: 0,
+    allowFallbacks: false,
   },
   {
     key: "minimax-free",
@@ -75,6 +87,7 @@ const MODELS: readonly ChatModelPolicy[] = Object.freeze([
     free: true,
     promptMicroUsdPerMillion: 0,
     completionMicroUsdPerMillion: 0,
+    allowFallbacks: false,
     unavailableReason:
       "No zero-data-retention provider is currently listed for this free model. Choose Automatic or Xing Free.",
   },
@@ -86,26 +99,61 @@ const MODELS: readonly ChatModelPolicy[] = Object.freeze([
     free: true,
     promptMicroUsdPerMillion: 0,
     completionMicroUsdPerMillion: 0,
+    allowFallbacks: false,
     unavailableReason:
       "No zero-data-retention provider is currently listed for this free model. Choose Automatic or Xing Free.",
   },
   {
-    key: "gpt41-mini",
-    id: "openai/gpt-4.1-mini",
-    label: "GPT-4.1 Mini · Paid",
+    // Verified 2026-12-05 against OpenRouter's public
+    // /api/v1/endpoints/zdr: 54 zero-data-retention, tool-capable endpoints.
+    // Streaming is part of the OpenRouter chat-completions contract for every
+    // listed model; tools/tool_choice are advertised per endpoint.
+    key: PAID_CHAT_MODEL_KEY,
+    id: PAID_CHAT_MODEL,
+    label: "DeepSeek V4.1 Flash 1017 · Paid",
     description:
-      "Owner-only opt-in. A shared provider cap no higher than the tenant and application caps is required.",
+      "Owner-only paid default. Same-model provider failover stays inside the zero-retention and price filters; no free or different-model fallback.",
     free: false,
-    promptMicroUsdPerMillion: 400_000,
-    completionMicroUsdPerMillion: 1_600_000,
+    promptMicroUsdPerMillion: PAID_PROMPT_MICRO_USD_PER_MILLION,
+    completionMicroUsdPerMillion: PAID_COMPLETION_MICRO_USD_PER_MILLION,
+    allowFallbacks: true,
   },
 ]);
 
-export function defaultChatModelKey(env: { OPENROUTER_MODEL?: string }): string {
+/**
+ * The owner defaults to the paid DeepSeek model even before paid access is
+ * configured, so a missing gate fails visibly instead of silently using a free
+ * model. Cohorts and unauthenticated callers default to the curated free pool.
+ */
+export function defaultChatModelKey(env: ChatModelEnv, userId = ""): string {
+  const owner = (env.CHAT_OWNER_USER_ID ?? "").trim();
+  if (!!owner && userId === owner) return PAID_CHAT_MODEL_KEY;
   const configured = (env.OPENROUTER_MODEL ?? "").trim();
   return (
     MODELS.find((model) => model.free && model.id === configured)?.key ?? DEFAULT_CHAT_MODEL_KEY
   );
+}
+
+/**
+ * Resolve a saved thread preference. The old implicit free default ("free-router"
+ * with no explicit marker) migrates to the current default. Other saved choices
+ * are deliberate preferences and are kept; unknown/retired keys fall back to the
+ * default rather than a removed model.
+ */
+export function storedChatModelKey(
+  stored: string | undefined,
+  explicit: boolean,
+  env: ChatModelEnv,
+  userId = "",
+): string {
+  if (stored && MODELS.some((model) => model.key === stored)) {
+    if (explicit || stored !== DEFAULT_CHAT_MODEL_KEY) return stored;
+  }
+  return defaultChatModelKey(env, userId);
+}
+
+export function chatModelById(key: string): ChatModelPolicy | undefined {
+  return MODELS.find((model) => model.key === key);
 }
 
 export type ModelFailure =
@@ -128,7 +176,7 @@ export function modelFailureMessage(code: ModelFailure): string {
     case "paid_not_enabled":
       return "Paid models are disabled without explicit owner authorization and verified spending limits. Choose a free model.";
     case "budget":
-      return "You've reached the chat usage limit. Per-minute limits clear within a minute; daily allowances reset at 00:00 UTC. Open Model details to see today's usage. No paid model is used automatically.";
+      return "You've reached the chat usage limit for this model. Per-minute limits clear within a minute; daily allowances reset at 00:00 UTC. Open Model details to see today's usage. No different model is used automatically.";
     case "provider_busy":
       return "The free model service is busy right now. Wait a minute and retry, or choose another free model. Your message is saved and no paid model is used automatically.";
     case "context":
@@ -229,7 +277,7 @@ export function modelProviderSettings(model: ChatModelPolicy): OpenRouterChatSet
     provider: {
       data_collection: "deny",
       zdr: true,
-      allow_fallbacks: false,
+      allow_fallbacks: model.allowFallbacks,
       require_parameters: true,
       max_price: {
         prompt: model.promptMicroUsdPerMillion / 1_000_000,
@@ -238,7 +286,7 @@ export function modelProviderSettings(model: ChatModelPolicy): OpenRouterChatSet
         image: 0,
         audio: 0,
       },
-      ...(!model.free ? { only: ["openai"] } : {}),
+      ...(model.only ? { only: [...model.only] } : {}),
     },
   };
 }
@@ -362,10 +410,18 @@ export function modelRequestReservation(
     !provider ||
     provider.data_collection !== "deny" ||
     provider.zdr !== true ||
-    provider.allow_fallbacks !== false ||
+    provider.allow_fallbacks !== expected.allow_fallbacks ||
     provider.require_parameters !== true
   )
     throw new ChatModelError("privacy");
+  if (
+    expected.only
+      ? !Array.isArray(provider.only) ||
+        provider.only.length !== expected.only.length ||
+        provider.only.some((value, index) => value !== expected.only![index])
+      : provider.only !== undefined
+  )
+    throw new ChatModelError("model_not_allowed");
   const prices = provider.max_price as Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(expected.max_price!))
     if (
@@ -375,11 +431,6 @@ export function modelRequestReservation(
       Number(prices[key]) !== Number(value)
     )
       throw new ChatModelError("model_not_allowed");
-  if (
-    !model.free &&
-    (!Array.isArray(provider.only) || provider.only.length !== 1 || provider.only[0] !== "openai")
-  )
-    throw new ChatModelError("model_not_allowed");
   const inputTokens = bytes + 1024; // Bytes plus framing reserve conservatively overestimate text tokenization.
   const outputTokens = Number(tokens);
   const costMicroUsd = Math.ceil(
