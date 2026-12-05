@@ -1,5 +1,7 @@
+import { APICallError } from "ai";
 import { HostedRepository } from "../../../state/src/repository.js";
 import { reserveModelRequest, DEFAULT_MODEL_REQUEST_LIMITS } from "./model-budgets.js";
+import { chatLog } from "./chat-log.js";
 import {
   ChatModelError,
   modelRequestReservation,
@@ -23,11 +25,19 @@ export function budgetedModelFetch(options: {
   authorize: () => Promise<void>;
   selectionCurrent: () => Promise<boolean>;
   failed: (code: ModelFailure) => void;
+  succeeded?: () => void;
   fetcher?: typeof fetch;
 }): typeof fetch {
   const underlying = options.fetcher ?? fetch;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const startedAt = Date.now();
     const fail = (code: ModelFailure): never => {
+      chatLog("chat.model", {
+        modelId: options.model.id,
+        http: 0,
+        providerError: code,
+        ms: Date.now() - startedAt,
+      });
       options.failed(code);
       throw new ChatModelError(code);
     };
@@ -81,19 +91,42 @@ export function budgetedModelFetch(options: {
     try {
       response = await underlying(input, { ...init, redirect: "manual" });
     } catch {
-      return fail("provider");
+      options.failed("provider");
+      chatLog("chat.model", {
+        modelId: options.model.id,
+        http: 0,
+        providerError: "network",
+        ms: Date.now() - startedAt,
+      });
+      // A transport failure is safe to retry only because the SDK retries
+      // before any response body is consumed. The same model, filters and
+      // budget reservation are re-applied on the retry.
+      throw new APICallError({
+        message: "Provider network failure.",
+        url: url.href,
+        requestBodyValues: {},
+        isRetryable: true,
+      });
     }
+    if (response.ok) options.succeeded?.();
+    const code = response.ok
+      ? undefined
+      : response.status === 429
+        ? "provider_busy"
+        : response.status === 404
+          ? "privacy"
+          : "provider";
+    chatLog("chat.model", {
+      modelId: options.model.id,
+      http: response.status,
+      ...(code ? { providerError: code } : {}),
+      ms: Date.now() - startedAt,
+    });
     if (!response.ok) {
       // "budget" is reserved for our own D1 counters. Upstream 402 (provider
       // credits) and 403 (provider moderation) are provider failures, not the
       // user's allowance: live counters showed users told "limit reached" at 3/100.
-      options.failed(
-        response.status === 429
-          ? "provider_busy"
-          : response.status === 404
-            ? "privacy"
-            : "provider",
-      );
+      options.failed(code!);
     }
     return response;
   }) as typeof fetch;

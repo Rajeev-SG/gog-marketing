@@ -33,3 +33,6 @@ class_name = "Chat"
 [[migrations]]
 tag = "integrated-chat-v1"
 new_sqlite_classes = ["Chat"]
+
+[observability]
+enabled = true

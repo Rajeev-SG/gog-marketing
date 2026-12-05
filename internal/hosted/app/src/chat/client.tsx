@@ -359,6 +359,14 @@ function Chat({
       try {
         const data = JSON.parse(String(event.data)) as { type?: unknown };
         if (data.type === "gog-model-changed") setModelSettingsVersion((value) => value + 1);
+        else if (data.type === "gog-approval-expired")
+          setTurnNotice(
+            "That approval expired or was already used. Nothing was executed. Ask Gog to propose the action again.",
+          );
+        else if (data.type === "gog-approval-unavailable")
+          setTurnNotice(
+            "Your session could not be verified for that approval. Nothing was executed. Try the decision again.",
+          );
       } catch {
         /* Native protocol frames are handled by the SDK. */
       }

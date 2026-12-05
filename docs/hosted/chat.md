@@ -42,24 +42,48 @@ authentication and live session status checks happen server-side. No
 browser-supplied identity can select another conversation. Drafts are tab-local
 and account-scoped.
 
-The model defaults to `openrouter/free`. Each conversation saves its server-validated model choice; the selector also offers curated free tool-capable alternatives. `OPENROUTER_MODEL` can only select a curated free initial preference, never authorize a paid model. Limits remain 10 model starts per
-minute, 100 per UTC day, and 1,000 per UTC calendar month per tenant; creating
-threads or changing sessions cannot multiply those allowances. Current legacy
+The owner's model defaults to the paid `deepseek/deepseek-v4.1-flash-1017`
+(DeepSeek V4.1 Flash, 1017 snapshot). Cohort accounts default to the curated
+free pool. Each conversation saves its server-validated model choice; the
+selector also offers curated free tool-capable alternatives. A saved model choice
+(including `free-router`) is kept; only a missing or retired saved model resolves
+to the current default. `OPENROUTER_MODEL` can still select a curated
+free initial preference, never authorize a paid model. A missing paid gate fails
+visibly; no turn silently falls back to free or to a different model. Free and
+paid requests use independent counters: free remains 10 model starts per minute,
+100 per UTC day and 1,000 per UTC month per tenant (20/minute and 50/day for the
+application); paid allows 10/minute, 200/day and 2,000/month per tenant
+(20/minute and 400/day application-wide) but additionally reserves every step
+against the tenant/application monthly money caps. Creating threads or changing
+sessions cannot multiply those allowances. Current legacy
 daily usage is conservatively carried into the new monthly counter. Requests
 denied by a later budget may still consume earlier budget reservations; denial
-never authorizes inference. Other limits remain 100 KB conversation, 8,000 characters per user message,
-2,048 output tokens, and a 90-second response timeout. Text limits are enforced per native conversation; model-start limits are enforced
+never authorizes inference. Other limits remain a 100 KB model-context budget,
+8,000 characters per user message, 2,048 output tokens, and a 90-second response
+timeout. Text limits are enforced per native conversation; model-start limits are enforced
 account-wide in D1, separate from the legacy standalone app.
 Provider failures are redacted. Native streaming, stop, reconnect and saved
-messages are retained. Recipient sessions are rechecked before native outbound
+messages are retained, including after a failure that arrives after visible text.
+A retryable start failure (429/5xx/network) gets one SDK retry of the same model
+before any output; a failure after the first delta is never retried. Tool results
+are capped for the model and transcript from the MCP structured value (not the
+serialized envelope), keeping sample rows, complete totals and the original
+paging cursor; older persisted tool output is trimmed to totals/sample only for
+the model request, so a long result cannot strand the thread. Recipient sessions are
+rechecked before native outbound
 batches, including idle sockets; expired/revoked recipients are closed before
 new conversation data is delivered. Delivery is coalesced to at most one fresh
-recipient check per second, respecting Clerk's development-instance limit of
+recipient check per 250 ms, respecting Clerk's development-instance limit of
 [100 Backend API requests per 10 seconds](https://clerk.com/docs/guides/how-clerk-works/system-limits#backend-api-requests).
 This is delivery batching, not a positive-authorization cache: each batch is
-checked immediately before release. Temporary auth outages/rate limits close
-sockets with retryable code 1013 instead of falsely claiming sign-out.
-This bounded, in-memory authorization buffer
+checked immediately before release and the release set is recomputed from live
+connections, so a socket opened during the check never receives an older frame.
+A temporary auth outage/rate limit holds already-validated outbound frames for up
+to five seconds, then closes with retryable 1013 if it persists. Inbound mutations
+(chat requests, saves, clears, stop, tool results) fail closed with 1013 while
+authorization is unavailable; an approval decision gets a fixed, data-free notice
+on only the requesting tab and is never dispatched. Definitive revocation or
+expiry closes with 4401. This bounded, in-memory authorization buffer
 does not replace the SDK protocol or store a second transcript. Size limits use
 UTF-8 bytes, and stopped-message annotations retain the full conversation snapshot.
 A failed Clerk sign-out closes the local chat but shows an explicit retry rather
@@ -123,7 +147,8 @@ rechecks account/tool/resource authority, including changes made after approval.
 AI SDK 7's native `toolApproval` flow and assistant-ui tool cards provide inline
 **Approve Google action / Don't run** controls, showing exact account/resource
 arguments. A separate server-side Durable Object approval binds the generated
-call ID, owner, tenant, tool and canonical arguments. It expires after 10 minutes;
+call ID, owner, tenant, tool and canonical arguments. It expires after 10 minutes
+(configurable shorter with `CHAT_APPROVAL_TTL_SECONDS`, 1–600);
 authenticated approval is one-use and is consumed before dispatch. Denied,
 expired, changed or replayed approvals cannot execute. Browser-invented approvals
 or tool results cannot authorize Google actions. Approved calls may resume through
@@ -271,30 +296,43 @@ gates. Do not call Testing status or draft legal text Google production approval
 
 ## Model selection and hard limits (#108)
 
-The staged code defaults to `openrouter/free`; it does not deploy or silently
-change the existing production owner/model configuration. Model IDs are owned by
+The code defaults the owner to the paid `deepseek/deepseek-v4.1-flash-1017`
+when the server gates below are present, and fails visibly when they are not.
+Cohort accounts keep the curated free default. Deploy still owns the actual
+production owner/model configuration. Model IDs are owned by
 the server catalogue, not browser text. Switching preserves messages, drafts,
 thread identity and one-use Google approvals. Choices are thread-scoped, while
 budgets are tenant/application-wide and never reset on model/thread switches.
+A saved model key (including `free-router`) is preserved; only an absent or
+retired key resolves to the current default.
 
 Every actual OpenRouter completion HTTP request—including native tool steps and
-approval continuations—reserves capacity atomically in existing D1 rate counters:
-10/minute, 100/UTC day and 1000/UTC month per tenant; 20/minute and 50/UTC day for
-the application; 2 million reserved tokens/day per tenant and 10 million/day for
-the application. Request tokens are conservatively reserved from serialized UTF-8
-bytes plus framing and the 2048-token output cap, not billed-token telemetry.
-Failed/cancelled requests can retain conservative reservations. SDK retries are
-disabled, and errors never trigger an automatic model or paid fallback.
+approval continuations—reserves capacity atomically in existing D1 rate counters.
+Free requests use 10/minute, 100/UTC day and 1000/UTC month per tenant;
+20/minute and 50/UTC day for the application. Paid requests use independent
+counters at 10/minute, 200/day and 2000/month per tenant; 20/minute and 400/day
+application-wide. Both lanes reserve 2 million tokens/day per tenant and 10
+million/day for the application, and paid requests also reserve against the
+tenant/global monthly cost caps. Request tokens are conservatively reserved from
+serialized UTF-8 bytes plus framing and the 2048-token output cap, not
+billed-token telemetry. Failed/cancelled requests can retain conservative
+reservations. A retryable start failure may be retried once by the SDK against the
+same model, filters and budget checks. Failures after the first delta are never
+retried, and errors never trigger an automatic model or paid/free fallback.
 
 Privacy remains `zdr: true`, `data_collection: deny`, strict parameter support,
 and zero prompt/completion/request/image/audio price filters for free models.
-On2026-10-20, unauthenticated GETs to OpenRouter official
-[`endpoints/zdr`](https://openrouter.ai/api/v1/endpoints/zdr) and model endpoint
-metadata listed Phala/Xing4.0 Free with tool support and zero prompt/completion
-prices. Neither curated MiniMax/Nemotron free variant had a listed ZDR endpoint,
-so those choices remain visible but disabled. Existing saved keys are not silently
-replaced; users can explicitly choose Automatic or Xing Free. No inference or
-key access was used for this check; provider capacity and live end-to-end success
+On 2026-12-05, unauthenticated GETs to OpenRouter official
+[`endpoints/zdr`](https://openrouter.ai/api/v1/endpoints/zdr) listed 54
+zero-retention, tool-capable endpoints for
+`deepseek/deepseek-v4.1-flash-1017`; the paid policy keeps `zdr`, `deny`,
+`require_parameters`, a 0.15/0.6 USD per million prompt/completion ceiling, and
+same-model provider fallbacks inside those filters. No inference or key access was
+used for that check. Earlier (2026-10-20) the same endpoint listed
+Phala/Xing4.0 Free with tool support; neither curated MiniMax/Nemotron free
+variant had a listed ZDR endpoint, so those choices remain visible but disabled.
+Existing saved keys are not silently replaced; users can explicitly choose
+Automatic or Xing Free. Provider capacity and live end-to-end success
 remain unverified. Curated availability is a dated snapshot, not a runtime health
 promise. Re-evaluate the catalogue when providers change; never relax privacy to
 make a choice appear available.
@@ -304,8 +342,7 @@ that produces a visible, zero-paid fallback error rather than relaxed privacy.
 Provider limits may be lower than these local ceilings. These are shared free
 allowances, not a claim of unlimited production capacity.
 
-Paid models are disabled by default and hidden from non-owner users. The
-configured owner can opt in only when all these server-side conditions hold:
+Paid models are enabled for the owner only when all these server-side conditions hold:
 
 - `CHAT_PAID_MODELS_ENABLED=true`;
 - positive integer `CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD` and
@@ -321,9 +358,12 @@ No key, credit, subscription, provider or production setting is changed by this
 feature. Using one shared key deliberately means the provider ceiling may be
 stricter than the application ceiling. The paid selection requires an additional
 explicit UI confirmation; the backend checks apply even if the UI is bypassed.
-Key-limit/price-policy checks fail closed. The only paid choice is the curated
-non-reasoning GPT-4.1 Mini OpenAI endpoint; media, caching directives, web-search
-plugins and model-fallback lists are not accepted in completion payloads.
+Key-limit/price-policy checks fail closed. The paid choice is the curated
+DeepSeek V4.1 Flash 1017 text endpoint with same-model provider fallbacks inside
+the ZDR/price filters; media, caching directives, web-search plugins and
+model-list fallbacks are not accepted in completion payloads. Each paid response
+is reported through redacted structured logs (`chat.turn`, `chat.model`,
+`chat.auth`, `chat.approval`, `chat.socket`).
 
 Validation uses real native Workerd/Agents RPC and D1 with explicit synthetic
 Clerk/OpenRouter fixtures, installed SDK request serialization, and isolated

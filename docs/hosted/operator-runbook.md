@@ -27,7 +27,7 @@ repository or in command output.
 | Name | Purpose |
 | --- | --- |
 | `CHAT_OWNER_USER_ID` | Exact Clerk user allowed to use integrated chat; unset denies all chat |
-| `OPENROUTER_MODEL` | Chat model; default `openai/gpt-4.1-mini` |
+| `OPENROUTER_MODEL` | Chat model; the owner default is paid `deepseek/deepseek-v4.1-flash-1017` (free-pool IDs may override the initial free preference) |
 | `CLERK_PUBLISHABLE_KEY` | Clerk publishable key identifier |
 | `CLERK_ISSUER` | Clerk authorization-server issuer URL |
 | `CLERK_AUTHORIZED_PARTIES` | Comma-separated trusted HTTPS origins |
@@ -130,15 +130,21 @@ Build the chat assets with `pnpm build` in `internal/hosted/app` before deployin
 Provision the existing owner OpenRouter key using `wrangler secret put OPENROUTER_API_KEY`
 without printing the value. Set `CHAT_OWNER_USER_ID` to the existing owner's verified
 user ID **in the deployed Clerk instance**, not an email or a different instance's ID.
-Set `OPENROUTER_MODEL` to the tested model if overriding the default.
+Set `OPENROUTER_MODEL` to the tested model if overriding the default. The paid
+owner default requires `CHAT_PAID_MODELS_ENABLED=true` and positive
+`CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD` / `CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD`;
+without them the owner sees a visible paid-disabled state rather than a silent
+free fallback. Optional `CHAT_APPROVAL_TTL_SECONDS` (1–600, default 600)
+shortens the one-use write-approval window.
 
 Chat stays owner-only unless `CHAT_COHORT_USER_IDS` explicitly lists additional
 verified Clerk user IDs, separated by commas. Use exact `user_*` IDs from this
 Clerk instance, without duplicates or empty entries. Missing owner configuration
 or a malformed non-empty cohort list disables chat; an omitted/empty cohort list
 admits only the owner. Admission does not share Google connections or grants.
-All model-start limits are per tenant across threads: 10/minute, 100/UTC day and
-1,000/UTC calendar month, with bounded output and tool steps. Keep the cohort
+Free and paid model-start limits use independent counters. Free: 10/minute,
+100/UTC day and 1,000/UTC month per tenant. Paid: 10/minute, 200/day and 2,000/month
+per tenant, always additionally bounded by the monthly money caps. Keep the cohort
 small; this is not public signup or a monetary billing guarantee.
 
 To stop cohort admission, remove/empty that variable while preserving the owner

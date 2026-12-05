@@ -41,11 +41,13 @@ test.describe("@deterministic chat failure turn (C01, C03, C05)", () => {
     await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
     await page.getByRole("button", { name: "Send message" }).click();
     const turn = page.locator(".message.assistant").last();
-    await expect(turn.getByRole("alert")).toContainText(/usage limit/i);
+    // Approved chat reliability copy: provider text is redacted, never replayed.
+    await expect(turn.getByRole("alert")).toContainText(/no reply/i);
+    await expect(turn.getByRole("alert")).toContainText(/selected model could not respond/i);
     await expect(turn.getByRole("button", { name: /retry/i })).toBeVisible();
     // C03: the error is shown once, never in the neutral/success status pill.
-    await expect(page.getByText(/usage limit/i)).toHaveCount(1);
-    await expect(page.locator(".composer-status")).not.toContainText(/limit/i);
+    await expect(page.getByText(/selected model could not respond/i)).toHaveCount(1);
+    await expect(page.locator(".composer-status")).not.toContainText(/could not respond/i);
     // C02: the failure state must not widen the column on a phone.
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
