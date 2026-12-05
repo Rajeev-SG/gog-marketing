@@ -121,20 +121,22 @@ test.describe("@owner Clerk sign-in, connect account, asset toggles, and MCP URL
 
     await signInWithTestAccount(page);
 
-    await expect(page.getByRole("heading", { name: "Connect a Google account" })).toBeVisible();
-    await expect(page.locator("#connect-google")).toBeVisible();
-    await expect(page.locator("#asset-workspace")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Connect Google to your AI apps" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connect Google account" })).toBeVisible();
 
+    await page.goto("/settings/data?account=connection-e2e");
     const asset = page.getByRole("checkbox", { name: "Example property access" });
     await expect(asset).not.toBeChecked();
     await asset.check();
-    await page.getByRole("button", { name: "Save access" }).click();
-    await expect(page.locator("#app-message")).toContainText("Access saved complete.");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
     await expect(asset).toBeChecked();
 
     await asset.uncheck();
-    await page.getByRole("button", { name: "Save access" }).click();
-    await expect(page.locator("#app-message")).toContainText("Access saved complete.");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
     await expect(asset).not.toBeChecked();
 
     expect(savedGrantRequests).toEqual([
@@ -148,15 +150,16 @@ test.describe("@owner Clerk sign-in, connect account, asset toggles, and MCP URL
       },
     ]);
 
+    await page.goto("/settings/connect-ai");
     const mcpURL = await page.locator("#mcp-url").innerText();
     expect(mcpURL).toMatch(/\/mcp$/);
-    const copy = page.locator("#copy-mcp-url");
+    const copy = page.getByRole("button", { name: "Copy address" });
     await expect(copy).toBeEnabled();
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
       origin: new URL(page.url()).origin,
     });
     await copy.click();
-    await expect(copy).toHaveText("Copied");
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcpURL);
   });
 });

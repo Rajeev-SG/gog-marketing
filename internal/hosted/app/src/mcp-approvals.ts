@@ -145,6 +145,50 @@ function validateActionApprovalArguments(
   return canonicalActionArguments(args).length <= MAX_ARGS_LENGTH ? args : null;
 }
 
+/**
+ * Exact-argument gate for every direct-mode public write. The runner still
+ * validates the schema; this only bounds the JSON, strips routing fields and
+ * fails closed on values the approval page cannot show faithfully.
+ */
+function validateDirectWriteArguments(
+  entry: CatalogueEntry,
+  raw: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const args: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === "tenantId" || key === "connectionId") continue;
+    args[key] = value;
+  }
+  const schema = entry.tool.inputSchema as unknown as { required?: unknown };
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter(
+        (key): key is string =>
+          typeof key === "string" && key !== "tenantId" && key !== "connectionId",
+      )
+    : [];
+  if (!required.every((key) => Object.hasOwn(args, key))) return null;
+  if (!jsonSafe(args, 0)) return null;
+  return canonicalActionArguments(args).length <= MAX_ARGS_LENGTH ? args : null;
+}
+
+function jsonSafe(value: unknown, depth: number): boolean {
+  if (depth > 16) return false;
+  if (value === null || typeof value === "boolean" || typeof value === "number")
+    return typeof value !== "number" || Number.isFinite(value);
+  if (typeof value === "string") return value.length <= MAX_BODY_LENGTH;
+  if (Array.isArray(value))
+    return value.length <= 512 && value.every((item) => jsonSafe(item, depth + 1));
+  if (isRecord(value)) {
+    return (
+      Object.keys(value).length <= 256 &&
+      Object.entries(value).every(
+        ([key, item]) => key.length <= MAX_STRING_LENGTH && jsonSafe(item, depth + 1),
+      )
+    );
+  }
+  return false;
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -436,10 +480,15 @@ export async function requireActionApproval(input: {
   toolName: string;
   args: Record<string, unknown>;
   now?: number;
+  /** Direct-mode writes are all gated, not only the #154 named actions. */
+  gateAllWrites?: boolean;
 }): Promise<ActionApprovalOutcome> {
-  const entry = actionApprovalTool(input.toolName);
-  if (!entry) return { kind: "not_required" };
-  const validated = validateActionApprovalArguments(entry, input.args);
+  const scoped = actionApprovalTool(input.toolName);
+  const entry = scoped ?? (input.gateAllWrites ? executableTool(input.toolName) : undefined);
+  if (!entry || !entry.write) return { kind: "not_required" };
+  const validated = scoped
+    ? validateActionApprovalArguments(entry, input.args)
+    : validateDirectWriteArguments(entry, input.args);
   if (!validated) return { kind: "invalid_arguments" };
 
   const now = input.now ?? Date.now();

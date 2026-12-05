@@ -331,3 +331,82 @@ func TestSignedNativeGA4ReadsUseExistingHandlersAndGuardedProperty(t *testing.T)
 		t.Fatalf("native calls=%d, want 2", calls.Load())
 	}
 }
+
+func TestNativeDestructiveHintsNeverWeakenBindingPolicy(t *testing.T) {
+	catalog := NativeToolCatalog(cmd.HostedExistingToolCatalog())
+	checked := 0
+
+	for _, description := range catalog {
+		if !description.Destructive {
+			continue
+		}
+
+		encoded, err := json.Marshal(description.Tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var tool struct {
+			Annotations struct {
+				DestructiveHint *bool `json:"destructiveHint"`
+			} `json:"annotations"`
+		}
+
+		if err := json.Unmarshal(encoded, &tool); err != nil {
+			t.Fatal(err)
+		}
+
+		if tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint {
+			t.Fatalf("runner-destructive tool %s lost its destructive hint", description.Name)
+		}
+
+		checked++
+	}
+
+	if checked == 0 {
+		t.Fatal("expected runner-destructive tools")
+	}
+}
+
+func TestCataloguePotentialDestructiveCoversRuntimeBranches(t *testing.T) {
+	catalog := NativeToolCatalog(cmd.HostedExistingToolCatalog())
+	byName := make(map[string]NativeToolDescription, len(catalog))
+
+	for _, description := range catalog {
+		byName[description.Name] = description
+	}
+
+	for _, name := range []string{
+		"slides_delete_slide",
+		"slides_update_notes",
+		"docs_write",
+		"slides_replace_text",
+		"forms_publish",
+		"sheets_update_note",
+		"docs_cell_update",
+		"docs_named_range_replace",
+		"docs_find_replace",
+		"slides_insert_text",
+		"analytics_properties_update",
+	} {
+		description, ok := byName[name]
+		if !ok {
+			t.Fatalf("%s missing from catalogue", name)
+		}
+
+		if !description.Destructive {
+			t.Fatalf("%s should be potential-destructive", name)
+		}
+	}
+
+	for _, name := range []string{"tasks_add", "docs_get", "sheets_append_range", "analytics_report"} {
+		description, ok := byName[name]
+		if !ok {
+			t.Fatalf("%s missing from catalogue", name)
+		}
+
+		if description.Destructive {
+			t.Fatalf("%s should not be destructive", name)
+		}
+	}
+}

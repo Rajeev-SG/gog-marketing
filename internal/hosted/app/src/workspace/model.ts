@@ -18,6 +18,9 @@ export interface Connection {
   email?: string;
   displayName?: string;
   status: string;
+  accessMode?: "all" | "read-only" | "custom";
+  allowDestructive?: boolean;
+  grantedScopes?: string[];
   discovery: { status?: string };
   services?: string[];
   resources?: Resource[];
@@ -62,6 +65,25 @@ export function serviceKey(label: string): string {
 }
 export function accountName(connection: Connection | undefined): string {
   return connection?.email || connection?.displayName || "this Google account";
+}
+
+export function accessModeLabel(connection: Connection): string {
+  if (connection.accessMode === "all") return "Everything shared";
+  if (connection.accessMode === "read-only") return "Read-only";
+  return "Custom";
+}
+
+/** Services the account did not share, compared against the consent form. */
+export function unsharedServices(
+  connection: Connection,
+  consentServices: readonly string[],
+): string[] {
+  const shared = new Set<string>();
+  for (const name of connection.services ?? []) {
+    const key = serviceKey(name);
+    if (key) shared.add(key);
+  }
+  return consentServices.filter((service) => !shared.has(service));
 }
 export function discoveryDelayed(connection: Connection): boolean {
   return connection.discovery?.status === "error" || connection.discovery?.status === "unavailable";
@@ -257,7 +279,8 @@ export interface SetupStep {
 }
 export function setupStep(connection: Connection | undefined, toolsEnabled: boolean): SetupStep {
   const active = Boolean(connection && connection.status === "active");
-  const data = active && enabledCount(connection!) > 0;
+  const direct = Boolean(connection && (connection.accessMode ?? "custom") !== "custom");
+  const data = direct ? active : active && enabledCount(connection!) > 0;
   const tools = data && toolsEnabled;
   const who = connection ? accountName(connection) : "";
   const done = { account: active, data, tools };
@@ -274,6 +297,13 @@ export function setupStep(connection: Connection | undefined, toolsEnabled: bool
       complete: false,
       copy: `Review ${who} before continuing. Your saved selections are preserved.`,
       action: { label: "Review account", href: "/settings/accounts" },
+    };
+  if (direct)
+    return {
+      done,
+      complete: true,
+      copy: `Everything ${who} shared on Google's screen is available to your AI apps. Your AI app asks before a change.`,
+      action: { label: "Open chat", href: "/chat" },
     };
   if (!data)
     return {
@@ -385,9 +415,11 @@ export function connectOutcome(outcome: string): readonly [string, "info" | "err
 }
 
 export interface ConnectRequest {
-  services: string[];
-  writeServices: string[];
+  services?: string[];
+  writeServices?: string[];
   connectionId?: string;
+  /** Option A: request every audit-free service, or only reads. */
+  mode?: "all" | "read-only" | "custom";
 }
 /**
  * Starts Google consent. Resolves to the authorization URL, or throws an Error
@@ -560,7 +592,7 @@ export function attentionItems(
       });
     const resources = connection.resources ?? [];
     const assets = enabledCount(connection);
-    if (resources.length > 0 && assets === 0)
+    if ((connection.accessMode ?? "custom") === "custom" && resources.length > 0 && assets === 0)
       items.push({
         id: `data:${connection.id}`,
         level: "todo",
@@ -572,7 +604,7 @@ export function attentionItems(
     const catalog = tools.get(connection.id);
     if (!catalog) continue;
     const summary = toolSummary(connection, catalog);
-    if (assets > 0 && summary.enabled === 0)
+    if ((connection.accessMode ?? "custom") === "custom" && assets > 0 && summary.enabled === 0)
       items.push({
         id: `tools:${connection.id}`,
         level: "todo",

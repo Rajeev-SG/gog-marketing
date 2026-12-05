@@ -339,11 +339,12 @@ test.describe("@deterministic account context (U03, D01, N04)", () => {
   test("each account card links straight to its data and tools", async ({ page }) => {
     await openHome(page, undefined, { path: "/settings/accounts" });
     const card = page.locator(".account-card", { hasText: "empty@example.com" });
-    await expect(card.getByRole("link", { name: "Data" })).toHaveAttribute(
+    await card.getByRole("button", { name: /Advanced/ }).click();
+    await expect(card.getByRole("link", { name: "Choose assets" })).toHaveAttribute(
       "href",
       "/settings/data?account=conn-empty",
     );
-    await expect(card.getByRole("link", { name: "AI tools" })).toHaveAttribute(
+    await expect(card.getByRole("link", { name: "Choose tools" })).toHaveAttribute(
       "href",
       "/settings/tools?account=conn-empty",
     );
@@ -359,6 +360,7 @@ test.describe("@deterministic connect form consent rules", () => {
       path: "/settings/accounts?update=conn-populated",
       connectBodies,
     });
+    await page.getByRole("button", { name: /Customise what’s shared/ }).click();
     const writes = page.getByRole("checkbox", { name: "Writes for Google Docs" });
     await expect(writes).toBeDisabled();
     await toggle(page.getByRole("checkbox", { name: "Google Docs", exact: true }));
@@ -373,11 +375,16 @@ test.describe("@deterministic connect form consent rules", () => {
     await expect(page.getByRole("checkbox", { name: "BigQuery", exact: true })).not.toBeChecked();
     await toggle(page.getByRole("checkbox", { name: "Google Sheets", exact: true }));
     await toggle(page.getByRole("checkbox", { name: "Writes for Google Sheets" }));
-    await page.getByRole("button", { name: "Continue to Google" }).click();
+    await page.getByRole("button", { name: "Connect with these choices" }).click();
     await expect
       .poll(() => connectBodies)
       .toEqual([
-        { services: ["sheets"], writeServices: ["sheets"], connectionId: "conn-populated" },
+        {
+          mode: "custom",
+          services: ["sheets"],
+          writeServices: ["sheets"],
+          connectionId: "conn-populated",
+        },
       ]);
   });
 });

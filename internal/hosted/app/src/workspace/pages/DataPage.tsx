@@ -14,6 +14,7 @@ import {
   Checkbox,
   Disclosure,
   LinkButton,
+  Notice,
   SearchField,
   SegmentedControl,
   StatusBadge,
@@ -121,6 +122,13 @@ export function ToolsPage() {
       {ws.loadState === "ready" && ws.selected && (
         <>
           <AccountAlert connection={ws.selected} />
+          {(ws.selected.accessMode ?? "custom") !== "custom" && (
+            <Notice tone="info">
+              This account uses{" "}
+              {ws.selected.accessMode === "read-only" ? "read-only" : "everything shared"} access.
+              To choose exact tools, switch it to Custom in Settings › Google accounts › Advanced.
+            </Notice>
+          )}
           <ToolPanel connection={ws.selected} />
         </>
       )}

@@ -17,6 +17,7 @@ import {
 } from "./credential-crypto.js";
 import worker from "./index.js";
 import type { Env } from "./index.js";
+import { ActionApprovals } from "./mcp-approvals.js";
 import {
   buildCookieRequest,
   generateTestKey,
@@ -69,6 +70,7 @@ async function createEnv(overrides: Partial<Env> = {}): Promise<Env> {
     "0004_mcp_signal_counters.sql",
     "0005_tool_grants.sql",
     "0008_mcp_action_approvals.sql",
+    "0009_access_mode.sql",
   ]) {
     for (const statement of splitMigrationStatements(loadMigrationSql(file))) {
       const result = await db.batch([db.prepare(statement)]);
@@ -262,6 +264,50 @@ async function createToolFixture(
     keyVersion: Number(encrypted.keyVersion),
   });
   return { repo, tenantId: tenant.id, connectionId: connection.id, resourceId };
+}
+
+async function connectWithAccessMode(
+  env: Env,
+  user: string,
+  mode: "all" | "read-only" | "custom",
+  scopes: string[],
+  allowDestructive = false,
+): Promise<{ connectionId: string; tenantId: string }> {
+  const repo = new HostedRepository(env.DB as unknown as Database);
+  const tenant = await repo.bootstrapTenant(user);
+  const connection = await repo.createConnection(
+    tenant.id,
+    `google-${user}`,
+    `${user}@google.example.test`,
+    "Test account",
+    "[]",
+  );
+  await repo.updateConnectionIdentity(tenant.id, connection.id, {
+    googleSubject: `google-${user}`,
+    email: `${user}@google.example.test`,
+    displayName: "Test account",
+    grantedScopesJson: JSON.stringify(scopes),
+  });
+  await repo.updateConnectionAccessMode(tenant.id, connection.id, mode);
+  if (allowDestructive)
+    await repo.updateConnectionDestructivePermission(tenant.id, connection.id, true);
+  const cipher = new CredentialCipher(parseCredentialKeys(CREDENTIAL_KEY));
+  const credential: StoredGoogleCredential = {
+    access_token: ACCESS_TOKEN,
+    refresh_token: REFRESH_TOKEN,
+    token_type: "Bearer",
+    expiry: new Date(Date.now() + 3_600_000).toISOString(),
+    granted_scopes: scopes,
+  };
+  const encrypted = await cipher.encrypt(tenant.id, connection.id, credential);
+  await repo.upsertCredential({
+    tenantId: tenant.id,
+    connectionId: connection.id,
+    ciphertext: encrypted.ciphertext,
+    nonce: encrypted.nonce,
+    keyVersion: Number(encrypted.keyVersion),
+  });
+  return { connectionId: connection.id, tenantId: tenant.id };
 }
 
 function mockToolRunner(): {
@@ -498,6 +544,305 @@ describe("MCP Streamable HTTP and bearer authority (#65)", () => {
     const namesB = listB.result.tools.map((tool: { name: string }) => tool.name);
     expect(namesB).toEqual([]);
     expect(namesB).not.toContain("analytics_report");
+  });
+
+  it("makes consented services usable without asset or tool toggles (all mode)", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    await connectWithAccessMode(env, "user_all", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+      "https://www.googleapis.com/auth/analytics.edit",
+    ]);
+    const token = await tokenFor("user_all");
+
+    const listed = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    const names = listed.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("analytics_report");
+    expect(names).toContain("analytics_properties_get");
+    expect(names.length).toBeGreaterThan(3);
+    expect(names.some((name: string) => name.startsWith("tagmanager_"))).toBe(false);
+
+    const called = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        {
+          name: "analytics_report",
+          arguments: {
+            property: "properties/999",
+            dateRanges: [{ startDate: "2026-01-01", endDate: "2026-01-02" }],
+            metrics: [{ name: "sessions" }],
+          },
+        },
+        { token },
+      ),
+    );
+    expect(called.error).toBeUndefined();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]).toMatchObject({
+      service: "analytics",
+      resourceId: "properties/999",
+    });
+  });
+
+  it("omits write tools whose Google scope was withheld in partial consent", async () => {
+    const env = await createEnv();
+    await connectWithAccessMode(env, "user_partial_scope", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+    ]);
+    const listed = await rpcJson(
+      await rpc(env, "tools/list", undefined, { token: await tokenFor("user_partial_scope") }),
+    );
+    const names = listed.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("analytics_report");
+    expect(names).not.toContain("analytics_datastreams_delete");
+    expect(names).not.toContain("tagmanager_tags_delete");
+  });
+
+  it("requires an exact one-use browser approval for every direct-mode write", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_approve", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/tasks.readonly",
+      "https://www.googleapis.com/auth/tasks",
+    ]);
+    const token = await tokenFor("user_approve");
+    const params = {
+      name: "tasks_add",
+      arguments: { tasklist_id: "list-1", title: "Approve exactly this" },
+    };
+
+    // A client that sends no elicitation capability still gets the URL gate.
+    const first = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(first.error.data.reason).toBe("approval_required");
+    expect(first.error.data.elicitations?.[0]?.url).toMatch(
+      /^https:\/\/mcp\.example\.test\/approvals\//,
+    );
+    expect(mock.requests).toHaveLength(0);
+    const approvalId = first.error.data.elicitations[0].elicitationId as string;
+
+    const approvals = new ActionApprovals(new HostedRepository(env.DB as unknown as Database));
+    expect(
+      await approvals.decide({
+        id: approvalId,
+        tenantId: fixture.tenantId,
+        userId: "user_approve",
+        decision: "approve",
+        now: Date.now(),
+      }),
+    ).toBe("approved");
+
+    // Changed arguments never reuse the approved row.
+    const changed = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "tasks_add", arguments: { tasklist_id: "list-1", title: "Different" } },
+        { token },
+      ),
+    );
+    expect(changed.error.data.reason).toBe("approval_required");
+    expect(mock.requests).toHaveLength(0);
+
+    const approved = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(approved.result).toBeDefined();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]).toMatchObject({
+      nativeTool: {
+        name: "tasks_add",
+        arguments: { tasklist_id: "list-1", title: "Approve exactly this" },
+      },
+    });
+
+    const replay = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(replay.error.data.reason).toBe("approval_consumed");
+    expect(mock.requests).toHaveLength(1);
+  });
+
+  it("keeps destructive tools off until the explicit Advanced permission", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_destructive", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/tasks.readonly",
+      "https://www.googleapis.com/auth/tasks",
+    ]);
+    const token = await tokenFor("user_destructive");
+    const list = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    const names = list.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("tasks_add");
+    expect(names).not.toContain("tasks_delete");
+
+    const denied = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "tasks_delete", arguments: { tasklist_id: "list-1", task_id: "task-1" } },
+        { token },
+      ),
+    );
+    expect(denied.error).toBeDefined();
+    expect(mock.requests).toHaveLength(0);
+
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.updateConnectionDestructivePermission(fixture.tenantId, fixture.connectionId, true);
+    const after = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(after.result.tools.map((tool: { name: string }) => tool.name)).toContain("tasks_delete");
+    const gated = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "tasks_delete", arguments: { tasklist_id: "list-1", task_id: "task-1" } },
+        { token },
+      ),
+    );
+    expect(gated.error.data.reason).toBe("approval_required");
+    expect(mock.requests).toHaveLength(0);
+  });
+
+  it("routes argument-dependent destructive docs_write only with Advanced permission and approval", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_docs_destructive", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/documents.readonly",
+      "https://www.googleapis.com/auth/documents",
+      "https://www.googleapis.com/auth/drive.file",
+    ]);
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "docs",
+      "selected-doc",
+      "file",
+      "Selected doc",
+      true,
+      "{}",
+    );
+    const token = await tokenFor("user_docs_destructive");
+    const before = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(before.result.tools.map((tool: { name: string }) => tool.name)).not.toContain(
+      "docs_write",
+    );
+
+    await repo.updateConnectionDestructivePermission(fixture.tenantId, fixture.connectionId, true);
+    const after = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(after.result.tools.map((tool: { name: string }) => tool.name)).toContain("docs_write");
+
+    const params = {
+      name: "docs_write",
+      arguments: { document_id: "selected-doc", text: "replacement", replace: true },
+    };
+    const pending = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(pending.error.data.reason).toBe("approval_required");
+    expect(mock.requests).toHaveLength(0);
+
+    const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+    const approvals = new ActionApprovals(repo);
+    expect(
+      await approvals.decide({
+        id: approvalId,
+        tenantId: fixture.tenantId,
+        userId: "user_docs_destructive",
+        decision: "approve",
+        now: Date.now(),
+      }),
+    ).toBe("approved");
+
+    const approved = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(approved.result).toBeDefined();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]?.nativeTool).toMatchObject({
+      name: "docs_write",
+      allowDestructive: true,
+      arguments: { document_id: "selected-doc", text: "replacement", replace: true },
+    });
+  });
+
+  it("keeps Drive/Docs file tools behind a real selected-file grant", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_files", "all", [
+      "openid",
+      "https://www.googleapis.com/auth/drive.file",
+    ]);
+    const token = await tokenFor("user_files");
+    const list = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(list.result.tools.map((tool: { name: string }) => tool.name)).not.toContain("drive_get");
+
+    const unselected = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "drive_get", arguments: { file_id: "not-picked" } },
+        { token },
+      ),
+    );
+    expect(unselected.error).toBeDefined();
+    expect(mock.requests).toHaveLength(0);
+
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "drive",
+      "picked-file",
+      "file",
+      "Picked file",
+      true,
+      "{}",
+    );
+    const selected = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "drive_get", arguments: { file_id: "picked-file" } },
+        { token },
+      ),
+    );
+    expect(selected.result).toBeDefined();
+    expect(mock.requests[0]).toMatchObject({ resourceId: "picked-file" });
+  });
+
+  it("keeps read-only direct accounts free of write tools and leaves custom unchanged", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    await connectWithAccessMode(env, "user_readonly", "read-only", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+    ]);
+    await connectWithAccessMode(env, "user_custom", "custom", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+    ]);
+
+    const readOnlyToken = await tokenFor("user_readonly");
+    const readOnly = await rpcJson(
+      await rpc(env, "tools/list", undefined, { token: readOnlyToken }),
+    );
+    const readOnlyNames = readOnly.result.tools.map((tool: { name: string }) => tool.name);
+    expect(readOnlyNames).toContain("analytics_report");
+    expect(readOnlyNames).not.toContain("analytics_datastreams_delete");
+    const writeCall = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        { name: "analytics_datastreams_delete", arguments: { property: "properties/999" } },
+        { token: readOnlyToken },
+      ),
+    );
+    expect(writeCall.error).toBeDefined();
+    expect(writeCall.result).toBeUndefined();
+    expect(mock.requests).toHaveLength(0);
+
+    const custom = await rpcJson(
+      await rpc(env, "tools/list", undefined, { token: await tokenFor("user_custom") }),
+    );
+    expect(custom.result.tools).toEqual([]);
   });
 
   it("fails closed and audits the full tool-call denial matrix before provider calls", async () => {
