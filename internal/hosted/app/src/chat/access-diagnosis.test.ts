@@ -3,7 +3,7 @@ import { applyMigrationSql, createTestDatabase } from "../../../state/src/sqlite
 import { loadMigrationSql } from "../../../state/src/dev-migrations.js";
 import { HostedRepository } from "../../../state/src/repository.js";
 import type { AuthSession } from "../auth.js";
-import type { McpEnv } from "../mcp.js";
+import { policyTools, type McpEnv } from "../mcp.js";
 import { scopesForServices } from "../scopes.js";
 import { diagnoseAccess, evaluateAccess, type AccessSnapshot } from "./access-diagnosis.js";
 import { settingsActionHref } from "./ui-actions.js";
@@ -26,6 +26,8 @@ function snapshot(account: Partial<AccessSnapshot["accounts"][number]> = {}): Ac
         resources: [],
         tools: [],
         ...account,
+        accessMode: account.accessMode ?? "custom",
+        allowDestructive: account.allowDestructive ?? false,
       },
     ],
   };
@@ -87,7 +89,14 @@ describe("access diagnosis reason mapping (#155)", () => {
           },
         ],
         tools: [
-          { service: "analytics", name: "analytics_report", enabled: false, available: false },
+          {
+            service: "analytics",
+            name: "analytics_report",
+            enabled: false,
+            available: false,
+            write: false,
+            destructive: false,
+          },
         ],
       }),
       { ...EMPTY_QUERY, tool: "analytics_report" },
@@ -165,6 +174,8 @@ describe("access diagnosis reason mapping (#155)", () => {
             name: "analytics_properties_get",
             enabled: true,
             available: true,
+            write: false,
+            destructive: false,
           },
         ],
       }),
@@ -375,7 +386,14 @@ describe("named property diagnosis (#155 repair)", () => {
       snapshot({
         resources: [{ ...SINGULYR, enabled: true }],
         tools: [
-          { service: "analytics", name: "analytics_report", enabled: false, available: false },
+          {
+            service: "analytics",
+            name: "analytics_report",
+            enabled: false,
+            available: false,
+            write: false,
+            destructive: false,
+          },
         ],
       }),
       { ...EMPTY_QUERY, service: "analytics", account: "a@example.com" },
@@ -397,7 +415,14 @@ describe("named property diagnosis (#155 repair)", () => {
     const result = evaluateAccess(
       snapshot({
         tools: [
-          { service: "analytics", name: "analytics_accounts", enabled: true, available: true },
+          {
+            service: "analytics",
+            name: "analytics_accounts",
+            enabled: true,
+            available: true,
+            write: false,
+            destructive: false,
+          },
         ],
       }),
       { ...EMPTY_QUERY, service: "analytics" },
@@ -422,7 +447,14 @@ describe("named property diagnosis (#155 repair)", () => {
       snapshot({
         resources: [{ ...SINGULYR, enabled: true }],
         tools: [
-          { service: "analytics", name: "analytics_report", enabled: false, available: false },
+          {
+            service: "analytics",
+            name: "analytics_report",
+            enabled: false,
+            available: false,
+            write: false,
+            destructive: false,
+          },
         ],
       }),
       { ...EMPTY_QUERY, service: "analytics", resource: "Singulyr property" },
@@ -526,6 +558,7 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
     applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
+    applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
     repo = new HostedRepository(db);
   });
 
@@ -538,6 +571,7 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     options: {
       discovery?: "ok" | "empty" | "unavailable" | "error";
       status?: "active" | "needs_reconnect";
+      write?: string[];
     } = {},
   ) {
     const tenant = await repo.bootstrapTenant(clerkUserId);
@@ -546,7 +580,7 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
       "sub-" + email,
       email,
       email,
-      JSON.stringify(scopesForServices(services)),
+      JSON.stringify(scopesForServices(services, options.write ?? [])),
     );
     if (options.status && options.status !== "active")
       await repo.updateConnectionStatus(tenant.id, connection.id, options.status, "");
@@ -690,6 +724,195 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     expect(ambiguous.reason).toBe("ambiguous_account");
     expect(ambiguous.choices.map((choice) => choice.id).sort()).toEqual(
       [connection.id, singulyr.id].sort(),
+    );
+  });
+
+  async function chatToolsFor(tenant: Awaited<ReturnType<typeof repo.bootstrapTenant>>) {
+    const session = {
+      userId: "user_a",
+      sessionId: "session-a",
+      tenant,
+    } as AuthSession;
+    const tools = await googleTools(
+      {} as McpEnv,
+      repo,
+      session,
+      {} as GoogleApprovals,
+      async () => {},
+    );
+    const call = (name: string, input: unknown) =>
+      (tools[name]!.execute as (i: unknown, o: unknown) => Promise<unknown>)(input, {
+        toolCallId: name,
+        messages: [],
+      });
+    return { call };
+  }
+
+  it("mirrors direct-mode tools/list and diagnoses with no tool grant rows", async () => {
+    const { tenant, connection } = await seedAccount("user_a", "direct@example.com", ["analytics"]);
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "all");
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/514235667",
+      "property",
+      "Singulyr",
+      false,
+      "{}",
+    );
+    // A custom account with no tool grants stays denied in the same tenant.
+    const custom = await repo.createConnection(
+      tenant.id,
+      "sub-personal",
+      "personal@example.com",
+      "Personal",
+      JSON.stringify(scopesForServices(["analytics"])),
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      custom.id,
+      "analytics",
+      "properties/1",
+      "property",
+      "Personal",
+      true,
+      "{}",
+    );
+
+    const { call } = await chatToolsFor(tenant);
+    const listed = (await call("google_access", {})) as {
+      accounts: Array<{ connectionId: string; tools: string[]; resources: Array<{ id: string }> }>;
+    };
+    const direct = listed.accounts.find((account) => account.connectionId === connection.id)!;
+    expect(direct.tools).toContain("analytics_report");
+    // Enabled-only listing: the disabled discovery row is not advertised.
+    expect(direct.resources.map((resource) => resource.id)).not.toContain("properties/514235667");
+    expect(listed.accounts.some((account) => account.connectionId === custom.id)).toBe(false);
+
+    // The chat list is the public list for the chat allowlist.
+    const publicNames = new Set((await policyTools(repo, tenant)).map((tool) => tool.name));
+    for (const name of direct.tools) expect(publicNames.has(name)).toBe(true);
+
+    // Direct non-file access does not need a grant row and is Google-enforced.
+    for (const resource of ["Singulyr property", "514235667"]) {
+      const diagnosis = (await call("google_access_diagnose", {
+        service: "analytics",
+        resource,
+      })) as {
+        reason: string;
+        action: unknown;
+        nextRead: { arguments: { property: string } } | null;
+      };
+      expect(diagnosis.reason).toBe("ready");
+      expect(diagnosis.action).toBeNull();
+      expect(diagnosis.nextRead?.arguments.property).toBe("properties/514235667");
+    }
+
+    // Custom keeps the explicit layer: its discovered asset is found but no
+    // tool can run without grants.
+    const customDiagnosis = (await call("google_access_diagnose", {
+      service: "analytics",
+      resource: "Personal property",
+    })) as { reason: string; action: { section: string } | null };
+    expect(customDiagnosis.reason).toBe("tool_disabled");
+    expect(customDiagnosis.action?.section).toBe("tools");
+  });
+
+  it("keeps the selected-file boundary identical in direct list and diagnosis", async () => {
+    const { tenant, connection } = await seedAccount("user_b", "drive@example.com", ["drive"]);
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "all");
+    const { call } = await chatToolsFor(tenant);
+
+    const before = (await call("google_access", {})) as {
+      accounts: Array<{ connectionId: string; tools: string[] }>;
+    };
+    expect(before.accounts.find((account) => account.connectionId === connection.id)).toBe(
+      undefined,
+    );
+    const denied = (await call("google_access_diagnose", { tool: "drive_get" })) as {
+      reason: string;
+      action: { section: string; tool: string } | null;
+    };
+    expect(denied.reason).toBe("asset_disabled");
+    expect(denied.action?.section).toBe("assets");
+    expect((await policyTools(repo, tenant)).map((tool) => tool.name)).not.toContain("drive_get");
+
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "drive",
+      "file-1",
+      "file",
+      "Budget",
+      true,
+      "{}",
+    );
+    const after = (await call("google_access", {})) as {
+      accounts: Array<{ connectionId: string; tools: string[] }>;
+    };
+    expect(
+      after.accounts.find((account) => account.connectionId === connection.id)?.tools,
+    ).toContain("drive_get");
+    expect((await policyTools(repo, tenant)).map((tool) => tool.name)).toContain("drive_get");
+    const ready = (await call("google_access_diagnose", {
+      tool: "drive_get",
+      resource: "file-1",
+    })) as { reason: string };
+    expect(ready.reason).toBe("ready");
+  });
+
+  it("routes read-only and destructive direct denials to the Advanced control", async () => {
+    const { tenant, connection } = await seedAccount(
+      "user_c",
+      "advanced@example.com",
+      ["analytics"],
+      { write: ["analytics"] },
+    );
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "all");
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "analytics",
+      "properties/1",
+      "property",
+      "Main",
+      true,
+      "{}",
+    );
+    const { call } = await chatToolsFor(tenant);
+
+    const destructive = (await call("google_access_diagnose", {
+      tool: "analytics_properties_update",
+      resource: "properties/1",
+    })) as { reason: string; action: { section: string; label: string } | null };
+    expect(destructive.reason).toBe("tool_disabled");
+    expect(destructive.action).toMatchObject({ section: "accounts" });
+    expect(destructive.action?.label).toMatch(/destructive/i);
+    expect((await policyTools(repo, tenant)).map((tool) => tool.name)).not.toContain(
+      "analytics_properties_update",
+    );
+
+    await repo.updateConnectionDestructivePermission(tenant.id, connection.id, true);
+    const allowed = (await call("google_access_diagnose", {
+      tool: "analytics_properties_update",
+      resource: "properties/1",
+    })) as { reason: string };
+    expect(allowed.reason).toBe("ready");
+    expect((await policyTools(repo, tenant)).map((tool) => tool.name)).toContain(
+      "analytics_properties_update",
+    );
+
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, "read-only");
+    const readonly = (await call("google_access_diagnose", {
+      tool: "analytics_properties_update",
+      resource: "properties/1",
+    })) as { reason: string; action: { section: string; label: string } | null };
+    expect(readonly.reason).toBe("tool_disabled");
+    expect(readonly.action).toMatchObject({ section: "accounts" });
+    expect(readonly.action?.label).toMatch(/allow changes/i);
+    expect((await policyTools(repo, tenant)).map((tool) => tool.name)).not.toContain(
+      "analytics_properties_update",
     );
   });
 

@@ -252,6 +252,16 @@ A service-only question, or a named asset without a specific tool, is `ready`
 only when at least one of that service's tools can actually run; otherwise it
 names the blocking asset or points at the service's tool permissions. A named
 enabled asset with no tool, or only a disabled tool, is `tool_disabled`.
+
+Direct access modes (`all`, `read-only`) are diagnosed from the same
+`directToolPermission` decision as public `tools/list` and `tools/call`:
+service consent, write scopes, the explicit destructive permission and the
+selected-file boundary decide readiness, with no tool-grant rows required.
+Canonical non-file ids go to Google for its own check; files still need a
+Picker/app-created grant. A direct read-only or destructive denial returns one
+action to Settings › Google accounts › Advanced, which the deep link expands
+before highlighting. Custom accounts keep their exact grant layer and saved
+choices.
 References that are stale or belong to another tenant are indistinguishable
 from not found, and raw tokens/provider errors never enter model-visible
 output.
@@ -263,10 +273,12 @@ service, resource or tool. `src/chat/ui-actions.ts` is the shared contract;
 `src/settings-deep-link.ts` validates it again on the server before
 `src/workspace/focus.ts` maps it to the React workspace. The focus keeps the
 exact `resource` in the replaced history URL, so a reload still highlights the
-same asset. This base has no Advanced disclosure: the stable selectors
-(`data-settings-account`, `data-settings-resource`, `data-settings-tool`) and
-section aliases (`data-settings-alias`) live on the normal Settings pages, and
-a tool link prefills search so its group is expanded before the highlight. A
+same asset. Direct-mode controls live under each account's Advanced disclosure:
+a tool-denial deep link expands it before the highlight lands, including after
+a reload or browser Back. The stable selectors (`data-settings-account`,
+`data-settings-resource`, `data-settings-tool`) and section aliases
+(`data-settings-alias`) stay on the normal Settings pages, and a tool link
+prefills search so its group is expanded before the highlight. A
 chat-originated action carries `from=chat&thread=<id>` so Back and the rendered
 return link restore the same conversation, and `Check again` rereads state
 without changing the conversation.

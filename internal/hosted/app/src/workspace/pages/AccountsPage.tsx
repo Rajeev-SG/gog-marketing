@@ -12,7 +12,7 @@ import {
   StatusBadge,
 } from "../../ui/index.js";
 import { useWorkspace } from "../state.js";
-import { useFocusHighlight } from "../focus-dom.js";
+import { settingsFocus, useFocusHighlight } from "../focus-dom.js";
 import { navigate, useLocation } from "../router.js";
 import { ServiceMark } from "../ServiceMark.js";
 import { LoadError, LoadingPanel } from "../states.js";
@@ -92,6 +92,13 @@ function AccountCard({ connection }: { connection: Connection }) {
   const update = `/settings/accounts?update=${encodeURIComponent(connection.id)}#connect`;
   const account = encodeURIComponent(connection.id);
   const mode = connection.accessMode ?? "custom";
+  const focus = settingsFocus();
+  // A direct-mode tool denial is fixed by the Advanced permission, so reveal it
+  // before the focus highlight lands (chat/WebMCP deep link, including reload).
+  const revealAdvanced =
+    focus?.section === "accounts" &&
+    focus.account === connection.id &&
+    focus.reason === "tool_disabled";
   return (
     <li
       className={"card account-card" + (tone === "needs_attention" ? " needs-attention" : "")}
@@ -172,6 +179,7 @@ function AccountCard({ connection }: { connection: Connection }) {
         className="granted-disclosure"
         title="Advanced"
         meta={accessModeLabel(connection)}
+        defaultExpanded={revealAdvanced}
       >
         <p className="muted">
           {mode === "custom"
@@ -184,6 +192,7 @@ function AccountCard({ connection }: { connection: Connection }) {
           <Checkbox
             isSelected={connection.allowDestructive ?? false}
             onChange={(on) => void ws.setAllowDestructive(connection, on)}
+            data-settings-destructive={connection.id}
           >
             Allow delete, replace and publish tools
           </Checkbox>

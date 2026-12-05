@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { fixtureConnections, openHome } from "./audit-fixtures.js";
+import { fixtureConnections, horizontalOverflow, openHome } from "./audit-fixtures.js";
 
 // Explicit browser fixture: shared UI actions, WebMCP registration/cleanup and
 // navigation only. Not proof of Google data, approval or model behavior.
@@ -405,5 +405,51 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
     const card = page.locator('.account-card.is-focus[data-settings-account="conn-populated"]');
     await expect(card).toHaveCount(1);
+  });
+}
+
+// Direct-mode tool denials are fixed in Settings › Google accounts › Advanced.
+// A chat/WebMCP action must reveal that section before the focus highlight.
+for (const width of [1280, 390]) {
+  test(`@deterministic chat focus reveals the Advanced control at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    const focus = {
+      section: "accounts",
+      account: "conn-advanced",
+      service: "analytics",
+      resource: "",
+      tool: "",
+      reason: "tool_disabled",
+      fromChat: true,
+      thread: THREAD,
+    };
+    await openHome(
+      page,
+      {
+        connections: [
+          {
+            id: "conn-advanced",
+            email: "owner@example.com",
+            status: "active",
+            accessMode: "all",
+            allowDestructive: false,
+            discovery: { status: "ok" },
+            services: ["Google Analytics 4"],
+            resources: [],
+          },
+        ],
+      },
+      { path: "/", config: { focus, returnHref: "/chat?thread=" + THREAD } },
+    );
+    await page.waitForURL(/\/settings\/accounts/);
+    // No click: the deep link itself expands the account's Advanced section.
+    await expect(
+      page.getByRole("checkbox", { name: "Allow delete, replace and publish tools" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Choose assets" })).toBeVisible();
+    await expect(
+      page.locator('.account-card.is-focus[data-settings-account="conn-advanced"]'),
+    ).toHaveCount(1);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 }

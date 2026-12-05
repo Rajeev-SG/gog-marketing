@@ -13,8 +13,9 @@
  */
 import type { HostedRepository } from "../../../state/src/repository.js";
 import type { ConnectionStatus, DiscoveryState } from "../../../state/src/types.js";
+import { directToolPermission, modeAllowsTool } from "../access.js";
 import { HOSTED_SERVICES } from "../scopes.js";
-import { executableTool } from "../tool-permissions.js";
+import { EXECUTABLE_TOOLS, executableTool } from "../tool-permissions.js";
 import type {
   AccessDiagnosis,
   AccessQuery,
@@ -37,6 +38,8 @@ export interface SnapshotTool {
   enabled: boolean;
   /** Same rule as policyTools(): enabled grant plus its resource requirement. */
   available: boolean;
+  write: boolean;
+  destructive: boolean;
 }
 
 export interface SnapshotAccount {
@@ -48,6 +51,9 @@ export interface SnapshotAccount {
   discovery: DiscoveryState;
   discoveryDetail: string;
   services: string[];
+  /** Direct access mode; custom keeps the explicit grant layer. */
+  accessMode: "all" | "read-only" | "custom";
+  allowDestructive: boolean;
   resources: SnapshotResource[];
   tools: SnapshotTool[];
 }
@@ -82,29 +88,55 @@ export async function loadAccessSnapshot(
     if (!connection.email || !connection.googleSubject) continue;
     if (connection.googleSubject.startsWith("pending-")) continue;
     const services = servicesForScopes(parseScopes(connection.grantedScopesJson));
-    const resources = (await repo.listResourceGrants(tenantId, connection.id)).map((grant) => ({
+    const resourceGrants = await repo.listResourceGrants(tenantId, connection.id);
+    const resources = resourceGrants.map((grant) => ({
       service: grant.service,
       id: grant.resourceId,
       type: grant.resourceType,
       name: grant.displayName,
       enabled: grant.enabled,
     }));
-    const tools = (await repo.listToolGrants(tenantId, connection.id)).map((grant) => {
-      const definition = executableTool(grant.toolName);
-      const available = Boolean(
-        grant.enabled &&
-        definition &&
-        definition.service === grant.service &&
-        (definition.resource_type === "" ||
-          resources.some(
-            (resource) =>
-              resource.enabled &&
-              resource.service === definition.service &&
-              resource.type === definition.resource_type,
-          )),
-      );
-      return { service: grant.service, name: grant.toolName, enabled: grant.enabled, available };
-    });
+    // Direct modes are decided by directToolPermission (consent, write scopes,
+    // explicit destructive, selected file), never by absent grant rows, so the
+    // diagnosis matches public tools/list and tools/call. Custom is unchanged.
+    const tools: SnapshotTool[] =
+      connection.accessMode !== "custom"
+        ? EXECUTABLE_TOOLS.map((definition) => ({
+            service: definition.service,
+            name: definition.name,
+            enabled: modeAllowsTool(
+              connection,
+              definition.service,
+              definition.write,
+              definition.destructive,
+            ),
+            available: directToolPermission(connection, definition, resourceGrants),
+            write: definition.write,
+            destructive: definition.destructive,
+          }))
+        : (await repo.listToolGrants(tenantId, connection.id)).map((grant) => {
+            const definition = executableTool(grant.toolName);
+            const available = Boolean(
+              grant.enabled &&
+              definition &&
+              definition.service === grant.service &&
+              (definition.resource_type === "" ||
+                resources.some(
+                  (resource) =>
+                    resource.enabled &&
+                    resource.service === definition.service &&
+                    resource.type === definition.resource_type,
+                )),
+            );
+            return {
+              service: grant.service,
+              name: grant.toolName,
+              enabled: grant.enabled,
+              available,
+              write: definition?.write ?? false,
+              destructive: definition?.destructive ?? false,
+            };
+          });
     accounts.push({
       id: connection.id,
       email: connection.email,
@@ -114,6 +146,8 @@ export async function loadAccessSnapshot(
       discovery: connection.discoveryState,
       discoveryDetail: connection.discoveryDetail,
       services,
+      accessMode: connection.accessMode ?? "custom",
+      allowDestructive: connection.allowDestructive ?? false,
       resources,
       tools,
     });
@@ -316,6 +350,56 @@ function ambiguousAsset(account: SnapshotAccount, resources: SnapshotResource[])
   return result;
 }
 
+/** Direct-mode canonical ids that tools/call accepts without a grant row. */
+function canonicalDirectResourceId(service: string, reference: string): string | null {
+  const value = reference.trim();
+  if (service === "analytics") {
+    const digits = /^(?:properties\/)?(\d+)$/.exec(value);
+    return digits ? "properties/" + digits[1] : null;
+  }
+  if (service === "searchconsole") {
+    if (value.startsWith("sc-domain:") && value.length > "sc-domain:".length) return value;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") return value;
+    } catch {
+      /* not a site URL */
+    }
+  }
+  return null;
+}
+
+/** The Advanced control that fixes a direct-mode tool denial. */
+function directPermissionAdvice(
+  account: SnapshotAccount,
+  service: string,
+  kind: "read-only" | "destructive",
+  tool = "",
+): AccessDiagnosis {
+  const result = base(
+    "tool_disabled",
+    "action_needed",
+    kind === "read-only"
+      ? "This account is read-only, so " + (tool || "change tools") + " cannot run."
+      : "Deleting, replacing and publishing are off for this account, so " +
+          (tool || "that tool") +
+          " cannot run.",
+    kind === "read-only"
+      ? "Switch this account to everything shared in Settings › Google accounts › Advanced, then retry."
+      : "Allow delete, replace and publish tools for this account in Settings › Google accounts › Advanced, then retry. It stays separate from other access.",
+  );
+  if (tool) result.tool = tool;
+  result.action = action(
+    "accounts",
+    "tool_disabled",
+    kind === "read-only"
+      ? "Allow changes for " + account.email
+      : "Allow destructive tools for " + account.email,
+    { account: account.id, service },
+  );
+  return result;
+}
+
 /**
  * A service-only question is ready only when at least one of that service's
  * tools can actually run. Otherwise name the asset or tool that is blocking it.
@@ -346,13 +430,28 @@ function serviceGap(account: SnapshotAccount, service: string): AccessDiagnosis 
         ", then retry the tool.",
     );
     result.tool = blocked.name;
-    result.action = action(
-      "assets",
-      "asset_disabled",
-      "Enable a " + (required || "asset") + " for " + label,
-      { account: account.id, service, tool: blocked.name },
-    );
+    if (required !== "file")
+      result.action = action(
+        "assets",
+        "asset_disabled",
+        "Enable a " + (required || "asset") + " for " + label,
+        { account: account.id, service, tool: blocked.name },
+      );
+    else
+      result.action = action("assets", "asset_disabled", "Choose Google files", {
+        account: account.id,
+        service,
+        tool: blocked.name,
+      });
     return result;
+  }
+
+  if (account.accessMode !== "custom") {
+    const denied = account.tools.filter((tool) => tool.service === service && !tool.available);
+    if (account.accessMode === "read-only" && denied.some((tool) => tool.write))
+      return directPermissionAdvice(account, service, "read-only");
+    if (!account.allowDestructive && denied.some((tool) => tool.destructive))
+      return directPermissionAdvice(account, service, "destructive");
   }
 
   if (!resources.length) {
@@ -607,6 +706,7 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
   }
 
   let resource = null as SnapshotAccount["resources"][number] | null;
+  let directResourceId = "";
   if (query.resource) {
     const pool = account.resources.filter(
       (candidate) => !effectiveService || candidate.service === effectiveService,
@@ -614,18 +714,29 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     const matched = matchResource(pool, query.resource, effectiveService);
     if (matched.ambiguous.length) return finish(ambiguousAsset(account, matched.ambiguous));
     if (!matched.resource) {
-      return finish(
-        base(
-          "unknown_reference",
-          "unavailable",
-          "That property or site is not available to this account in this workspace.",
-          "Nothing was changed. Open Settings to review discovered assets before selecting it.",
-        ),
-      );
+      // Direct modes hand a canonical non-file id to Google for its own check.
+      const canonical =
+        account.accessMode !== "custom" && effectiveService
+          ? canonicalDirectResourceId(effectiveService, query.resource)
+          : null;
+      if (!canonical) {
+        return finish(
+          base(
+            "unknown_reference",
+            "unavailable",
+            "That property or site is not available to this account in this workspace.",
+            "Nothing was changed. Open Settings to review discovered assets before selecting it.",
+          ),
+        );
+      }
+      directResourceId = canonical;
+    } else {
+      resource = matched.resource;
+      effectiveService = effectiveService || resource.service;
+      // Direct non-file access is Google-enforced; files still need a picked grant.
+      if (!resource.enabled && (account.accessMode === "custom" || resource.type === "file"))
+        return finish(disabledAsset(account, resource));
     }
-    resource = matched.resource;
-    effectiveService = effectiveService || resource.service;
-    if (!resource.enabled) return finish(disabledAsset(account, resource));
   }
 
   if (toolDefinition) {
@@ -634,6 +745,23 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
         candidate.name === toolDefinition!.name && candidate.service === toolDefinition!.service,
     );
     if (!grant || !grant.enabled) {
+      if (account.accessMode === "read-only" && toolDefinition.write)
+        return finish(
+          directPermissionAdvice(account, toolDefinition.service, "read-only", toolDefinition.name),
+        );
+      if (
+        account.accessMode !== "custom" &&
+        toolDefinition.destructive &&
+        !account.allowDestructive
+      )
+        return finish(
+          directPermissionAdvice(
+            account,
+            toolDefinition.service,
+            "destructive",
+            toolDefinition.name,
+          ),
+        );
       const result = base(
         "tool_disabled",
         "action_needed",
@@ -727,7 +855,7 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     "Access is ready for " + account.email + ".",
     "The account, service and selected asset or tool are enabled for your AI tools.",
   );
-  result.nextRead = nextRead(account, effectiveService, resource?.id ?? "");
+  result.nextRead = nextRead(account, effectiveService, resource?.id ?? directResourceId);
   return finish(result);
 }
 
