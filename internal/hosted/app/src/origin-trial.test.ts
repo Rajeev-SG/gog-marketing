@@ -5,7 +5,7 @@ import type { HtmlConfig } from "./html.js";
 import { renderWorkspacePage } from "./workspace-page.js";
 
 const ORIGIN = "https://gog-marketing.rajeevg.com";
-const TOKEN = "dGVzdC1vbmx5LW9yaWdpbi10cmlhbC10b2tlbg==";
+const TOKEN = "origin-trial-placeholder-not-a-real-token";
 
 const config: HtmlConfig = {
   publishableKey: "pk_test_fixture",

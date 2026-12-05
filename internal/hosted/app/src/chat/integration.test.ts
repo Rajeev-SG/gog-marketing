@@ -388,7 +388,7 @@ describe("integrated chat identity boundary", () => {
   });
   it("delivers the WebMCP origin-trial header only on matching first-party chat HTML", async () => {
     clerkSession();
-    const token = "dGVzdC1vbmx5LW9yaWdpbi10cmlhbC10b2tlbg==";
+    const token = "origin-trial-placeholder-not-a-real-token";
     const trialEnv = {
       ...env,
       GOG_HOSTED_CANONICAL_ORIGIN: origin,
