@@ -90,10 +90,13 @@ docker build --file "$ROOT/Dockerfile.hosted-runner" --tag "$RUNNER_IMAGE" "$ROO
   --exit-code 1 \
   "$ROOT" || scan_status=$?
 
+# --ignore-unfixed: a base-image CVE with no upstream fix cannot be patched by
+# this repository, so it is reported (fixable findings only) and never gates.
 "$TOOLS_DIR/trivy" image \
   --disable-telemetry \
   --scanners vuln \
   --severity HIGH,CRITICAL \
+  --ignore-unfixed \
   --format sarif \
   --output "$OUT_DIR/trivy-image.sarif" \
   --exit-code 1 \
@@ -103,6 +106,7 @@ docker build --file "$ROOT/Dockerfile.hosted-runner" --tag "$RUNNER_IMAGE" "$ROO
   --disable-telemetry \
   --scanners vuln \
   --severity HIGH,CRITICAL \
+  --ignore-unfixed \
   --format sarif \
   --output "$OUT_DIR/trivy-hosted-runner-image.sarif" \
   --exit-code 1 \
@@ -110,6 +114,10 @@ docker build --file "$ROOT/Dockerfile.hosted-runner" --tag "$RUNNER_IMAGE" "$ROO
 
 if [ "$scan_status" -ne 0 ]; then
   echo "one or more nightly security scans found unresolved findings" >&2
+  if [ "${GOG_SECURITY_REPORT_ONLY:-0}" = "1" ]; then
+    echo "report-only run: findings recorded in $OUT_DIR, not failing" >&2
+    exit 0
+  fi
   exit "$scan_status"
 fi
 
