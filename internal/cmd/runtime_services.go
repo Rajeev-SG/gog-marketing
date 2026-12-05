@@ -8,6 +8,7 @@ import (
 
 	admin "google.golang.org/api/admin/directory/v1"
 	adsenseapi "google.golang.org/api/adsense/v2"
+	analyticsadminalpha "google.golang.org/api/analyticsadmin/v1alpha"
 	analyticsadmin "google.golang.org/api/analyticsadmin/v1beta"
 	analyticsdata "google.golang.org/api/analyticsdata/v1beta"
 	"google.golang.org/api/calendar/v3"
@@ -180,6 +181,9 @@ func composeRuntimeMarketingGoogleServices(services *app.Services, factory googl
 	if services.AnalyticsAdmin == nil {
 		services.AnalyticsAdmin = factory.AnalyticsAdmin
 	}
+	if services.AnalyticsAdminAlpha == nil {
+		services.AnalyticsAdminAlpha = factory.AnalyticsAdminAlpha
+	}
 	if services.AnalyticsData == nil {
 		services.AnalyticsData = factory.AnalyticsData
 	}
@@ -305,6 +309,14 @@ func analyticsAdminService(ctx context.Context, account string) (*analyticsadmin
 		return nil, serviceError(err, "analytics admin")
 	}
 	return runtime.Services.AnalyticsAdmin(ctx, account)
+}
+
+func analyticsAdminAlphaService(ctx context.Context, account string) (*analyticsadminalpha.Service, error) {
+	runtime, err := runtimeWithService(ctx, "analytics admin alpha")
+	if err != nil || runtime.Services.AnalyticsAdminAlpha == nil {
+		return nil, serviceError(err, "analytics admin alpha")
+	}
+	return runtime.Services.AnalyticsAdminAlpha(ctx, account)
 }
 
 func analyticsDataService(ctx context.Context, account string) (*analyticsdata.Service, error) {

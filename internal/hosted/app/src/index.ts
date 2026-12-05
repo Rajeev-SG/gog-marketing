@@ -58,6 +58,7 @@ import {
   type HtmlConfig,
 } from "./html.js";
 import { handleMcp, handleMcpMetadata } from "./mcp.js";
+import { actionApprovalId, handleActionApprovalPage } from "./mcp-approvals.js";
 import { LEGACY_WORKSPACE_PATHS, WORKSPACE_PATHS } from "./product-navigation.js";
 import { activityView } from "./activity.js";
 import { renderWorkspacePage } from "./workspace-page.js";
@@ -139,6 +140,7 @@ const GOOGLE_CONNECTION_ACTION =
 async function handleRoute(request: Request, env: Env, repo: HostedRepository): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
+  const approvalId = actionApprovalId(path);
   if (path === "/about") {
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response("Method not allowed.", { status: 405, headers: { Allow: "GET, HEAD" } });
@@ -200,7 +202,7 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
     "/api/activity",
     ...GOOGLE_API_PATHS,
   ];
-  if (!knownPaths.includes(path) && !connectionAction) {
+  if (!knownPaths.includes(path) && !connectionAction && !approvalId) {
     // Browser page navigations get a recoverable HTML page; API/protocol paths keep JSON (P01).
     const machinePath = /^\/(api|mcp|oauth|agents|\.well-known)(\/|$)/.test(path);
     if (request.method === "GET" && !machinePath)
@@ -247,6 +249,32 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
     }
   }
 
+  if (approvalId) {
+    // The MCP bearer token may request an approval, never confirm one. Only a
+    // browser cookie session plus a same-origin form POST can decide it.
+    if (request.headers.has("authorization"))
+      return safeError(403, "Open this page in a signed-in browser.");
+    if (request.method === "POST") {
+      const origin = request.headers.get("origin");
+      if (
+        !origin ||
+        origin !== url.origin ||
+        !(env.CLERK_AUTHORIZED_PARTIES ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .includes(origin)
+      ) {
+        return connectErrorResponse(403, "csrf_rejected", "This request could not be verified.");
+      }
+      if (
+        request.headers.get("content-type")?.split(";")[0].trim() !==
+        "application/x-www-form-urlencoded"
+      ) {
+        return connectErrorResponse(400, "invalid_request", "A form request is required.");
+      }
+    }
+  }
+
   // The authorized-party allowlist comes from configuration only; it is
   // never overridden with the untrusted request origin.
   const outcome = await authenticate(request, env, repo);
@@ -287,6 +315,26 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
       // SDK's session cookie directives and redirect back to the clean URL.
       if (outcome.headers.has("location")) {
         return new Response(null, { status: 307, headers: outcome.headers });
+      }
+      if (approvalId) {
+        const approvalResponse = await handleActionApprovalPage(
+          request,
+          env,
+          repo,
+          session,
+          approvalId,
+          url,
+        );
+        // Preserve any Clerk session-cookie directives from the SDK result.
+        const headers = new Headers(approvalResponse.headers);
+        for (const [name, value] of outcome.headers.entries()) {
+          if (name.toLowerCase() === "set-cookie") headers.append(name, value);
+        }
+        return new Response(approvalResponse.body, {
+          status: approvalResponse.status,
+          statusText: approvalResponse.statusText,
+          headers,
+        });
       }
       if (path === "/api/tenant") {
         return Response.json(
@@ -440,6 +488,28 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
           "Session ended",
           "Your session has ended. Sign in again, then reconnect your Google account.",
         );
+      }
+      if (approvalId) {
+        if (request.method !== "GET") return safeError(401, "Authentication required.");
+        const htmlConfig = buildHtmlConfig(env);
+        if (!htmlConfig.clerkDomain || !htmlConfig.publishableKey) {
+          return new Response(renderAccessState("unavailable", path), {
+            status: 503,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "no-store",
+              ...securityHeaders(),
+            },
+          });
+        }
+        return new Response(renderSignIn(htmlConfig, path), {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            ...securityHeaders(htmlConfig.clerkDomain),
+          },
+        });
       }
       if (
         path === "/api/tenant" ||
@@ -701,7 +771,11 @@ const BROWSER_PAGES = new Set<string>([
 function canonicalPageRedirect(request: Request, env: Env): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
-  if (!url.hostname.endsWith(".workers.dev") || !BROWSER_PAGES.has(url.pathname)) return null;
+  if (
+    !url.hostname.endsWith(".workers.dev") ||
+    (!BROWSER_PAGES.has(url.pathname) && !actionApprovalId(url.pathname))
+  )
+    return null;
   let origin: string;
   try {
     const configured = new URL((env.GOG_HOSTED_CANONICAL_ORIGIN ?? "").trim());

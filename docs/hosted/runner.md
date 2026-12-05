@@ -306,17 +306,25 @@ records the authenticated user's own ownership. Both are account-level tools
 behind the Search Console write grant, reject URL-shaped or IP identifiers,
 never send `owners`, and cannot list, update, delete or delegate verification.
 
-Hosted GA4 property creation, Search Console site addition and both verification
-tools require [Chat approval](chat.md#google-tools-and-approvals-92) for the exact
-arguments. The external MCP endpoint omits these four tools and directs callers
-to Chat if they try to invoke them. GA4 realtime remains available through MCP.
+Hosted GA4 property creation and both domain verification tools use
+[Chat approval](chat.md#google-tools-and-approvals-92). External MCP uses
+first-party browser approval for GA4 property updates, audience changes, and
+Search Console site addition and removal. Open the approval link returned by
+the tool, confirm the account and arguments in the signed-in workspace, then
+retry the same tool call. Approval expires after ten minutes and is consumed
+once. Removing a site also requires an enabled site grant and a destructive
+tool grant.
 
-Inspection and sitemap URLs must belong to the enabled URL-prefix/domain scope;
-suffix lookalikes, foreign hosts and traversal are rejected before Google calls.
-Cross-site sitemap hosting requires additional resource authorization and is
-not currently exposed by this single-site snapshot. Richer native query/filter
-options remain to be wired. Fixture submit/read/delete persistence, domain-site
-support and denials do not prove real Search Console acceptance.
+Analytics reporting tools include standard and realtime reports, pivot and
+batch reports, funnel reports, and dimension/metric compatibility. Reporting
+uses `analytics.readonly`. Audience definitions, channel groups, BigQuery links
+and event creation rules have property-bound Admin reads. Property updates and
+audience changes use `analytics.edit`.
+
+Search Analytics accepts filters, search type, aggregation, freshness and row
+offset. Inspection and sitemap URLs must belong to the enabled URL-prefix or
+domain scope. Suffix lookalikes, foreign hosts and traversal are rejected before
+Google calls. Cross-site sitemap hosting requires additional resource grants.
 
 Contacts list/search/get/create/update/delete now reuse the existing People API
 handlers with account-level tool grants. Reads need `contacts.readonly` or

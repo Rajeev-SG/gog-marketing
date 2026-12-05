@@ -24,8 +24,8 @@ gog searchconsole (gsc,search-console,webmasters) query (report) <siteUrl> [flag
 | `--client` | `string` |  | OAuth client name (selects stored credentials + token bucket) |
 | `--color` | `string` | auto | Color output: auto\|always\|never |
 | `--connection` | `string` |  | Named connection supplying default account/client/quota/billing settings (see gog connection) |
-| `--data-state` | `string` |  | Data state (FINAL,ALL,HOURLY_ALL) |
-| `--dimensions` | `string` | QUERY | Comma-separated dimensions (DATE,QUERY,PAGE,COUNTRY,DEVICE,SEARCH_APPEARANCE,HOUR) |
+| `--data-state` | `string` |  | Data state (FINAL,ALL for fresh data,HOURLY_ALL for hourly data; HOUR requires HOURLY_ALL) |
+| `--dimensions` | `string` | QUERY | Comma-separated dimensions (DATE,QUERY,PAGE,COUNTRY,DEVICE,SEARCH_APPEARANCE,HOUR,BRANDED_CLASSIFICATION) |
 | `--disable-commands` | `string` |  | Comma-separated list of disabled commands; dot paths allowed |
 | `-n`<br>`--dry-run`<br>`--dryrun`<br>`--noop`<br>`--preview` | `bool` |  | Do not make changes; print intended actions and exit successfully |
 | `--enable-commands` | `string` |  | Comma-separated list of enabled command prefixes; dot paths allowed (restricts CLI) |
@@ -48,7 +48,7 @@ gog searchconsole (gsc,search-console,webmasters) query (report) <siteUrl> [flag
 | `--results-only` | `bool` |  | In JSON mode, emit only the primary result (drops envelope fields like nextPageToken) |
 | `--select`<br>`--pick`<br>`--project` | `string` |  | In JSON mode, select comma-separated fields (best-effort; supports dot paths). Desire path: use --fields for most commands. |
 | `--to`<br>`--end` | `string` |  | End date (YYYY-MM-DD) |
-| `--type` | `string` | WEB | Search type (WEB,IMAGE,VIDEO,NEWS,DISCOVER,GOOGLE_NEWS) |
+| `--type` | `string` | WEB | Search type (WEB,IMAGE,VIDEO,NEWS,DISCOVER,GOOGLE_NEWS,WEB_MULTIMODAL) |
 | `-v`<br>`--verbose` | `bool` |  | Enable verbose logging |
 | `--version` | `kong.VersionFlag` |  | Print version and exit |
 | `--wrap-untrusted` | `bool` | false | In JSON/raw output, wrap fetched text fields in external untrusted-content markers |

@@ -13,6 +13,11 @@ import (
 )
 
 type AnalyticsCmd struct {
+	AnalyticsReportingCommands
+	Audiences        AnalyticsAudiencesCmd        `cmd:"" name:"audiences" help:"GA4 audience definitions"`
+	ChannelGroups    AnalyticsChannelGroupsCmd    `cmd:"" name:"channel-groups" help:"Read GA4 channel group definitions"`
+	BigQueryLinks    AnalyticsBigQueryLinksCmd    `cmd:"" name:"bigquery-links" help:"Read GA4 BigQuery links"`
+	EventRules       AnalyticsEventRulesCmd       `cmd:"" name:"event-rules" help:"Read GA4 event creation rules"`
 	Retention        AnalyticsRetentionCmd        `cmd:"" name:"retention" help:"GA4 retention settings"`
 	Accounts         AnalyticsAccountsCmd         `cmd:"" name:"accounts" aliases:"list,ls" default:"withargs" help:"List GA4 account summaries"`
 	Metadata         AnalyticsMetadataCmd         `cmd:"" name:"metadata" help:"GA4 Analytics Data API metadata"`
@@ -111,14 +116,19 @@ func (c *AnalyticsAccountsCmd) Run(ctx context.Context, flags *RootFlags) error 
 }
 
 type AnalyticsReportCmd struct {
-	Property   string `arg:"" name:"property" help:"GA4 property ID or resource (e.g. 123456789 or properties/123456789)"`
-	From       string `name:"from" help:"Start date (YYYY-MM-DD or GA relative date like 7daysAgo)" default:"7daysAgo"`
-	To         string `name:"to" help:"End date (YYYY-MM-DD or GA relative date like today)" default:"today"`
-	Dimensions string `name:"dimensions" help:"Comma-separated dimensions (e.g. date,country)" default:"date"`
-	Metrics    string `name:"metrics" help:"Comma-separated metrics (e.g. activeUsers,sessions)" default:"activeUsers"`
-	Max        int64  `name:"max" aliases:"limit" help:"Max rows to return (1-250000)" default:"100"`
-	Offset     int64  `name:"offset" help:"Row offset for pagination" default:"0"`
-	FailEmpty  bool   `name:"fail-empty" aliases:"non-empty,require-results" help:"Exit with code 3 if no rows"`
+	Property            string `arg:"" name:"property" help:"GA4 property ID or resource (e.g. 123456789 or properties/123456789)"`
+	From                string `name:"from" help:"Start date (YYYY-MM-DD or GA relative date like 7daysAgo)" default:"7daysAgo"`
+	To                  string `name:"to" help:"End date (YYYY-MM-DD or GA relative date like today)" default:"today"`
+	Dimensions          string `name:"dimensions" help:"Comma-separated dimensions (e.g. date,country)" default:"date"`
+	Metrics             string `name:"metrics" help:"Comma-separated metrics (e.g. activeUsers,sessions)" default:"activeUsers"`
+	Max                 int64  `name:"max" aliases:"limit" help:"Max rows to return (1-250000)" default:"100"`
+	Offset              int64  `name:"offset" help:"Row offset for pagination" default:"0"`
+	DimensionFilterJSON string `name:"dimension-filter-json" aliases:"dimension-filter" help:"JSON GA4 FilterExpression on dimensions"`
+	MetricFilterJSON    string `name:"metric-filter-json" aliases:"metric-filter" help:"JSON GA4 FilterExpression on metrics"`
+	OrderBy             string `name:"order-by" help:"Comma-separated fields, e.g. -sessions,date or metric:sessions:desc"`
+	KeepEmptyRows       bool   `name:"keep-empty-rows" help:"Include rows with all zero metrics"`
+	CurrencyCode        string `name:"currency-code" help:"ISO 4217 currency code"`
+	FailEmpty           bool   `name:"fail-empty" aliases:"non-empty,require-results" help:"Exit with code 3 if no rows"`
 }
 
 func (c *AnalyticsReportCmd) Run(ctx context.Context, flags *RootFlags) error {
@@ -129,13 +139,18 @@ func (c *AnalyticsReportCmd) Run(ctx context.Context, flags *RootFlags) error {
 	}
 
 	plan, err := newAnalyticsReportPlan(analyticsReportInput{
-		Property:   c.Property,
-		From:       c.From,
-		To:         c.To,
-		Dimensions: c.Dimensions,
-		Metrics:    c.Metrics,
-		Max:        c.Max,
-		Offset:     c.Offset,
+		Property:            c.Property,
+		From:                c.From,
+		To:                  c.To,
+		Dimensions:          c.Dimensions,
+		Metrics:             c.Metrics,
+		Max:                 c.Max,
+		Offset:              c.Offset,
+		DimensionFilterJSON: c.DimensionFilterJSON,
+		MetricFilterJSON:    c.MetricFilterJSON,
+		OrderBy:             c.OrderBy,
+		KeepEmptyRows:       c.KeepEmptyRows,
+		CurrencyCode:        c.CurrencyCode,
 	})
 	if err != nil {
 		return err

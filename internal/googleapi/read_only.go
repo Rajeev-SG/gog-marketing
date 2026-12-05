@@ -117,6 +117,9 @@ func readOnlyPOSTRequest(request *http.Request) bool {
 		return strings.HasSuffix(path, ":runReport") ||
 			strings.HasSuffix(path, ":batchRunReports") ||
 			strings.HasSuffix(path, ":runPivotReport") ||
+			strings.HasSuffix(path, ":batchRunPivotReports") ||
+			strings.HasSuffix(path, ":runFunnelReport") ||
+			strings.HasSuffix(path, ":checkCompatibility") ||
 			strings.HasSuffix(path, ":runRealtimeReport")
 	case "googleads.googleapis.com", "googleads.mtls.googleapis.com":
 		return strings.HasSuffix(path, "/googleAds:search") ||

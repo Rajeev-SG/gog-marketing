@@ -8,7 +8,6 @@ internal/hosted/app/src/control-plane.test.ts:generic-api-key:596
 internal/hosted/app/src/discovery.test.ts:generic-api-key:13
 internal/hosted/app/src/index.test.ts:generic-api-key:30
 internal/hosted/app/src/index.test.ts:generic-api-key:1200
-internal/hosted/app/src/mcp.test.ts:generic-api-key:25
 internal/hosted/app/src/permissions-ui.test.ts:generic-api-key:8
 internal/hosted/runner/runner_test.go:generic-api-key:32
 internal/tracking/worker/src/crypto.test.ts:generic-api-key:5

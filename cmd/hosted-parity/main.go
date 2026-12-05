@@ -35,6 +35,7 @@ var activeServices = []string{
 // commandToHosted contains only reviewed naming bridges that are not produced
 // by the exact-name rule below. The canonical catalog remains authoritative.
 var commandToHosted = map[string]string{
+	"analytics batch-pivot":           "analytics_batch_pivot",
 	"drive bulk remove-public":        "drive_bulk_remove_public",
 	"drive bulk update-role":          "drive_bulk_update_role",
 	"docs cell-style":                 "docs_cell_style",

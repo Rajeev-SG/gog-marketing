@@ -17,6 +17,7 @@ type AnalyticsPropertiesCmd struct {
 	List   AnalyticsPropertiesListCmd   `cmd:"" default:"withargs" aliases:"ls"`
 	Get    AnalyticsPropertyGetCmd      `cmd:"" name:"get" aliases:"info,show"`
 	Create AnalyticsPropertiesCreateCmd `cmd:"" name:"create" help:"Create a GA4 property inside an account"`
+	Update AnalyticsPropertyUpdateCmd   `cmd:"" name:"update" help:"Update GA4 property metadata fields"`
 }
 
 type AnalyticsPropertiesListCmd struct {
@@ -196,6 +197,74 @@ func (c *AnalyticsPropertiesCreateCmd) Run(ctx context.Context, flags *RootFlags
 var analyticsTimeZonePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$`)
 
 var analyticsCurrencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// AnalyticsPropertyUpdateCmd patches only the property metadata fields that are
+// safe to change; the update mask is built from the flags the caller supplied
+// so no other field can be reset or replaced.
+type AnalyticsPropertyUpdateCmd struct {
+	Property         string  `arg:"" name:"property" help:"GA4 property ID or properties/ID"`
+	DisplayName      *string `name:"display-name" help:"Property display name (1-100 characters)"`
+	TimeZone         *string `name:"time-zone" aliases:"timezone" help:"IANA reporting time zone (e.g. Europe/London)"`
+	Currency         *string `name:"currency" aliases:"currency-code" help:"ISO 4217 currency code (e.g. GBP)"`
+	IndustryCategory *string `name:"industry-category" help:"Upper snake case GA4 industry category (e.g. TECHNOLOGY)"`
+}
+
+var analyticsIndustryCategoryPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+
+func (c *AnalyticsPropertyUpdateCmd) plan() (*analyticsadmin.GoogleAnalyticsAdminV1betaProperty, string, error) {
+	property, err := analyticsNumericProperty(c.Property)
+	if err != nil {
+		return nil, "", err
+	}
+	body := &analyticsadmin.GoogleAnalyticsAdminV1betaProperty{Name: property}
+	var mask []string
+	if c.DisplayName != nil {
+		displayName := strings.TrimSpace(*c.DisplayName)
+		if displayName == "" || len([]rune(displayName)) > 100 {
+			return nil, "", usage("--display-name must be 1-100 characters")
+		}
+		body.DisplayName = displayName
+		mask = append(mask, "display_name")
+	}
+	if c.TimeZone != nil {
+		timeZone := strings.TrimSpace(*c.TimeZone)
+		if !validAnalyticsTimeZone(timeZone) {
+			return nil, "", usagef("invalid --time-zone %q (expected an IANA time zone such as Europe/London)", *c.TimeZone)
+		}
+		body.TimeZone = timeZone
+		mask = append(mask, "time_zone")
+	}
+	if c.Currency != nil {
+		currency := strings.ToUpper(strings.TrimSpace(*c.Currency))
+		if !validAnalyticsCurrency(currency) {
+			return nil, "", usagef("invalid --currency %q (expected an ISO 4217 code such as GBP)", *c.Currency)
+		}
+		body.CurrencyCode = currency
+		mask = append(mask, "currency_code")
+	}
+	if c.IndustryCategory != nil {
+		category := strings.ToUpper(strings.TrimSpace(*c.IndustryCategory))
+		if !analyticsIndustryCategoryPattern.MatchString(category) {
+			return nil, "", usagef("invalid --industry-category %q (expected upper snake case such as TECHNOLOGY)", *c.IndustryCategory)
+		}
+		body.IndustryCategory = category
+		mask = append(mask, "industry_category")
+	}
+	if len(mask) == 0 {
+		return nil, "", usage("nothing to update: set --display-name, --time-zone, --currency and/or --industry-category")
+	}
+	return body, strings.Join(mask, ","), nil
+}
+
+func (c *AnalyticsPropertyUpdateCmd) Run(ctx context.Context, flags *RootFlags) error {
+	body, mask, err := c.plan()
+	if err != nil {
+		return err
+	}
+	return analyticsUpdateAndWrite(ctx, flags, "property", "analytics.properties.update", body.Name, mask, body, func(svc *analyticsadmin.Service, name string, value any, updateMask string) (any, error) {
+		return svc.Properties.Patch(name, value.(*analyticsadmin.GoogleAnalyticsAdminV1betaProperty)).UpdateMask(updateMask).Context(ctx).Do()
+	})
+}
 
 var analyticsAccountIDPattern = regexp.MustCompile(`^accounts/[0-9]+$`)
 

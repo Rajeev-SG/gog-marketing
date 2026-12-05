@@ -35,6 +35,12 @@ const SAFE_ERROR_CODES = new Set([
   "needs_reconnect",
   "provider_unavailable",
   "internal_error",
+  "approval_pending",
+  "approval_denied",
+  "approval_expired",
+  "approval_consumed",
+  "approval_limit",
+  "approval_unavailable",
 ]);
 
 // Recognisable credential syntax, not word matching or entropy heuristics.

@@ -26,9 +26,10 @@ type SearchConsoleCmd struct {
 }
 
 type SearchConsoleSitesCmd struct {
-	List SearchConsoleSitesListCmd `cmd:"" default:"withargs" aliases:"ls" help:"List accessible Search Console sites"`
-	Get  SearchConsoleSitesGetCmd  `cmd:"" name:"get" aliases:"info,show" help:"Get a specific Search Console site"`
-	Add  SearchConsoleSitesAddCmd  `cmd:"" name:"add" help:"Add a site to the user's Search Console properties"`
+	List   SearchConsoleSitesListCmd   `cmd:"" default:"withargs" aliases:"ls" help:"List accessible Search Console sites"`
+	Get    SearchConsoleSitesGetCmd    `cmd:"" name:"get" aliases:"info,show" help:"Get a specific Search Console site"`
+	Add    SearchConsoleSitesAddCmd    `cmd:"" name:"add" help:"Add a site to the user's Search Console properties"`
+	Remove SearchConsoleSitesRemoveCmd `cmd:"" name:"remove" aliases:"rm,delete" help:"Remove a site from the user's Search Console properties"`
 }
 
 type SearchConsoleSitesListCmd struct {
@@ -154,6 +155,41 @@ func (c *SearchConsoleSitesAddCmd) Run(ctx context.Context, flags *RootFlags) er
 	)
 }
 
+type SearchConsoleSitesRemoveCmd struct {
+	SiteURL string `arg:"" name:"siteUrl" help:"Search Console property to remove (e.g. https://example.com/ or sc-domain:example.com)"`
+}
+
+func (c *SearchConsoleSitesRemoveCmd) Run(ctx context.Context, flags *RootFlags) error {
+	siteURL, err := normalizeSearchConsoleSiteProperty(c.SiteURL)
+	if err != nil {
+		return err
+	}
+
+	if guardErr := marketingDryRunAndConfirmDestructive(ctx, flags, "searchconsole.sites.remove", map[string]any{
+		"site_url": siteURL,
+	}, fmt.Sprintf("remove Search Console site %s", siteURL)); guardErr != nil {
+		return guardErr
+	}
+
+	account, err := requireAccount(flags)
+	if err != nil {
+		return err
+	}
+
+	svc, err := searchConsoleService(ctx, account)
+	if err != nil {
+		return err
+	}
+	if err := svc.Sites.Delete(siteURL).Context(ctx).Do(); err != nil {
+		return wrapSearchConsoleError(err)
+	}
+
+	return writeResult(ctx, ui.FromContext(ctx),
+		kv("removed", true),
+		kv("site_url", siteURL),
+	)
+}
+
 type SearchConsoleSearchAnalyticsCmd struct {
 	Query SearchConsoleQueryCmd `cmd:"" name:"query" default:"withargs" aliases:"run" help:"Run a Search Analytics query"`
 }
@@ -163,10 +199,10 @@ type SearchConsoleQueryCmd struct {
 
 	From        string   `name:"from" aliases:"start" help:"Start date (YYYY-MM-DD)"`
 	To          string   `name:"to" aliases:"end" help:"End date (YYYY-MM-DD)"`
-	Dimensions  string   `name:"dimensions" help:"Comma-separated dimensions (DATE,QUERY,PAGE,COUNTRY,DEVICE,SEARCH_APPEARANCE,HOUR)" default:"QUERY"`
-	Type        string   `name:"type" help:"Search type (WEB,IMAGE,VIDEO,NEWS,DISCOVER,GOOGLE_NEWS)" default:"WEB"`
+	Dimensions  string   `name:"dimensions" help:"Comma-separated dimensions (DATE,QUERY,PAGE,COUNTRY,DEVICE,SEARCH_APPEARANCE,HOUR,BRANDED_CLASSIFICATION)" default:"QUERY"`
+	Type        string   `name:"type" help:"Search type (WEB,IMAGE,VIDEO,NEWS,DISCOVER,GOOGLE_NEWS,WEB_MULTIMODAL)" default:"WEB"`
 	Aggregation string   `name:"aggregation" help:"Aggregation type (AUTO,BY_PROPERTY,BY_PAGE,BY_NEWS_SHOWCASE_PANEL)"`
-	DataState   string   `name:"data-state" help:"Data state (FINAL,ALL,HOURLY_ALL)"`
+	DataState   string   `name:"data-state" help:"Data state (FINAL,ALL for fresh data,HOURLY_ALL for hourly data; HOUR requires HOURLY_ALL)"`
 	Max         int64    `name:"max" aliases:"limit" help:"Max rows to return (1-25000)" default:"1000"`
 	Offset      int64    `name:"offset" aliases:"start-row" help:"Row offset for pagination" default:"0"`
 	Filter      []string `name:"filter" help:"Dimension filter, repeatable: dimension:operator:expression"`

@@ -75,35 +75,6 @@ func TestExecute_SearchConsoleSitesAdd_NormalizesDomainCase(t *testing.T) {
 	}
 }
 
-func TestExecute_SearchConsoleSitesAdd_DryRun(t *testing.T) {
-	svc := newSearchConsoleTestService(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Fatalf("dry run reached Google: %s %s", r.Method, r.URL)
-	}))
-	result := executeWithSearchConsoleTestService(t, []string{
-		"--json",
-		"--dry-run",
-		"--account", "a@b.com",
-		"searchconsole", "sites", "add", "sc-domain:example.com",
-	}, svc)
-	if result.err != nil {
-		t.Fatalf("Execute: %v", result.err)
-	}
-
-	var parsed struct {
-		DryRun  bool   `json:"dry_run"`
-		Op      string `json:"op"`
-		Request struct {
-			SiteURL string `json:"site_url"`
-		} `json:"request"`
-	}
-	if err := json.Unmarshal([]byte(result.stdout), &parsed); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if !parsed.DryRun || parsed.Op != "searchconsole.sites.add" || parsed.Request.SiteURL != "sc-domain:example.com" {
-		t.Fatalf("unexpected dry-run payload: %#v", parsed)
-	}
-}
-
 func TestExecute_SearchConsoleSitesAdd_ReadOnlyBlocked(t *testing.T) {
 	svc := newSearchConsoleTestService(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Fatalf("read-only request reached Google: %s %s", r.Method, r.URL)

@@ -6,6 +6,7 @@ import (
 
 	admin "google.golang.org/api/admin/directory/v1"
 	adsense "google.golang.org/api/adsense/v2"
+	analyticsadminalpha "google.golang.org/api/analyticsadmin/v1alpha"
 	analyticsadmin "google.golang.org/api/analyticsadmin/v1beta"
 	analyticsdata "google.golang.org/api/analyticsdata/v1beta"
 	"google.golang.org/api/calendar/v3"
@@ -75,6 +76,10 @@ func (f Factory) AppScript(ctx context.Context, account string) (*script.Service
 
 func (f Factory) AnalyticsAdmin(ctx context.Context, account string) (*analyticsadmin.Service, error) {
 	return NewAnalyticsAdmin(f.withAuth(ctx), account)
+}
+
+func (f Factory) AnalyticsAdminAlpha(ctx context.Context, account string) (*analyticsadminalpha.Service, error) {
+	return NewAnalyticsAdminAlpha(f.withAuth(ctx), account)
 }
 
 func (f Factory) AnalyticsData(ctx context.Context, account string) (*analyticsdata.Service, error) {

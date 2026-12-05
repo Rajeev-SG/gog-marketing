@@ -17,12 +17,21 @@ gog analytics (ga) <command> [flags]
 ## Subcommands
 
 - [gog analytics accounts](gog-analytics-accounts.md) - List GA4 account summaries
+- [gog analytics audiences](gog-analytics-audiences.md) - GA4 audience definitions
+- [gog analytics batch](gog-analytics-batch.md) - Run up to five GA4 reports in one batch
+- [gog analytics batch-pivot](gog-analytics-batch-pivot.md) - Run up to five GA4 pivot reports in one batch
+- [gog analytics bigquery-links](gog-analytics-bigquery-links.md) - Read GA4 BigQuery links
+- [gog analytics channel-groups](gog-analytics-channel-groups.md) - Read GA4 channel group definitions
+- [gog analytics compatibility](gog-analytics-compatibility.md) - Check GA4 dimension and metric compatibility
 - [gog analytics custom-dimensions](gog-analytics-custom-dimensions.md) - GA4 custom dimensions
 - [gog analytics custom-metrics](gog-analytics-custom-metrics.md) - GA4 custom metrics
 - [gog analytics datastreams](gog-analytics-datastreams.md) - GA4 data streams
+- [gog analytics event-rules](gog-analytics-event-rules.md) - Read GA4 event creation rules
+- [gog analytics funnel](gog-analytics-funnel.md) - Run a GA4 alpha funnel report
 - [gog analytics googleads-links](gog-analytics-googleads-links.md) - GA4 Google Ads links
 - [gog analytics keyevents](gog-analytics-keyevents.md) - GA4 key events
 - [gog analytics metadata](gog-analytics-metadata.md) - GA4 Analytics Data API metadata
+- [gog analytics pivot](gog-analytics-pivot.md) - Run a GA4 pivot report (Analytics Data API)
 - [gog analytics properties](gog-analytics-properties.md) - GA4 properties
 - [gog analytics realtime](gog-analytics-realtime.md) - Run a GA4 realtime report (e.g. eventName/eventCount)
 - [gog analytics report](gog-analytics-report.md) - Run a GA4 report (Analytics Data API)

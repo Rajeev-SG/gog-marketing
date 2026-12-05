@@ -61,6 +61,21 @@ Generated from `gog schema --json`.
       - [`gog adsense urlchannels (urlchannel) list (ls) <adclient> [flags]`](commands/gog-adsense-urlchannels-list.md) - List URL channels for an ad client
   - [`gog analytics (ga) <command> [flags]`](commands/gog-analytics.md) - Google Analytics
     - [`gog analytics (ga) accounts (list,ls) [flags]`](commands/gog-analytics-accounts.md) - List GA4 account summaries
+    - [`gog analytics (ga) audiences <command>`](commands/gog-analytics-audiences.md) - GA4 audience definitions
+      - [`gog analytics (ga) audiences archive <audience>`](commands/gog-analytics-audiences-archive.md)
+      - [`gog analytics (ga) audiences create <property> [flags]`](commands/gog-analytics-audiences-create.md)
+      - [`gog analytics (ga) audiences get (info,show) <audience>`](commands/gog-analytics-audiences-get.md)
+      - [`gog analytics (ga) audiences list (ls) <property> [flags]`](commands/gog-analytics-audiences-list.md)
+      - [`gog analytics (ga) audiences update <audience> [flags]`](commands/gog-analytics-audiences-update.md)
+    - [`gog analytics (ga) batch (batch-reports) --requests-json=STRING <property> [flags]`](commands/gog-analytics-batch.md) - Run up to five GA4 reports in one batch
+    - [`gog analytics (ga) batch-pivot (batch-pivot-reports) --requests-json=STRING <property> [flags]`](commands/gog-analytics-batch-pivot.md) - Run up to five GA4 pivot reports in one batch
+    - [`gog analytics (ga) bigquery-links <command>`](commands/gog-analytics-bigquery-links.md) - Read GA4 BigQuery links
+      - [`gog analytics (ga) bigquery-links get (info,show) <bigquery-link>`](commands/gog-analytics-bigquery-links-get.md)
+      - [`gog analytics (ga) bigquery-links list (ls) <property> [flags]`](commands/gog-analytics-bigquery-links-list.md)
+    - [`gog analytics (ga) channel-groups <command>`](commands/gog-analytics-channel-groups.md) - Read GA4 channel group definitions
+      - [`gog analytics (ga) channel-groups get (info,show) <channel-group>`](commands/gog-analytics-channel-groups-get.md)
+      - [`gog analytics (ga) channel-groups list (ls) <property> [flags]`](commands/gog-analytics-channel-groups-list.md)
+    - [`gog analytics (ga) compatibility (check-compatibility) <property> [flags]`](commands/gog-analytics-compatibility.md) - Check GA4 dimension and metric compatibility
     - [`gog analytics (ga) custom-dimensions <command>`](commands/gog-analytics-custom-dimensions.md) - GA4 custom dimensions
       - [`gog analytics (ga) custom-dimensions archive <custom-dimension>`](commands/gog-analytics-custom-dimensions-archive.md)
       - [`gog analytics (ga) custom-dimensions create <property> [flags]`](commands/gog-analytics-custom-dimensions-create.md)
@@ -79,6 +94,10 @@ Generated from `gog schema --json`.
       - [`gog analytics (ga) datastreams (data-streams) get (info,show) <datastream>`](commands/gog-analytics-datastreams-get.md)
       - [`gog analytics (ga) datastreams (data-streams) list (ls) <property> [flags]`](commands/gog-analytics-datastreams-list.md)
       - [`gog analytics (ga) datastreams (data-streams) update <datastream> [flags]`](commands/gog-analytics-datastreams-update.md)
+    - [`gog analytics (ga) event-rules <command>`](commands/gog-analytics-event-rules.md) - Read GA4 event creation rules
+      - [`gog analytics (ga) event-rules get (info,show) <datastream> <event-rule>`](commands/gog-analytics-event-rules-get.md)
+      - [`gog analytics (ga) event-rules list (ls) <datastream> [flags]`](commands/gog-analytics-event-rules-list.md)
+    - [`gog analytics (ga) funnel (funnel-report) --funnel-json=STRING <property> [flags]`](commands/gog-analytics-funnel.md) - Run a GA4 alpha funnel report
     - [`gog analytics (ga) googleads-links (google-ads-links) <command>`](commands/gog-analytics-googleads-links.md) - GA4 Google Ads links
       - [`gog analytics (ga) googleads-links (google-ads-links) create <property> [flags]`](commands/gog-analytics-googleads-links-create.md)
       - [`gog analytics (ga) googleads-links (google-ads-links) delete (rm,remove) <googleads-link>`](commands/gog-analytics-googleads-links-delete.md)
@@ -93,10 +112,12 @@ Generated from `gog schema --json`.
       - [`gog analytics (ga) keyevents (key-events) update <keyevent> [flags]`](commands/gog-analytics-keyevents-update.md)
     - [`gog analytics (ga) metadata <command>`](commands/gog-analytics-metadata.md) - GA4 Analytics Data API metadata
       - [`gog analytics (ga) metadata get <property>`](commands/gog-analytics-metadata-get.md) - Read GA4 Analytics Data API metadata for one property
+    - [`gog analytics (ga) pivot (pivot-report) --pivots-json=STRING <property> [flags]`](commands/gog-analytics-pivot.md) - Run a GA4 pivot report (Analytics Data API)
     - [`gog analytics (ga) properties <command>`](commands/gog-analytics-properties.md) - GA4 properties
       - [`gog analytics (ga) properties create --display-name=STRING --time-zone=STRING --currency=STRING <account>`](commands/gog-analytics-properties-create.md) - Create a GA4 property inside an account
       - [`gog analytics (ga) properties get (info,show) <property>`](commands/gog-analytics-properties-get.md)
       - [`gog analytics (ga) properties list (ls) [flags]`](commands/gog-analytics-properties-list.md)
+      - [`gog analytics (ga) properties update <property> [flags]`](commands/gog-analytics-properties-update.md) - Update GA4 property metadata fields
     - [`gog analytics (ga) realtime (run-realtime-report,realtime-report) <property> [flags]`](commands/gog-analytics-realtime.md) - Run a GA4 realtime report (e.g. eventName/eventCount)
     - [`gog analytics (ga) report <property> [flags]`](commands/gog-analytics-report.md) - Run a GA4 report (Analytics Data API)
     - [`gog analytics (ga) retention <command>`](commands/gog-analytics-retention.md) - GA4 retention settings
@@ -671,6 +692,7 @@ Generated from `gog schema --json`.
       - [`gog searchconsole (gsc,search-console,webmasters) sites (list,ls) add <siteUrl>`](commands/gog-searchconsole-sites-add.md) - Add a site to the user's Search Console properties
       - [`gog searchconsole (gsc,search-console,webmasters) sites (list,ls) get (info,show) <siteUrl>`](commands/gog-searchconsole-sites-get.md) - Get a specific Search Console site
       - [`gog searchconsole (gsc,search-console,webmasters) sites (list,ls) list (ls) [flags]`](commands/gog-searchconsole-sites-list.md) - List accessible Search Console sites
+      - [`gog searchconsole (gsc,search-console,webmasters) sites (list,ls) remove (rm,delete) <siteUrl>`](commands/gog-searchconsole-sites-remove.md) - Remove a site from the user's Search Console properties
     - [`gog searchconsole (gsc,search-console,webmasters) verification (verify-domain,siteverification) <command>`](commands/gog-searchconsole-verification.md) - Domain ownership verification (Site Verification API, DNS TXT)
       - [`gog searchconsole (gsc,search-console,webmasters) verification (verify-domain,siteverification) token (get-token,dns-txt) <domain>`](commands/gog-searchconsole-verification-token.md) - Get the DNS TXT ownership-verification token for an internet domain
       - [`gog searchconsole (gsc,search-console,webmasters) verification (verify-domain,siteverification) verify <domain>`](commands/gog-searchconsole-verification-verify.md) - Verify domain ownership after publishing the DNS TXT record

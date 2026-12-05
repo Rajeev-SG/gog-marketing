@@ -126,6 +126,7 @@ var nativeToolBindings = append([]NativeToolBinding{
 	}, scopes: []string{"calendar.readonly", "calendar"}},
 }, slices.Concat(
 	nativeTasksItemBindings(), nativeAnalyticsAdminBindings(), nativeAnalyticsInventoryBindings(), nativeAnalyticsMetadataBindings(),
+	nativeAnalyticsReportingBindings(), nativeAnalyticsAdminExtensionsBindings(),
 	nativeSearchConsoleBindings(), nativeContactsBindings(), nativeCalendarEventBindings(), nativeDriveLabelsBindings(),
 	nativeMeetSpaceBindings(), nativeAdSenseAccountBindings(), nativeFormsBindings(), nativeFormsCreateBindings(),
 	nativeAppScriptProjectBindings(), nativeChatBindings(), nativeClassroomCourseBindings(), nativeYouTubePlaylistBindings(),

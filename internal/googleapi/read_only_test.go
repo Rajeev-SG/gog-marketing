@@ -74,6 +74,9 @@ func TestReadOnlyPOSTAllowlist(t *testing.T) {
 		"https://sheets.googleapis.com/v4/spreadsheets/id/values:batchGetByDataFilter",
 		"https://driveactivity.googleapis.com/v2/activity:query",
 		"https://analyticsdata.googleapis.com/v1beta/properties/1:runReport",
+		"https://analyticsdata.googleapis.com/v1beta/properties/1:batchRunPivotReports",
+		"https://analyticsdata.googleapis.com/v1alpha/properties/1:runFunnelReport",
+		"https://analyticsdata.googleapis.com/v1beta/properties/1:checkCompatibility",
 	}
 	for _, requestURL := range allowed {
 		request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, requestURL, nil)

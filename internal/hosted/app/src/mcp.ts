@@ -41,6 +41,7 @@ import {
   NATIVE_TOOL_CALL,
   type ToolExecutionOutcome,
 } from "./tool-runner.js";
+import { requireActionApproval } from "./mcp-approvals.js";
 
 const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 const CURRENT_MCP_PROTOCOL_VERSION = MCP_PROTOCOL_VERSIONS[0];
@@ -121,7 +122,6 @@ const MAX_RESOURCE_IDENTIFIER_LENGTH = 256;
 // The public MCP transport cannot present or consume that approval.
 const CHAT_APPROVAL_ONLY_TOOLS = new Set([
   "analytics_properties_create",
-  "searchconsole_sites_add",
   "searchconsole_verification_token",
   "searchconsole_verification_verify",
 ]);
@@ -702,6 +702,40 @@ function toolExecutionError(id: JsonRpcId, reason: string, diagnostics?: Record<
   };
 }
 
+/**
+ * MCP 2025-11-25 URL elicitation: this write cannot start until the signed-in
+ * owner opens the first-party page and approves the exact arguments. The
+ * client retries the identical call; the approval is then consumed once.
+ */
+function approvalRequiredError(id: JsonRpcId, url: string, elicitationId: string) {
+  return {
+    body: jsonRpcError(id, -32042, "User approval is required before this change can run.", {
+      reason: "approval_required",
+      retryable: true,
+      elicitations: [
+        {
+          mode: "url",
+          elicitationId,
+          url,
+          message:
+            "Open this link, sign in to your workspace, and approve this exact change. Then retry the same call.",
+        },
+      ],
+    }),
+    status: 200,
+  };
+}
+
+function approvalTerminalError(id: JsonRpcId, reason: string) {
+  return {
+    body: jsonRpcError(id, -32002, "This action was not executed.", {
+      reason,
+      retryable: false,
+    }),
+    status: 200,
+  };
+}
+
 function rateLimitError(scope: "tenant" | "ip", retryAfterSeconds: number) {
   return jsonResponse(
     jsonRpcError(null, REQUEST_RATE_LIMITED_CODE, "Request rate limit exceeded.", {
@@ -814,6 +848,10 @@ export async function handleToolCall(
   env: McpEnv,
   repo: HostedRepository,
   session: AuthSession,
+  // The public OAuth transport needs the D1 browser approval. The Chat bridge
+  // already consumed its own durable exact-argument approval and must not be
+  // prompted twice.
+  options: { publicTransport?: boolean } = {},
 ): Promise<{ body: unknown; status: number }> {
   const startedAt = Date.now();
   const latencyMs = () => Math.max(0, Math.round(Date.now() - startedAt));
@@ -995,6 +1033,121 @@ export async function handleToolCall(
       "permission_denied",
     );
     return toolCallDenial(id, "grant_denied");
+  }
+
+  // Requested GA4 Admin / Search Console writes need the signed-in owner to
+  // approve the exact canonical arguments in the first-party workspace. This
+  // runs only after the quota, grant and policy checks above; a missing or
+  // broken approval store fails closed and never reaches Google.
+  if (options.publicTransport) {
+    let approval: Awaited<ReturnType<typeof requireActionApproval>>;
+    try {
+      approval = await requireActionApproval({
+        repo,
+        env,
+        tenantId: session.tenant.id,
+        userId: session.userId,
+        connectionId: resolved.connection.id,
+        toolName: name,
+        args,
+        now: configuredNow(env),
+      });
+    } catch {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "error",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_unavailable",
+      );
+      return approvalTerminalError(id, "approval_unavailable");
+    }
+    if (approval.kind === "invalid_arguments") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "invalid_request",
+      );
+      return toolCallDenial(id, "resource_mapping_unknown");
+    }
+    if (approval.kind === "required") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_pending",
+      );
+      return approvalRequiredError(id, approval.url, approval.elicitationId);
+    }
+    if (approval.kind === "denied") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_denied",
+      );
+      return approvalTerminalError(id, "approval_denied");
+    }
+    if (approval.kind === "expired") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_expired",
+      );
+      return approvalTerminalError(id, "approval_expired");
+    }
+    if (approval.kind === "consumed") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_consumed",
+      );
+      return approvalTerminalError(id, "approval_consumed");
+    }
+    if (approval.kind === "too_many_pending") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "deny",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_limit",
+      );
+      return approvalTerminalError(id, "approval_limit");
+    }
+    if (approval.kind === "unavailable") {
+      await writeToolAudit(
+        repo,
+        session,
+        resolved.connection.id,
+        "error",
+        resolvedIdentifiers,
+        latencyMs(),
+        "approval_unavailable",
+      );
+      return approvalTerminalError(id, "approval_unavailable");
+    }
   }
 
   const connectSession: ConnectSession = {
@@ -1208,7 +1361,7 @@ async function handleRpc(
     if (typeof params.name === "string" && CHAT_APPROVAL_ONLY_TOOLS.has(params.name)) {
       return toolCallDenial(id, "approval_required_in_chat");
     }
-    return handleToolCall(id, params, env, repo, session);
+    return handleToolCall(id, params, env, repo, session, { publicTransport: true });
   }
   await recordMcpSignal(repo, env, "mcp_method_not_found");
   return { body: jsonRpcError(id, -32601, "Method not found."), status: 200 };
