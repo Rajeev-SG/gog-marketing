@@ -17,7 +17,12 @@ import {
 } from "./credential-crypto.js";
 import worker from "./index.js";
 import type { Env } from "./index.js";
-import { generateTestKey, signTestToken, type TestKeyPair } from "./test-helpers.js";
+import {
+  buildCookieRequest,
+  generateTestKey,
+  signTestToken,
+  type TestKeyPair,
+} from "./test-helpers.js";
 import type { ToolExecutionRequest, ToolRunner } from "./tool-runner.js";
 
 const RESOURCE = "https://mcp.example.test/mcp";
@@ -61,6 +66,7 @@ async function createEnv(overrides: Partial<Env> = {}): Promise<Env> {
     "0003_rate_limit_counters.sql",
     "0004_mcp_signal_counters.sql",
     "0005_tool_grants.sql",
+    "0008_mcp_action_approvals.sql",
   ]) {
     for (const statement of splitMigrationStatements(loadMigrationSql(file))) {
       const result = await db.batch([db.prepare(statement)]);
@@ -2812,8 +2818,139 @@ describe("chat Google tools and durable write approvals", () => {
     expect(token.requests[0]!.nativeTool).toMatchObject({ name: tokenName, allowWrite: true });
   });
 
+  it("issues MCP URL elicitation for Search Console site add and executes only after a browser approval", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await createToolFixture(env, "user_site_add");
+    await fixture.repo.saveToolGrants(fixture.tenantId, fixture.connectionId, [
+      {
+        service: "searchconsole",
+        toolName: "searchconsole_sites_add",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+    const token = await tokenFor("user_site_add");
+    const list = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(list.result.tools.map((tool: { name: string }) => tool.name)).toContain(
+      "searchconsole_sites_add",
+    );
+    const call = (id: string, siteUrl = "sc-domain:example.com") =>
+      rpc(
+        env,
+        "tools/call",
+        {
+          name: "searchconsole_sites_add",
+          arguments: { site_url: siteUrl, connectionId: fixture.connectionId },
+        },
+        { token, id },
+      );
+
+    const pending = await rpcJson(await call("req-1"));
+    expect(pending.error.code).toBe(-32042);
+    const elicitation = pending.error.data.elicitations[0];
+    expect(elicitation.mode).toBe("url");
+    expect(new URL(elicitation.url).origin).toBe(ORIGIN);
+    expect(mock.requests).toHaveLength(0);
+
+    // Retrying before approval returns the same prompt, never execution.
+    const stillPending = await rpcJson(await call("req-2"));
+    expect(stillPending.error.code).toBe(-32042);
+    expect(stillPending.error.data.elicitations[0].url).toBe(elicitation.url);
+    expect(mock.requests).toHaveLength(0);
+
+    // The MCP bearer token can request but never confirm its own approval.
+    const selfConfirm = await worker.fetch(
+      new Request(elicitation.url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await tokenFor("user_site_add")}`,
+          Origin: ORIGIN,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "decision=approve",
+      }),
+      env,
+    );
+    expect(selfConfirm.status).toBe(403);
+    const afterSelfConfirm = await rpcJson(await call("req-3"));
+    expect(afterSelfConfirm.error.code).toBe(-32042);
+    expect(mock.requests).toHaveLength(0);
+
+    // The signed-in owner approves on the first-party page with a same-origin
+    // form POST; only then can the identical retry consume and execute once.
+    const cookieToken = await signTestToken(
+      { sub: "user_site_add", azp: ORIGIN, iss: CLERK_ISSUER },
+      keys.privateJwk,
+    );
+    const page = await worker.fetch(
+      buildCookieRequest(`${ORIGIN}/approvals/${elicitation.elicitationId}`, cookieToken),
+      env,
+    );
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Add a Search Console site");
+    const decision = await worker.fetch(
+      new Request(`${ORIGIN}/approvals/${elicitation.elicitationId}`, {
+        method: "POST",
+        headers: {
+          Cookie: `__session=${cookieToken}; __client_uat=1; __clerk_db_jwt=test_dev_browser`,
+          Origin: ORIGIN,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "decision=approve",
+      }),
+      env,
+    );
+    expect(decision.status).toBe(303);
+
+    const executed = await rpcJson(await call("req-4"));
+    expect(executed.result).toBeTruthy();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]).toMatchObject({ service: "searchconsole", resourceType: "" });
+    expect(mock.requests[0]!.nativeTool).toMatchObject({
+      name: "searchconsole_sites_add",
+      allowWrite: true,
+      arguments: { site_url: "sc-domain:example.com" },
+    });
+
+    // One-use replay: the approved action cannot run a second time.
+    const replay = await rpcJson(await call("req-5"));
+    expect(replay.error.data.reason).toBe("approval_consumed");
+    expect(mock.requests).toHaveLength(1);
+
+    // A grant removed after approval is rechecked before consume/execute.
+    const second = await rpcJson(await call("req-6", "sc-domain:second.example"));
+    expect(second.error.code).toBe(-32042);
+    const secondId = second.error.data.elicitations[0].elicitationId;
+    const secondDecision = await worker.fetch(
+      new Request(`${ORIGIN}/approvals/${secondId}`, {
+        method: "POST",
+        headers: {
+          Cookie: `__session=${cookieToken}; __client_uat=1; __clerk_db_jwt=test_dev_browser`,
+          Origin: ORIGIN,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "decision=approve",
+      }),
+      env,
+    );
+    expect(secondDecision.status).toBe(303);
+    await fixture.repo.saveToolGrants(fixture.tenantId, fixture.connectionId, [
+      {
+        service: "searchconsole",
+        toolName: "searchconsole_sites_add",
+        enabled: false,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+    const removedGrant = await rpcJson(await call("req-7", "sc-domain:second.example"));
+    expect(removedGrant.error.data.detail).toBe("grant_denied");
+    expect(mock.requests).toHaveLength(1);
+  });
+
   it.each([
-    "searchconsole_sites_add",
     "searchconsole_verification_token",
     "searchconsole_verification_verify",
     "analytics_properties_create",

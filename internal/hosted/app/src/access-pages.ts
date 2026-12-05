@@ -16,6 +16,8 @@ export function safeWorkspaceReturn(value: string | undefined): string {
     if (url.pathname === "/" && !url.search) return "/";
     if ((WORKSPACE_PATHS as readonly string[]).includes(url.pathname) && !url.search)
       return url.pathname;
+    // A signed-out owner must return to the exact approval link after sign-in.
+    if (/^\/approvals\/[0-9a-f-]{36}$/.test(url.pathname) && !url.search) return url.pathname;
     if (LEGACY_WORKSPACE_PATHS[url.pathname] && !url.search)
       return LEGACY_WORKSPACE_PATHS[url.pathname]!;
     if (url.pathname !== "/chat") return "/";

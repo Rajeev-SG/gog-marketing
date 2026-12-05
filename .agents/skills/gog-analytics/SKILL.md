@@ -29,12 +29,21 @@ gog --readonly --account user@example.com analytics --help
 | Command | Purpose |
 | --- | --- |
 | `accounts` | List GA4 account summaries |
+| `audiences` | GA4 audience definitions |
+| `batch` | Run up to five GA4 reports in one batch |
+| `batch-pivot` | Run up to five GA4 pivot reports in one batch |
+| `bigquery-links` | Read GA4 BigQuery links |
+| `channel-groups` | Read GA4 channel group definitions |
+| `compatibility` | Check GA4 dimension and metric compatibility |
 | `custom-dimensions` | GA4 custom dimensions |
 | `custom-metrics` | GA4 custom metrics |
 | `datastreams` | GA4 data streams |
+| `event-rules` | Read GA4 event creation rules |
+| `funnel` | Run a GA4 alpha funnel report |
 | `googleads-links` | GA4 Google Ads links |
 | `keyevents` | GA4 key events |
 | `metadata` | GA4 Analytics Data API metadata |
+| `pivot` | Run a GA4 pivot report (Analytics Data API) |
 | `properties` | GA4 properties |
 | `realtime` | Run a GA4 realtime report (e.g. eventName/eventCount) |
 | `report` | Run a GA4 report (Analytics Data API) |

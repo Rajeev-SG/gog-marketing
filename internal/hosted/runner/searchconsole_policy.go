@@ -59,6 +59,9 @@ func nativeSearchConsoleBindings() []NativeToolBinding {
 	}{
 		{"sites_list", http.MethodGet, "/webmasters/v3/sites", true, false, false},
 		{"sites_get", http.MethodGet, "/webmasters/v3/sites/{siteUrl}", false, false, false},
+		// sites_remove deletes an existing property, so it stays scoped by that
+		// site's resource grant and needs destructive authority.
+		{"sites_remove", http.MethodDelete, "/webmasters/v3/sites/{siteUrl}", false, true, true},
 		{"query", http.MethodPost, "/webmasters/v3/sites/{siteUrl}/searchAnalytics/query", false, false, false},
 		{"sitemaps_list", http.MethodGet, "/webmasters/v3/sites/{siteUrl}/sitemaps", false, false, false},
 		{"sitemaps_get", http.MethodGet, "/webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}", false, false, false},

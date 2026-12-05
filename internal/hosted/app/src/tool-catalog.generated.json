@@ -281,10 +281,17 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "description": "Run a GA4 Data API report.",
+      "description": "Run a GA4 Data API report with optional filters, ordering, empty rows and currency.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "currency_code": {
+            "type": "string"
+          },
+          "dimension_filter_json": {
+            "description": "JSON GA4 FilterExpression on dimensions",
+            "type": "string"
+          },
           "dimensions": {
             "default": "date",
             "type": "string"
@@ -293,14 +300,31 @@
             "default": "7daysAgo",
             "type": "string"
           },
+          "keep_empty_rows": {
+            "default": false,
+            "type": "boolean"
+          },
           "max": {
             "default": 100,
             "maximum": 250000,
             "minimum": 1,
             "type": "integer"
           },
+          "metric_filter_json": {
+            "description": "JSON GA4 FilterExpression on metrics",
+            "type": "string"
+          },
           "metrics": {
             "default": "activeUsers",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "order_by": {
+            "description": "Comma-separated fields, e.g. -sessions,date",
             "type": "string"
           },
           "property": {
@@ -544,15 +568,34 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "description": "Run a Search Console Search Analytics query.",
+      "description": "Run a Search Console Search Analytics query with type, filters, aggregation, data state and offset pagination.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
-          "dimensions": {
-            "default": "QUERY",
+          "aggregation": {
+            "enum": ["AUTO", "BY_PROPERTY", "BY_PAGE", "BY_NEWS_SHOWCASE_PANEL"],
             "type": "string"
           },
+          "data_state": {
+            "description": "ALL includes fresh data; HOURLY_ALL is required with HOUR",
+            "enum": ["FINAL", "ALL", "HOURLY_ALL"],
+            "type": "string"
+          },
+          "dimensions": {
+            "default": "QUERY",
+            "description": "Comma-separated DATE,QUERY,PAGE,COUNTRY,DEVICE,SEARCH_APPEARANCE,HOUR,BRANDED_CLASSIFICATION",
+            "type": "string"
+          },
+          "filters": {
+            "description": "Dimension filters: dimension:operator:expression (repeatable)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "from": {
+            "description": "Start date (YYYY-MM-DD)",
             "type": "string"
           },
           "max": {
@@ -561,10 +604,22 @@
             "minimum": 1,
             "type": "integer"
           },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based row offset for pagination",
+            "minimum": 0,
+            "type": "integer"
+          },
           "site_url": {
             "type": "string"
           },
           "to": {
+            "description": "End date (YYYY-MM-DD)",
+            "type": "string"
+          },
+          "type": {
+            "default": "WEB",
+            "enum": ["WEB", "IMAGE", "VIDEO", "NEWS", "DISCOVER", "GOOGLE_NEWS", "WEB_MULTIMODAL"],
             "type": "string"
           }
         },
@@ -572,6 +627,34 @@
         "type": "object"
       },
       "name": "searchconsole_query"
+    }
+  },
+  {
+    "name": "searchconsole_sites_remove",
+    "service": "searchconsole",
+    "resource_type": "site",
+    "resource_argument": "site_url",
+    "write": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Remove a site or domain property from Search Console. Destructive: requires --allow-write plus destructive confirmation; hosted deployments must also approve the exact arguments.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "site_url": {
+            "description": "https://example.com/ or sc-domain:example.com",
+            "type": "string"
+          }
+        },
+        "required": ["site_url"],
+        "type": "object"
+      },
+      "name": "searchconsole_sites_remove"
     }
   },
   {
@@ -851,6 +934,744 @@
         "type": "object"
       },
       "name": "bigquery_table_rows"
+    }
+  },
+  {
+    "name": "searchconsole_sites_get",
+    "service": "searchconsole",
+    "resource_type": "site",
+    "resource_argument": "site_url",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Get metadata for an explicitly enabled Search Console site.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "site_url": {
+            "type": "string"
+          }
+        },
+        "required": ["site_url"],
+        "type": "object"
+      },
+      "name": "searchconsole_sites_get"
+    }
+  },
+  {
+    "name": "searchconsole_sitemaps_get",
+    "service": "searchconsole",
+    "resource_type": "site",
+    "resource_argument": "site_url",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one sitemap belonging to an explicitly enabled Search Console site.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_path": {
+            "type": "string"
+          },
+          "site_url": {
+            "type": "string"
+          }
+        },
+        "required": ["site_url", "feed_path"],
+        "type": "object"
+      },
+      "name": "searchconsole_sitemaps_get"
+    }
+  },
+  {
+    "name": "analytics_pivot",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run a GA4 pivot report.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency_code": {
+            "type": "string"
+          },
+          "dimension_filter_json": {
+            "type": "string"
+          },
+          "dimensions": {
+            "default": "date",
+            "type": "string"
+          },
+          "from": {
+            "default": "7daysAgo",
+            "type": "string"
+          },
+          "keep_empty_rows": {
+            "default": false,
+            "type": "boolean"
+          },
+          "metrics": {
+            "default": "activeUsers",
+            "type": "string"
+          },
+          "pivots_json": {
+            "description": "JSON array of GA4 Pivot objects",
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "to": {
+            "default": "today",
+            "type": "string"
+          }
+        },
+        "required": ["property", "pivots_json"],
+        "type": "object"
+      },
+      "name": "analytics_pivot"
+    }
+  },
+  {
+    "name": "analytics_batch",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run up to five GA4 reports in one batch.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "type": "string"
+          },
+          "requests_json": {
+            "description": "JSON array of up to five RunReportRequest objects",
+            "type": "string"
+          }
+        },
+        "required": ["property", "requests_json"],
+        "type": "object"
+      },
+      "name": "analytics_batch"
+    }
+  },
+  {
+    "name": "analytics_batch_pivot",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run up to five GA4 pivot reports in one batch.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "type": "string"
+          },
+          "requests_json": {
+            "description": "JSON array of up to five RunPivotReportRequest objects",
+            "type": "string"
+          }
+        },
+        "required": ["property", "requests_json"],
+        "type": "object"
+      },
+      "name": "analytics_batch_pivot"
+    }
+  },
+  {
+    "name": "analytics_funnel",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run a GA4 alpha funnel report.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "breakdown_json": {
+            "type": "string"
+          },
+          "dimension_filter_json": {
+            "type": "string"
+          },
+          "from": {
+            "default": "7daysAgo",
+            "type": "string"
+          },
+          "funnel_json": {
+            "description": "JSON GA4 Funnel object with steps",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10000,
+            "maximum": 250000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "next_action_json": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "return_property_quota": {
+            "default": false,
+            "type": "boolean"
+          },
+          "segments_json": {
+            "type": "string"
+          },
+          "to": {
+            "default": "today",
+            "type": "string"
+          },
+          "visualization": {
+            "enum": ["STANDARD_FUNNEL", "TRENDED_FUNNEL"],
+            "type": "string"
+          }
+        },
+        "required": ["property", "funnel_json"],
+        "type": "object"
+      },
+      "name": "analytics_funnel"
+    }
+  },
+  {
+    "name": "analytics_compatibility",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Check GA4 dimension and metric compatibility.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "compatibility_filter": {
+            "enum": ["COMPATIBLE", "INCOMPATIBLE"],
+            "type": "string"
+          },
+          "dimension_filter_json": {
+            "type": "string"
+          },
+          "dimensions": {
+            "default": "date",
+            "type": "string"
+          },
+          "metrics": {
+            "default": "activeUsers",
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_compatibility"
+    }
+  },
+  {
+    "name": "analytics_properties_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Partially update GA4 property metadata on one explicitly enabled property. Only display_name, time_zone, currency and industry_category can change, and only supplied fields are sent. Requires analytics.edit and exact tool/property write; no arbitrary JSON, wildcard mask, files or retries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "ISO 4217 currency code, e.g. GBP",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "industry_category": {
+            "description": "Upper snake case GA4 industry category, e.g. TECHNOLOGY",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "IANA time zone, e.g. Europe/London",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_properties_update"
+    }
+  },
+  {
+    "name": "analytics_audiences_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin list GA4 audience definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_audiences_list"
+    }
+  },
+  {
+    "name": "analytics_audiences_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read one GA4 audience definition within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_audiences_get"
+    }
+  },
+  {
+    "name": "analytics_audiences_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 audience definition on one explicitly enabled property. Body must be an inline JSON object; unknown and output-only fields are dropped, the name is assigned by GA4, and displayName, description, filterClauses and membershipDurationDays (1-540) are required. Requires analytics.edit and exact tool/property write.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body_json": {
+            "description": "Inline audience JSON object only; no files or @file references",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "body_json"],
+        "type": "object"
+      },
+      "name": "analytics_audiences_create"
+    }
+  },
+  {
+    "name": "analytics_audiences_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Partially update one GA4 audience definition. Only display_name, description and event_trigger can change; every masked field must carry a value in body_json. Filter clauses and membership duration are immutable. Requires analytics.edit and exact tool/property write; no wildcard mask, files or retries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body_json": {
+            "description": "Inline audience JSON object only; no files or @file references",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Numeric audience ID within the selected property",
+            "type": "string"
+          },
+          "update_mask": {
+            "description": "Comma-separated allowlist: display_name, description, event_trigger",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "body_json", "update_mask"],
+        "type": "object"
+      },
+      "name": "analytics_audiences_update"
+    }
+  },
+  {
+    "name": "analytics_audiences_archive",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Archive one GA4 audience definition. GA4 keeps the resource but stops serving it. Requires analytics.edit, exact tool/property write and destructive permission; no delete is available.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Numeric audience ID within the selected property",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_audiences_archive"
+    }
+  },
+  {
+    "name": "analytics_channel-groups_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin list GA4 channel group definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_channel-groups_list"
+    }
+  },
+  {
+    "name": "analytics_channel-groups_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read one GA4 channel group definition within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_channel-groups_get"
+    }
+  },
+  {
+    "name": "analytics_bigquery-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin list GA4 BigQuery links within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_bigquery-links_list"
+    }
+  },
+  {
+    "name": "analytics_bigquery-links_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read one GA4 BigQuery link within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_bigquery-links_get"
+    }
+  },
+  {
+    "name": "analytics_event-rules_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin list GA4 event create rules for a data stream within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_event-rules_list"
+    }
+  },
+  {
+    "name": "analytics_event-rules_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read one GA4 event create rule within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_event-rules_get"
     }
   },
   {
@@ -3572,63 +4393,6 @@
         "type": "object"
       },
       "name": "analytics_metadata_get"
-    }
-  },
-  {
-    "name": "searchconsole_sites_get",
-    "service": "searchconsole",
-    "resource_type": "site",
-    "resource_argument": "site_url",
-    "write": false,
-    "tool": {
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "description": "Get metadata for an explicitly enabled Search Console site.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "site_url": {
-            "type": "string"
-          }
-        },
-        "required": ["site_url"],
-        "type": "object"
-      },
-      "name": "searchconsole_sites_get"
-    }
-  },
-  {
-    "name": "searchconsole_sitemaps_get",
-    "service": "searchconsole",
-    "resource_type": "site",
-    "resource_argument": "site_url",
-    "write": false,
-    "tool": {
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "description": "Read one sitemap belonging to an explicitly enabled Search Console site.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "feed_path": {
-            "type": "string"
-          },
-          "site_url": {
-            "type": "string"
-          }
-        },
-        "required": ["site_url", "feed_path"],
-        "type": "object"
-      },
-      "name": "searchconsole_sitemaps_get"
     }
   },
   {

@@ -21,8 +21,8 @@
     ],
     "expected_evidence_state": "representative_variant_verified_existing_deployment"
   },
-  "total_catalog_count": 344,
-  "active_tool_count": 306,
+  "total_catalog_count": 362,
+  "active_tool_count": 324,
   "historical_evidence_rows": 2,
   "rows": [
     {
@@ -37,6 +37,204 @@
       ],
       "http_methods": [
         "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_audiences_archive",
+      "write": true,
+      "destructive_binding_flag": true,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_audiences_create",
+      "write": true,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_audiences_get",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_audiences_list",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_audiences_update",
+      "write": true,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit"
+      ],
+      "http_methods": [
+        "PATCH"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_batch",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_batch_pivot",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_bigquery-links_get",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_bigquery-links_list",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_channel-groups_get",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_channel-groups_list",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_compatibility",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "POST"
       ],
       "http_methods_known": true,
       "candidate_live_state": "implemented_unverified_live"
@@ -300,6 +498,56 @@
     },
     {
       "service": "analytics",
+      "tool": "analytics_event-rules_get",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_event-rules_list",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit",
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_funnel",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
       "tool": "analytics_googleads-links_create",
       "write": true,
       "destructive_binding_flag": false,
@@ -480,6 +728,22 @@
     },
     {
       "service": "analytics",
+      "tool": "analytics_pivot",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.readonly"
+      ],
+      "http_methods": [
+        "POST"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
       "tool": "analytics_properties_create",
       "write": true,
       "destructive_binding_flag": false,
@@ -522,6 +786,22 @@
       ],
       "http_methods": [
         "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "analytics",
+      "tool": "analytics_properties_update",
+      "write": true,
+      "destructive_binding_flag": false,
+      "resource_model": "property",
+      "resource_argument": "property",
+      "accepted_scopes": [
+        "analytics.edit"
+      ],
+      "http_methods": [
+        "PATCH"
       ],
       "http_methods_known": true,
       "candidate_live_state": "implemented_unverified_live"
@@ -2681,6 +2961,22 @@
       ],
       "http_methods": [
         "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "searchconsole",
+      "tool": "searchconsole_sites_remove",
+      "write": true,
+      "destructive_binding_flag": true,
+      "resource_model": "site",
+      "resource_argument": "site_url",
+      "accepted_scopes": [
+        "webmasters"
+      ],
+      "http_methods": [
+        "DELETE"
       ],
       "http_methods_known": true,
       "candidate_live_state": "implemented_unverified_live"

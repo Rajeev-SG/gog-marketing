@@ -21,27 +21,27 @@
     ],
     "prior_deferred_excluded": true
   },
-  "native_leaf_count": 365,
-  "hosted_tool_count": 306,
-  "total_hosted_catalog_count": 344,
+  "native_leaf_count": 383,
+  "hosted_tool_count": 324,
+  "total_hosted_catalog_count": 362,
   "excluded_hosted_tool_count": 38,
-  "mapped_native_leaf_count": 316,
-  "mapped_hosted_tool_count": 306,
+  "mapped_native_leaf_count": 334,
+  "mapped_hosted_tool_count": 324,
   "classifications": {
     "deferred": 5,
     "excluded": 2,
     "implementation_design_required": 41,
-    "implemented_hosted_unverified": 316,
+    "implemented_hosted_unverified": 334,
     "scope_boundary_blocked": 1
   },
   "by_service": [
     {
       "service": "analytics",
-      "native_leaves": 34,
-      "hosted_tools": 34,
-      "mapped_native_leaves": 34,
+      "native_leaves": 51,
+      "hosted_tools": 51,
+      "mapped_native_leaves": 51,
       "classifications": {
-        "implemented_hosted_unverified": 34
+        "implemented_hosted_unverified": 51
       }
     },
     {
@@ -99,11 +99,11 @@
     },
     {
       "service": "searchconsole",
-      "native_leaves": 12,
-      "hosted_tools": 11,
-      "mapped_native_leaves": 12,
+      "native_leaves": 13,
+      "hosted_tools": 12,
+      "mapped_native_leaves": 13,
       "classifications": {
-        "implemented_hosted_unverified": 12
+        "implemented_hosted_unverified": 13
       }
     },
     {
@@ -163,6 +163,288 @@
         ],
         "http_methods": [
           "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audiences archive",
+      "native_command": "gog analytics audiences archive",
+      "hosted_tool": "analytics_audiences_archive",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": true
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audiences create",
+      "native_command": "gog analytics audiences create",
+      "hosted_tool": "analytics_audiences_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audiences get",
+      "native_command": "gog analytics audiences get",
+      "hosted_tool": "analytics_audiences_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audiences list",
+      "native_command": "gog analytics audiences list",
+      "hosted_tool": "analytics_audiences_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audiences update",
+      "native_command": "gog analytics audiences update",
+      "hosted_tool": "analytics_audiences_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "batch",
+      "native_command": "gog analytics batch",
+      "hosted_tool": "analytics_batch",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "batch-pivot",
+      "native_command": "gog analytics batch-pivot",
+      "hosted_tool": "analytics_batch_pivot",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "bigquery-links get",
+      "native_command": "gog analytics bigquery-links get",
+      "hosted_tool": "analytics_bigquery-links_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "bigquery-links list",
+      "native_command": "gog analytics bigquery-links list",
+      "hosted_tool": "analytics_bigquery-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "channel-groups get",
+      "native_command": "gog analytics channel-groups get",
+      "hosted_tool": "analytics_channel-groups_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "channel-groups list",
+      "native_command": "gog analytics channel-groups list",
+      "hosted_tool": "analytics_channel-groups_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "compatibility",
+      "native_command": "gog analytics compatibility",
+      "hosted_tool": "analytics_compatibility",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -522,6 +804,77 @@
     },
     {
       "service": "analytics",
+      "command": "event-rules get",
+      "native_command": "gog analytics event-rules get",
+      "hosted_tool": "analytics_event-rules_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-rules list",
+      "native_command": "gog analytics event-rules list",
+      "hosted_tool": "analytics_event-rules_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "funnel",
+      "native_command": "gog analytics funnel",
+      "hosted_tool": "analytics_funnel",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "googleads-links create",
       "native_command": "gog analytics googleads-links create",
       "hosted_tool": "analytics_googleads-links_create",
@@ -779,6 +1132,29 @@
     },
     {
       "service": "analytics",
+      "command": "pivot",
+      "native_command": "gog analytics pivot",
+      "hosted_tool": "analytics_pivot",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "properties create",
       "native_command": "gog analytics properties create",
       "hosted_tool": "analytics_properties_create",
@@ -840,6 +1216,29 @@
         ],
         "http_methods": [
           "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "properties update",
+      "native_command": "gog analytics properties update",
+      "hosted_tool": "analytics_properties_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -6461,6 +6860,29 @@
         ],
         "http_methods_known": true,
         "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "searchconsole",
+      "command": "sites remove",
+      "native_command": "gog searchconsole sites remove",
+      "hosted_tool": "searchconsole_sites_remove",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "site",
+      "resource_argument": "site_url",
+      "policy_binding": {
+        "accepted_scopes": [
+          "webmasters"
+        ],
+        "http_methods": [
+          "DELETE"
+        ],
+        "http_methods_known": true,
+        "destructive": true
       },
       "binding_evidence": "runner binding metadata"
     },

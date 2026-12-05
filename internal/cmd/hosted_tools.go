@@ -50,7 +50,6 @@ func hostedExistingTools() []mcpToolSpec {
 	tools = append(tools, hostedAnalyticsAdminTools()...)
 	tools = append(tools, hostedAnalyticsRetentionTools()...)
 	tools = append(tools, hostedAnalyticsMetadataTools()...)
-	tools = append(tools, hostedSearchConsoleReadTools()...)
 	tools = append(tools, hostedContactsTools()...)
 	tools = append(tools, hostedCalendarEventTools()...)
 	tools = append(tools, hostedDriveLabelsTools()...)
@@ -243,6 +242,8 @@ func executeHostedCommand(ctx context.Context, args []string, spec mcpToolSpec, 
 	}
 	// New structural adapters must not replay uncertain multi-step mutations.
 	switch spec.Name {
+	case "analytics_properties_update", "analytics_audiences_create", "analytics_audiences_update", "analytics_audiences_archive", "searchconsole_sites_add", "searchconsole_sites_remove":
+		ctx = googleapi.WithoutRetries(ctx)
 	case "docs_insert_footnote", "docs_insert_horizontal_rule", "docs_insert_page_break", "docs_insert_section_break", "docs_insert_table", "docs_insert_person", "docs_insert_date_chip", "docs_header_create", "docs_footer_create", "docs_header_delete", "docs_footer_delete", "docs_table_row_insert", "docs_table_row_delete", "docs_table_column_insert", "docs_table_column_delete", "docs_table_merge", "docs_table_unmerge", "docs_table_row_pin_header":
 		ctx = googleapi.WithoutRetries(ctx)
 	}

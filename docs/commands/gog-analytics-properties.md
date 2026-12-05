@@ -19,6 +19,7 @@ gog analytics (ga) properties <command>
 - [gog analytics properties create](gog-analytics-properties-create.md) - Create a GA4 property inside an account
 - [gog analytics properties get](gog-analytics-properties-get.md)
 - [gog analytics properties list](gog-analytics-properties-list.md)
+- [gog analytics properties update](gog-analytics-properties-update.md) - Update GA4 property metadata fields
 
 ## Flags
 

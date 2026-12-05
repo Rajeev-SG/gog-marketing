@@ -8,9 +8,9 @@ import (
 )
 
 func mcpMarketingTools() []mcpToolSpec {
-	return []mcpToolSpec{
+	tools := []mcpToolSpec{
 		mcpAnalyticsAccountsTool(),
-		mcpAnalyticsReportTool(),
+		mcpAnalyticsReportRichTool(),
 		mcpAnalyticsPropertiesListTool(),
 		mcpAnalyticsPropertiesGetTool(),
 		mcpAnalyticsPropertiesCreateTool(),
@@ -30,7 +30,8 @@ func mcpMarketingTools() []mcpToolSpec {
 		mcpSearchConsoleSitesAddTool(),
 		mcpSearchConsoleVerificationTokenTool(),
 		mcpSearchConsoleVerificationVerifyTool(),
-		mcpSearchConsoleQueryTool(),
+		mcpSearchConsoleQueryOptionsTool(),
+		mcpSearchConsoleSitesRemoveTool(),
 		mcpSearchConsoleSitemapsTool(),
 		mcpSearchConsoleSitemapSubmitTool(),
 		mcpSearchConsoleSitemapDeleteTool(),
@@ -43,21 +44,14 @@ func mcpMarketingTools() []mcpToolSpec {
 		mcpBigQueryDryRunTool(),
 		mcpBigQueryQueryTool(),
 	}
+	tools = append(tools, searchConsoleGetTools()...)
+	tools = append(tools, mcpAnalyticsReportingTools()...)
+	return append(tools, analyticsAdminExtensionTools()...)
 }
 
 func mcpAnalyticsAccountsTool() mcpToolSpec {
 	return mcpToolSpec{Name: "analytics_accounts", Service: "analytics", Risk: mcpRiskRead, Description: "List GA4 account summaries.", Options: []mcp.ToolOption{mcp.WithInteger("max", mcp.Description("Maximum account summaries"), mcp.DefaultNumber(50), mcp.Min(1), mcp.Max(200))}, BuildArgs: func(req mcp.CallToolRequest) ([]string, error) {
 		return []string{"analytics", "accounts", "--max", strconv.Itoa(clampMCPInt(req.GetInt("max", 50), 1, 200))}, nil
-	}}
-}
-
-func mcpAnalyticsReportTool() mcpToolSpec {
-	return mcpToolSpec{Name: "analytics_report", Service: "analytics", Risk: mcpRiskRead, Description: "Run a GA4 Data API report.", Options: []mcp.ToolOption{mcp.WithString("property", mcp.Required()), mcp.WithString("dimensions", mcp.DefaultString("date")), mcp.WithString("metrics", mcp.DefaultString("activeUsers")), mcp.WithString("from", mcp.DefaultString("7daysAgo")), mcp.WithString("to", mcp.DefaultString("today")), mcp.WithInteger("max", mcp.DefaultNumber(100), mcp.Min(1), mcp.Max(250000))}, BuildArgs: func(req mcp.CallToolRequest) ([]string, error) {
-		property, err := requireMCPString(req, "property")
-		if err != nil {
-			return nil, err
-		}
-		return []string{"analytics", "report", property, "--dimensions", req.GetString("dimensions", "date"), "--metrics", req.GetString("metrics", "activeUsers"), "--from", req.GetString("from", "7daysAgo"), "--to", req.GetString("to", "today"), "--max", strconv.Itoa(clampMCPInt(req.GetInt("max", 100), 1, 250000))}, nil
 	}}
 }
 
@@ -264,24 +258,6 @@ func mcpSearchConsoleVerificationVerifyTool() mcpToolSpec {
 			return nil, err
 		}
 		return []string{"searchconsole", "verification", "verify", "--", domain}, nil
-	}}
-}
-
-func mcpSearchConsoleQueryTool() mcpToolSpec {
-	return mcpToolSpec{Name: "searchconsole_query", Service: "searchconsole", Risk: mcpRiskRead, Description: "Run a Search Console Search Analytics query.", Options: []mcp.ToolOption{mcp.WithString("site_url", mcp.Required()), mcp.WithString("from", mcp.Required()), mcp.WithString("to", mcp.Required()), mcp.WithString("dimensions", mcp.DefaultString("QUERY")), mcp.WithInteger("max", mcp.DefaultNumber(1000), mcp.Min(1), mcp.Max(25000))}, BuildArgs: func(req mcp.CallToolRequest) ([]string, error) {
-		site, err := requireMCPString(req, "site_url")
-		if err != nil {
-			return nil, err
-		}
-		from, err := requireMCPString(req, "from")
-		if err != nil {
-			return nil, err
-		}
-		to, err := requireMCPString(req, "to")
-		if err != nil {
-			return nil, err
-		}
-		return []string{"searchconsole", "query", site, "--from", from, "--to", to, "--dimensions", req.GetString("dimensions", "QUERY"), "--max", strconv.Itoa(clampMCPInt(req.GetInt("max", 1000), 1, 25000))}, nil
 	}}
 }
 

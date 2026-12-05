@@ -23,6 +23,8 @@ gog analytics (ga) report <property> [flags]
 | `--client` | `string` |  | OAuth client name (selects stored credentials + token bucket) |
 | `--color` | `string` | auto | Color output: auto\|always\|never |
 | `--connection` | `string` |  | Named connection supplying default account/client/quota/billing settings (see gog connection) |
+| `--currency-code` | `string` |  | ISO 4217 currency code |
+| `--dimension-filter-json`<br>`--dimension-filter` | `string` |  | JSON GA4 FilterExpression on dimensions |
 | `--dimensions` | `string` | date | Comma-separated dimensions (e.g. date,country) |
 | `--disable-commands` | `string` |  | Comma-separated list of disabled commands; dot paths allowed |
 | `-n`<br>`--dry-run`<br>`--dryrun`<br>`--noop`<br>`--preview` | `bool` |  | Do not make changes; print intended actions and exit successfully |
@@ -35,10 +37,13 @@ gog analytics (ga) report <property> [flags]
 | `-h`<br>`--help` | `kong.helpFlag` |  | Show context-sensitive help. |
 | `--home` | `string` |  | Override gogcli config/data/state/cache root (equivalent to GOG_HOME) |
 | `-j`<br>`--json`<br>`--machine` | `bool` | false | Output JSON to stdout (best for scripting) |
+| `--keep-empty-rows` | `bool` |  | Include rows with all zero metrics |
 | `--max`<br>`--limit` | `int64` | 100 | Max rows to return (1-250000) |
+| `--metric-filter-json`<br>`--metric-filter` | `string` |  | JSON GA4 FilterExpression on metrics |
 | `--metrics` | `string` | activeUsers | Comma-separated metrics (e.g. activeUsers,sessions) |
 | `--no-input`<br>`--non-interactive`<br>`--noninteractive` | `bool` |  | Never prompt; fail instead (useful for CI) |
 | `--offset` | `int64` | 0 | Row offset for pagination |
+| `--order-by` | `string` |  | Comma-separated fields, e.g. -sessions,date or metric:sessions:desc |
 | `-p`<br>`--plain`<br>`--tsv` | `bool` | false | Output stable, parseable text to stdout (TSV; no colors) |
 | `--quota-project` | `string` |  | Google Cloud project to bill for API usage (sent as X-Goog-User-Project; some APIs require it with --access-token or ADC) |
 | `--readonly` | `bool` | false | Block mutating API requests at runtime; auth add also requests read-only OAuth scopes |

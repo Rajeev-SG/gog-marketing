@@ -2,7 +2,7 @@
 
 Every `gog` command has a generated docs page. The source of truth is the live CLI schema; run `make docs-commands` after changing command names, flags, help text, aliases, or arguments.
 
-Generated pages: 911.
+Generated pages: 933.
 
 ## Top-level Commands
 
@@ -122,6 +122,21 @@ Generated pages: 911.
       - [gog adsense urlchannels list](gog-adsense-urlchannels-list.md) - List URL channels for an ad client
   - [gog analytics](gog-analytics.md) - Google Analytics
     - [gog analytics accounts](gog-analytics-accounts.md) - List GA4 account summaries
+    - [gog analytics audiences](gog-analytics-audiences.md) - GA4 audience definitions
+      - [gog analytics audiences archive](gog-analytics-audiences-archive.md)
+      - [gog analytics audiences create](gog-analytics-audiences-create.md)
+      - [gog analytics audiences get](gog-analytics-audiences-get.md)
+      - [gog analytics audiences list](gog-analytics-audiences-list.md)
+      - [gog analytics audiences update](gog-analytics-audiences-update.md)
+    - [gog analytics batch](gog-analytics-batch.md) - Run up to five GA4 reports in one batch
+    - [gog analytics batch-pivot](gog-analytics-batch-pivot.md) - Run up to five GA4 pivot reports in one batch
+    - [gog analytics bigquery-links](gog-analytics-bigquery-links.md) - Read GA4 BigQuery links
+      - [gog analytics bigquery-links get](gog-analytics-bigquery-links-get.md)
+      - [gog analytics bigquery-links list](gog-analytics-bigquery-links-list.md)
+    - [gog analytics channel-groups](gog-analytics-channel-groups.md) - Read GA4 channel group definitions
+      - [gog analytics channel-groups get](gog-analytics-channel-groups-get.md)
+      - [gog analytics channel-groups list](gog-analytics-channel-groups-list.md)
+    - [gog analytics compatibility](gog-analytics-compatibility.md) - Check GA4 dimension and metric compatibility
     - [gog analytics custom-dimensions](gog-analytics-custom-dimensions.md) - GA4 custom dimensions
       - [gog analytics custom-dimensions archive](gog-analytics-custom-dimensions-archive.md)
       - [gog analytics custom-dimensions create](gog-analytics-custom-dimensions-create.md)
@@ -140,6 +155,10 @@ Generated pages: 911.
       - [gog analytics datastreams get](gog-analytics-datastreams-get.md)
       - [gog analytics datastreams list](gog-analytics-datastreams-list.md)
       - [gog analytics datastreams update](gog-analytics-datastreams-update.md)
+    - [gog analytics event-rules](gog-analytics-event-rules.md) - Read GA4 event creation rules
+      - [gog analytics event-rules get](gog-analytics-event-rules-get.md)
+      - [gog analytics event-rules list](gog-analytics-event-rules-list.md)
+    - [gog analytics funnel](gog-analytics-funnel.md) - Run a GA4 alpha funnel report
     - [gog analytics googleads-links](gog-analytics-googleads-links.md) - GA4 Google Ads links
       - [gog analytics googleads-links create](gog-analytics-googleads-links-create.md)
       - [gog analytics googleads-links delete](gog-analytics-googleads-links-delete.md)
@@ -154,10 +173,12 @@ Generated pages: 911.
       - [gog analytics keyevents update](gog-analytics-keyevents-update.md)
     - [gog analytics metadata](gog-analytics-metadata.md) - GA4 Analytics Data API metadata
       - [gog analytics metadata get](gog-analytics-metadata-get.md) - Read GA4 Analytics Data API metadata for one property
+    - [gog analytics pivot](gog-analytics-pivot.md) - Run a GA4 pivot report (Analytics Data API)
     - [gog analytics properties](gog-analytics-properties.md) - GA4 properties
       - [gog analytics properties create](gog-analytics-properties-create.md) - Create a GA4 property inside an account
       - [gog analytics properties get](gog-analytics-properties-get.md)
       - [gog analytics properties list](gog-analytics-properties-list.md)
+      - [gog analytics properties update](gog-analytics-properties-update.md) - Update GA4 property metadata fields
     - [gog analytics realtime](gog-analytics-realtime.md) - Run a GA4 realtime report (e.g. eventName/eventCount)
     - [gog analytics report](gog-analytics-report.md) - Run a GA4 report (Analytics Data API)
     - [gog analytics retention](gog-analytics-retention.md) - GA4 retention settings
@@ -732,6 +753,7 @@ Generated pages: 911.
       - [gog searchconsole sites add](gog-searchconsole-sites-add.md) - Add a site to the user's Search Console properties
       - [gog searchconsole sites get](gog-searchconsole-sites-get.md) - Get a specific Search Console site
       - [gog searchconsole sites list](gog-searchconsole-sites-list.md) - List accessible Search Console sites
+      - [gog searchconsole sites remove](gog-searchconsole-sites-remove.md) - Remove a site from the user's Search Console properties
     - [gog searchconsole verification](gog-searchconsole-verification.md) - Domain ownership verification (Site Verification API, DNS TXT)
       - [gog searchconsole verification token](gog-searchconsole-verification-token.md) - Get the DNS TXT ownership-verification token for an internet domain
       - [gog searchconsole verification verify](gog-searchconsole-verification-verify.md) - Verify domain ownership after publishing the DNS TXT record

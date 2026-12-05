@@ -7,13 +7,19 @@ import (
 )
 
 type analyticsReportInput struct {
-	Property   string
-	From       string
-	To         string
-	Dimensions string
-	Metrics    string
-	Max        int64
-	Offset     int64
+	Property            string
+	From                string
+	To                  string
+	Dimensions          string
+	Metrics             string
+	Max                 int64
+	Offset              int64
+	DimensionFilterJSON string
+	MetricFilterJSON    string
+	OrderBy             string
+	KeepEmptyRows       bool
+	CurrencyCode        string
+	CompatibilityFilter string
 }
 
 type analyticsReportPlan struct {
@@ -36,14 +42,17 @@ func newAnalyticsReportPlan(input analyticsReportInput) (analyticsReportPlan, er
 	if plan.Property == "" {
 		return analyticsReportPlan{}, usage("empty property")
 	}
-	if len(plan.Metrics) == 0 {
-		return analyticsReportPlan{}, usage("empty --metrics")
+	if err := validateAnalyticsDimensionsAndMetrics(plan.Dimensions, plan.Metrics, true); err != nil {
+		return analyticsReportPlan{}, err
 	}
 	if input.Max <= 0 {
 		return analyticsReportPlan{}, usage("--max must be > 0")
 	}
 	if input.Offset < 0 {
 		return analyticsReportPlan{}, usage("--offset must be >= 0")
+	}
+	if input.Max > analyticsReportMaxRows {
+		return analyticsReportPlan{}, usagef("--max must be between 1 and %d", analyticsReportMaxRows)
 	}
 
 	plan.Request = &analyticsdata.RunReportRequest{
@@ -57,6 +66,36 @@ func newAnalyticsReportPlan(input analyticsReportInput) (analyticsReportPlan, er
 	}
 	if len(plan.Dimensions) > 0 {
 		plan.Request.Dimensions = analyticsDimensions(plan.Dimensions)
+	}
+	dimensionFilter, err := parseAnalyticsFilterExpression(input.DimensionFilterJSON, "dimension-filter-json")
+	if err != nil {
+		return analyticsReportPlan{}, err
+	}
+	if dimensionFilter != nil {
+		plan.Request.DimensionFilter = dimensionFilter
+	}
+	metricFilter, err := parseAnalyticsFilterExpression(input.MetricFilterJSON, "metric-filter-json")
+	if err != nil {
+		return analyticsReportPlan{}, err
+	}
+	if metricFilter != nil {
+		plan.Request.MetricFilter = metricFilter
+	}
+	orderBys, err := analyticsOrderBys(input.OrderBy, plan.Dimensions, plan.Metrics)
+	if err != nil {
+		return analyticsReportPlan{}, err
+	}
+	if len(orderBys) > 0 {
+		plan.Request.OrderBys = orderBys
+	}
+	if input.KeepEmptyRows {
+		plan.Request.KeepEmptyRows = true
+	}
+	if code := strings.ToUpper(strings.TrimSpace(input.CurrencyCode)); code != "" {
+		if len(code) != 3 || strings.Trim(code, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" {
+			return analyticsReportPlan{}, usage("--currency-code must be a three-letter ISO 4217 code")
+		}
+		plan.Request.CurrencyCode = code
 	}
 	return plan, nil
 }

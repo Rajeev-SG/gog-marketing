@@ -8,6 +8,7 @@ import (
 
 	admin "google.golang.org/api/admin/directory/v1"
 	adsense "google.golang.org/api/adsense/v2"
+	analyticsadminalpha "google.golang.org/api/analyticsadmin/v1alpha"
 	analyticsadmin "google.golang.org/api/analyticsadmin/v1beta"
 	analyticsdata "google.golang.org/api/analyticsdata/v1beta"
 	"google.golang.org/api/calendar/v3"
@@ -47,53 +48,54 @@ type IO struct {
 }
 
 type (
-	AdminDirectoryServiceFactory   func(context.Context, string) (*admin.Service, error)
-	AdSenseServiceFactory          func(context.Context, string) (*adsense.Service, error)
-	AppScriptServiceFactory        func(context.Context, string) (*script.Service, error)
-	AnalyticsAdminServiceFactory   func(context.Context, string) (*analyticsadmin.Service, error)
-	AnalyticsDataServiceFactory    func(context.Context, string) (*analyticsdata.Service, error)
-	BigQueryClientFactory          googleapi.BigQueryClientFactory
-	CalendarServiceFactory         func(context.Context, string) (*calendar.Service, error)
-	HTTPClientFactory              func(context.Context, string) (*http.Client, error)
-	ChatServiceFactory             func(context.Context, string) (*chat.Service, error)
-	ChatSearchServiceFactory       func(context.Context, string) (*googleapi.ChatSearchClient, error)
-	ClassroomServiceFactory        func(context.Context, string) (*classroom.Service, error)
-	CloudIdentityServiceFactory    func(context.Context, string) (*cloudidentity.Service, error)
-	CloudAdminClientFactory        googleapi.CloudAdminClientFactory
-	DocsServiceFactory             func(context.Context, string) (*docs.Service, error)
-	DocsHTTPClientFactory          func(context.Context, string) (*http.Client, error)
-	DriveServiceFactory            func(context.Context, string) (*drive.Service, error)
-	DriveV2ServiceFactory          func(context.Context, string) (*drivev2.Service, error)
-	DriveActivityServiceFactory    func(context.Context, string) (*driveactivity.Service, error)
-	DriveLabelsServiceFactory      func(context.Context, string) (*drivelabels.Service, error)
-	FormsServiceFactory            func(context.Context, string) (*forms.Service, error)
-	GmailServiceFactory            func(context.Context, string) (*gmail.Service, error)
-	KeepServiceAccountFactory      func(context.Context, string, string) (*keep.Service, error)
-	MeetServiceFactory             func(context.Context, string) (*meet.Service, error)
-	PeopleServiceFactory           func(context.Context, string) (*people.Service, error)
-	PhotosServiceFactory           func(context.Context, string) (*googleapi.PhotosClient, error)
-	PhotosPickerServiceFactory     func(context.Context, string) (*googleapi.PhotosPickerClient, error)
-	SearchConsoleServiceFactory    func(context.Context, string) (*searchconsole.Service, error)
-	SheetsServiceFactory           func(context.Context, string) (*sheets.Service, error)
-	SheetsHTTPClientFactory        func(context.Context, string) (*http.Client, error)
-	SiteVerificationServiceFactory func(context.Context, string) (*siteverification.Service, error)
-	SlidesServiceFactory           func(context.Context, string) (*slides.Service, error)
-	TasksServiceFactory            func(context.Context, string) (*tasks.Service, error)
-	TagManagerServiceFactory       func(context.Context, string) (*tagmanager.Service, error)
-	YouTubeServiceFactory          func(context.Context, string) (*youtube.Service, error)
-	ZoomMeetingClientFactory       func(context.Context, string) (ZoomMeetingClient, error)
-	DriveDownloadFunc              func(context.Context, *drive.Service, string) (*http.Response, error)
-	DriveExportFunc                func(context.Context, *drive.Service, string, string) (*http.Response, error)
-	OpenURLFunc                    func(context.Context, string) error
-	PublicImageAspectFunc          func(context.Context, string) (float64, error)
-	OpenSecretsStoreFunc           func() (secrets.Store, error)
-	OpenSecretStoreFunc            func() (secrets.SecretStore, error)
-	AuthorizeGoogleFunc            func(context.Context, googleauth.AuthorizeOptions) (string, error)
-	StartManageServerFunc          func(context.Context, googleauth.ManageServerOptions) error
-	CheckRefreshTokenFunc          func(context.Context, string, string, []string, time.Duration) error
-	EnsureKeychainAccessFunc       func(context.Context) error
-	FetchAuthorizedIdentityFunc    func(context.Context, string, string, []string, time.Duration) (googleauth.Identity, error)
-	ManualAuthURLFunc              func(context.Context, googleauth.AuthorizeOptions) (googleauth.ManualAuthURLResult, error)
+	AdminDirectoryServiceFactory      func(context.Context, string) (*admin.Service, error)
+	AdSenseServiceFactory             func(context.Context, string) (*adsense.Service, error)
+	AppScriptServiceFactory           func(context.Context, string) (*script.Service, error)
+	AnalyticsAdminServiceFactory      func(context.Context, string) (*analyticsadmin.Service, error)
+	AnalyticsAdminAlphaServiceFactory func(context.Context, string) (*analyticsadminalpha.Service, error)
+	AnalyticsDataServiceFactory       func(context.Context, string) (*analyticsdata.Service, error)
+	BigQueryClientFactory             googleapi.BigQueryClientFactory
+	CalendarServiceFactory            func(context.Context, string) (*calendar.Service, error)
+	HTTPClientFactory                 func(context.Context, string) (*http.Client, error)
+	ChatServiceFactory                func(context.Context, string) (*chat.Service, error)
+	ChatSearchServiceFactory          func(context.Context, string) (*googleapi.ChatSearchClient, error)
+	ClassroomServiceFactory           func(context.Context, string) (*classroom.Service, error)
+	CloudIdentityServiceFactory       func(context.Context, string) (*cloudidentity.Service, error)
+	CloudAdminClientFactory           googleapi.CloudAdminClientFactory
+	DocsServiceFactory                func(context.Context, string) (*docs.Service, error)
+	DocsHTTPClientFactory             func(context.Context, string) (*http.Client, error)
+	DriveServiceFactory               func(context.Context, string) (*drive.Service, error)
+	DriveV2ServiceFactory             func(context.Context, string) (*drivev2.Service, error)
+	DriveActivityServiceFactory       func(context.Context, string) (*driveactivity.Service, error)
+	DriveLabelsServiceFactory         func(context.Context, string) (*drivelabels.Service, error)
+	FormsServiceFactory               func(context.Context, string) (*forms.Service, error)
+	GmailServiceFactory               func(context.Context, string) (*gmail.Service, error)
+	KeepServiceAccountFactory         func(context.Context, string, string) (*keep.Service, error)
+	MeetServiceFactory                func(context.Context, string) (*meet.Service, error)
+	PeopleServiceFactory              func(context.Context, string) (*people.Service, error)
+	PhotosServiceFactory              func(context.Context, string) (*googleapi.PhotosClient, error)
+	PhotosPickerServiceFactory        func(context.Context, string) (*googleapi.PhotosPickerClient, error)
+	SearchConsoleServiceFactory       func(context.Context, string) (*searchconsole.Service, error)
+	SheetsServiceFactory              func(context.Context, string) (*sheets.Service, error)
+	SheetsHTTPClientFactory           func(context.Context, string) (*http.Client, error)
+	SiteVerificationServiceFactory    func(context.Context, string) (*siteverification.Service, error)
+	SlidesServiceFactory              func(context.Context, string) (*slides.Service, error)
+	TasksServiceFactory               func(context.Context, string) (*tasks.Service, error)
+	TagManagerServiceFactory          func(context.Context, string) (*tagmanager.Service, error)
+	YouTubeServiceFactory             func(context.Context, string) (*youtube.Service, error)
+	ZoomMeetingClientFactory          func(context.Context, string) (ZoomMeetingClient, error)
+	DriveDownloadFunc                 func(context.Context, *drive.Service, string) (*http.Response, error)
+	DriveExportFunc                   func(context.Context, *drive.Service, string, string) (*http.Response, error)
+	OpenURLFunc                       func(context.Context, string) error
+	PublicImageAspectFunc             func(context.Context, string) (float64, error)
+	OpenSecretsStoreFunc              func() (secrets.Store, error)
+	OpenSecretStoreFunc               func() (secrets.SecretStore, error)
+	AuthorizeGoogleFunc               func(context.Context, googleauth.AuthorizeOptions) (string, error)
+	StartManageServerFunc             func(context.Context, googleauth.ManageServerOptions) error
+	CheckRefreshTokenFunc             func(context.Context, string, string, []string, time.Duration) error
+	EnsureKeychainAccessFunc          func(context.Context) error
+	FetchAuthorizedIdentityFunc       func(context.Context, string, string, []string, time.Duration) (googleauth.Identity, error)
+	ManualAuthURLFunc                 func(context.Context, googleauth.AuthorizeOptions) (googleauth.ManualAuthURLResult, error)
 )
 
 type ZoomMeetingClient interface {
@@ -102,53 +104,54 @@ type ZoomMeetingClient interface {
 }
 
 type Services struct {
-	AdminDirectory    AdminDirectoryServiceFactory
-	AdminOrgUnit      AdminDirectoryServiceFactory
-	AdSense           AdSenseServiceFactory
-	AppScript         AppScriptServiceFactory
-	AnalyticsAdmin    AnalyticsAdminServiceFactory
-	AnalyticsData     AnalyticsDataServiceFactory
-	BigQuery          BigQueryClientFactory
-	Calendar          CalendarServiceFactory
-	Chat              ChatServiceFactory
-	ChatSearch        ChatSearchServiceFactory
-	Classroom         ClassroomServiceFactory
-	CloudIdentity     CloudIdentityServiceFactory
-	CloudAdmin        CloudAdminClientFactory
-	Docs              DocsServiceFactory
-	DocsHTTP          DocsHTTPClientFactory
-	Drive             DriveServiceFactory
-	DriveV2           DriveV2ServiceFactory
-	DriveActivity     DriveActivityServiceFactory
-	DriveLabels       DriveLabelsServiceFactory
-	Forms             FormsServiceFactory
-	Gmail             GmailServiceFactory
-	GmailDelete       GmailServiceFactory
-	Keep              KeepServiceAccountFactory
-	Meet              MeetServiceFactory
-	PeopleContacts    PeopleServiceFactory
-	PeopleDirectory   PeopleServiceFactory
-	PeopleOther       PeopleServiceFactory
-	Photos            PhotosServiceFactory
-	PhotosPicker      PhotosPickerServiceFactory
-	SearchConsole     SearchConsoleServiceFactory
-	Sheets            SheetsServiceFactory
-	SheetsHTTP        SheetsHTTPClientFactory
-	SiteVerification  SiteVerificationServiceFactory
-	ConnectedSheets   SheetsServiceFactory
-	SitesDrive        DriveServiceFactory
-	Slides            SlidesServiceFactory
-	Tasks             TasksServiceFactory
-	TagManager        TagManagerServiceFactory
-	YouTubeAPIKey     YouTubeServiceFactory
-	YouTubeAccount    YouTubeServiceFactory
-	YouTubeComments   YouTubeServiceFactory
-	YouTubeWrite      YouTubeServiceFactory
-	Zoom              ZoomMeetingClientFactory
-	DriveDownload     DriveDownloadFunc
-	DriveExport       DriveExportFunc
-	OpenURL           OpenURLFunc
-	PublicImageAspect PublicImageAspectFunc
+	AdminDirectory      AdminDirectoryServiceFactory
+	AdminOrgUnit        AdminDirectoryServiceFactory
+	AdSense             AdSenseServiceFactory
+	AppScript           AppScriptServiceFactory
+	AnalyticsAdmin      AnalyticsAdminServiceFactory
+	AnalyticsAdminAlpha AnalyticsAdminAlphaServiceFactory
+	AnalyticsData       AnalyticsDataServiceFactory
+	BigQuery            BigQueryClientFactory
+	Calendar            CalendarServiceFactory
+	Chat                ChatServiceFactory
+	ChatSearch          ChatSearchServiceFactory
+	Classroom           ClassroomServiceFactory
+	CloudIdentity       CloudIdentityServiceFactory
+	CloudAdmin          CloudAdminClientFactory
+	Docs                DocsServiceFactory
+	DocsHTTP            DocsHTTPClientFactory
+	Drive               DriveServiceFactory
+	DriveV2             DriveV2ServiceFactory
+	DriveActivity       DriveActivityServiceFactory
+	DriveLabels         DriveLabelsServiceFactory
+	Forms               FormsServiceFactory
+	Gmail               GmailServiceFactory
+	GmailDelete         GmailServiceFactory
+	Keep                KeepServiceAccountFactory
+	Meet                MeetServiceFactory
+	PeopleContacts      PeopleServiceFactory
+	PeopleDirectory     PeopleServiceFactory
+	PeopleOther         PeopleServiceFactory
+	Photos              PhotosServiceFactory
+	PhotosPicker        PhotosPickerServiceFactory
+	SearchConsole       SearchConsoleServiceFactory
+	Sheets              SheetsServiceFactory
+	SheetsHTTP          SheetsHTTPClientFactory
+	SiteVerification    SiteVerificationServiceFactory
+	ConnectedSheets     SheetsServiceFactory
+	SitesDrive          DriveServiceFactory
+	Slides              SlidesServiceFactory
+	Tasks               TasksServiceFactory
+	TagManager          TagManagerServiceFactory
+	YouTubeAPIKey       YouTubeServiceFactory
+	YouTubeAccount      YouTubeServiceFactory
+	YouTubeComments     YouTubeServiceFactory
+	YouTubeWrite        YouTubeServiceFactory
+	Zoom                ZoomMeetingClientFactory
+	DriveDownload       DriveDownloadFunc
+	DriveExport         DriveExportFunc
+	OpenURL             OpenURLFunc
+	PublicImageAspect   PublicImageAspectFunc
 
 	ConnectedSheetsWriter SheetsServiceFactory
 

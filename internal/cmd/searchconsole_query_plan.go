@@ -17,11 +17,23 @@ const (
 	defaultSearchConsoleRowLimit = int64(1000)
 	maxSearchConsoleRowLimit     = int64(25000)
 
-	searchConsoleGroupAnd          = "AND"
-	searchConsoleTypeWeb           = "WEB"
-	searchConsoleAggregationByPage = "BY_PAGE"
-	searchConsoleDimensionQuery    = "QUERY"
-	searchConsoleDimensionPage     = "PAGE"
+	searchConsoleGroupAnd       = "AND"
+	searchConsoleTypeWeb        = "WEB"
+	searchConsoleTypeDiscover   = "DISCOVER"
+	searchConsoleTypeGoogleNews = "GOOGLE_NEWS"
+	// webMultimodal is documented in camel case and is newer than the pinned
+	// google-api-go-client, so its exact wire value is kept rather than guessed.
+	searchConsoleTypeWebMultimodal              = "webMultimodal"
+	searchConsoleAggregationByPage              = "BY_PAGE"
+	searchConsoleAggregationByProperty          = "BY_PROPERTY"
+	searchConsoleAggregationNewsShowcase        = "BY_NEWS_SHOWCASE_PANEL"
+	searchConsoleDimensionQuery                 = "QUERY"
+	searchConsoleDimensionPage                  = "PAGE"
+	searchConsoleDimensionHour                  = "HOUR"
+	searchConsoleDimensionBrandedClassification = "brandedClassification"
+	searchConsoleDataStateFinal                 = "FINAL"
+	searchConsoleDataStateAll                   = "ALL"
+	searchConsoleDataStateHourlyAll             = "HOURLY_ALL"
 )
 
 type searchConsoleQueryPlan struct {
@@ -129,6 +141,10 @@ func (c *SearchConsoleQueryCmd) buildRequest(input io.Reader) (*searchconsoleapi
 		}
 	}
 
+	if err := validateSearchConsoleQueryOptions(req); err != nil {
+		return nil, err
+	}
+
 	return req, nil
 }
 
@@ -223,6 +239,10 @@ func buildSearchConsoleRequestFromSpec(spec string, input io.Reader) (*searchcon
 		}
 	}
 
+	if err := validateSearchConsoleQueryOptions(&req); err != nil {
+		return nil, err
+	}
+
 	return &req, nil
 }
 
@@ -281,11 +301,13 @@ func normalizeSearchConsoleType(raw string) (string, error) {
 		return "DISCOVER", nil
 	case strings.EqualFold(strings.ReplaceAll(value, "_", ""), "googleNews"),
 		strings.EqualFold(strings.ReplaceAll(value, "-", ""), "googleNews"):
-		return "GOOGLE_NEWS", nil
+		return searchConsoleTypeGoogleNews, nil
+	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "webMultimodal"):
+		return searchConsoleTypeWebMultimodal, nil
 	case value == "":
 		return "", usage("empty --type")
 	default:
-		return "", usagef("invalid --type %q (expected WEB|IMAGE|VIDEO|NEWS|DISCOVER|GOOGLE_NEWS)", raw)
+		return "", usagef("invalid --type %q (expected WEB|IMAGE|VIDEO|NEWS|DISCOVER|GOOGLE_NEWS|WEB_MULTIMODAL)", raw)
 	}
 }
 
@@ -297,11 +319,11 @@ func normalizeSearchConsoleAggregation(raw string) (string, error) {
 	case strings.EqualFold(value, "auto"):
 		return "AUTO", nil
 	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "byProperty"):
-		return "BY_PROPERTY", nil
+		return searchConsoleAggregationByProperty, nil
 	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "byPage"):
 		return searchConsoleAggregationByPage, nil
 	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "byNewsShowcasePanel"):
-		return "BY_NEWS_SHOWCASE_PANEL", nil
+		return searchConsoleAggregationNewsShowcase, nil
 	default:
 		return "", usagef("invalid --aggregation %q (expected AUTO|BY_PROPERTY|BY_PAGE|BY_NEWS_SHOWCASE_PANEL)", raw)
 	}
@@ -313,11 +335,11 @@ func normalizeSearchConsoleDataState(raw string) (string, error) {
 	case value == "":
 		return "", nil
 	case strings.EqualFold(value, "final"):
-		return "FINAL", nil
+		return searchConsoleDataStateFinal, nil
 	case strings.EqualFold(value, "all"):
-		return "ALL", nil
+		return searchConsoleDataStateAll, nil
 	case strings.EqualFold(strings.ReplaceAll(value, "-", "_"), "hourly_all"):
-		return "HOURLY_ALL", nil
+		return searchConsoleDataStateHourlyAll, nil
 	default:
 		return "", usagef("invalid --data-state %q (expected FINAL|ALL|HOURLY_ALL)", raw)
 	}
@@ -359,11 +381,13 @@ func normalizeSearchConsoleDimension(raw string) (string, error) {
 	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "searchAppearance"):
 		return "SEARCH_APPEARANCE", nil
 	case strings.EqualFold(value, "hour"):
-		return "HOUR", nil
+		return searchConsoleDimensionHour, nil
+	case strings.EqualFold(strings.ReplaceAll(strings.ReplaceAll(value, "_", ""), "-", ""), "brandedClassification"):
+		return searchConsoleDimensionBrandedClassification, nil
 	case value == "":
 		return "", usage("empty dimension")
 	default:
-		return "", usagef("invalid dimension %q (expected DATE|QUERY|PAGE|COUNTRY|DEVICE|SEARCH_APPEARANCE|HOUR)", raw)
+		return "", usagef("invalid dimension %q (expected DATE|QUERY|PAGE|COUNTRY|DEVICE|SEARCH_APPEARANCE|HOUR|BRANDED_CLASSIFICATION)", raw)
 	}
 }
 
@@ -423,4 +447,83 @@ func normalizeSearchConsoleFilterOperator(raw string) (string, error) {
 	default:
 		return "", usagef("invalid filter operator %q (expected EQUALS|NOT_EQUALS|CONTAINS|NOT_CONTAINS|INCLUDING_REGEX|EXCLUDING_REGEX)", raw)
 	}
+}
+
+// validateSearchConsoleQueryOptions enforces the documented combination rules
+// Google otherwise rejects with an opaque 400. HOUR implicitly selects hourly
+// data because the API requires HOURLY_ALL for that dimension.
+func validateSearchConsoleQueryOptions(req *searchconsoleapi.SearchAnalyticsQueryRequest) error {
+	if req == nil {
+		return nil
+	}
+
+	if searchConsoleHasDimension(req, searchConsoleDimensionHour) {
+		switch req.DataState {
+		case "", searchConsoleDataStateHourlyAll:
+			req.DataState = searchConsoleDataStateHourlyAll
+		default:
+			return usagef("HOUR requires --data-state HOURLY_ALL (got %s)", req.DataState)
+		}
+	}
+
+	if searchConsoleHasFilterDimension(req, searchConsoleDimensionBrandedClassification) {
+		for _, group := range req.DimensionFilterGroups {
+			if group == nil {
+				continue
+			}
+			for _, filter := range group.Filters {
+				if filter != nil && filter.Dimension == searchConsoleDimensionBrandedClassification && filter.Operator != "EQUALS" {
+					return usage("BRANDED_CLASSIFICATION filters support only the equals operator")
+				}
+			}
+		}
+		if searchConsoleHasFilterDimension(req, searchConsoleDimensionQuery) {
+			return usage("BRANDED_CLASSIFICATION cannot be combined with a query filter")
+		}
+	}
+
+	byPage := searchConsoleHasDimension(req, searchConsoleDimensionPage) ||
+		searchConsoleHasFilterDimension(req, searchConsoleDimensionPage)
+
+	switch req.AggregationType {
+	case searchConsoleAggregationByProperty:
+		if byPage {
+			return usage("BY_PROPERTY cannot be used when grouping or filtering by PAGE")
+		}
+		if strings.EqualFold(req.Type, searchConsoleTypeDiscover) || strings.EqualFold(req.Type, searchConsoleTypeGoogleNews) {
+			return usage("BY_PROPERTY is not supported for DISCOVER or GOOGLE_NEWS")
+		}
+	case searchConsoleAggregationNewsShowcase:
+		if byPage {
+			return usage("BY_NEWS_SHOWCASE_PANEL cannot be used when grouping or filtering by PAGE")
+		}
+		if !strings.EqualFold(req.Type, searchConsoleTypeDiscover) && !strings.EqualFold(req.Type, searchConsoleTypeGoogleNews) {
+			return usage("BY_NEWS_SHOWCASE_PANEL requires --type DISCOVER or GOOGLE_NEWS")
+		}
+	}
+
+	return nil
+}
+
+func searchConsoleHasDimension(req *searchconsoleapi.SearchAnalyticsQueryRequest, dimension string) bool {
+	for _, value := range req.Dimensions {
+		if strings.EqualFold(strings.TrimSpace(value), dimension) {
+			return true
+		}
+	}
+	return false
+}
+
+func searchConsoleHasFilterDimension(req *searchconsoleapi.SearchAnalyticsQueryRequest, dimension string) bool {
+	for _, group := range req.DimensionFilterGroups {
+		if group == nil {
+			continue
+		}
+		for _, filter := range group.Filters {
+			if filter != nil && strings.EqualFold(strings.TrimSpace(filter.Dimension), dimension) {
+				return true
+			}
+		}
+	}
+	return false
 }
