@@ -622,6 +622,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
     chatLog("chat.turn", { turn, stage: "start", modelId: undefined });
     let modelFailure: ModelFailure | undefined;
     let firstToken = false;
+    let streamFailed = false;
     try {
       const connection = invocation.connection;
       const state = connection.state as ChatConnectionState;
@@ -718,19 +719,23 @@ export class Chat extends AIChatAgent<ChatEnv> {
           } catch {
             // Optional model-name telemetry must not prevent native message persistence.
           }
-          chatLog("chat.turn", {
-            turn,
-            stage: "finished",
-            outcome: options?.abortSignal?.aborted ? "aborted" : "ok",
-            code: modelFailure,
-            modelId: selectedModel.id,
-            steps: event.steps?.length ?? 0,
-            ms: Date.now() - startedAt,
-          });
+          // A provider stream error also settles this callback. onError already
+          // recorded the terminal outcome; logging "ok" here would hide failures.
+          if (!streamFailed)
+            chatLog("chat.turn", {
+              turn,
+              stage: "finished",
+              outcome: options?.abortSignal?.aborted ? "aborted" : "ok",
+              code: modelFailure,
+              modelId: selectedModel.id,
+              steps: event.steps?.length ?? 0,
+              ms: Date.now() - startedAt,
+            });
           await onFinish(event);
         },
         // Never log provider exception objects: they may contain request headers.
         onError: ({ error }) => {
+          streamFailed = true;
           chatLog("chat.turn", {
             turn,
             stage: "finished",
