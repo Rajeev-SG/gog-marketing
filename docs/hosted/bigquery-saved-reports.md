@@ -87,10 +87,16 @@ second project selector.
   advertise it and never synthesize a grant for it, because consent alone cannot
   authorize a billable job.
 - The owner must do three explicit things: enable the tool, turn on "Allow paid
-  report queries billed to the shared project" (persisted `allow_billable`), and
-  share the exact BigQuery project as an enabled project grant. Revoking the
-  opt-in, disabling the grant or switching access mode stops the tool before any
-  token or runner call.
+  report queries billed to `<project>`" (persisted `allow_billable`), and share
+  **exactly one** BigQuery project as an enabled project grant. The consent
+  dialog names that project, and zero or multiple enabled projects block the
+  tool with a Settings action instead of guessing.
+- A project auto-enabled by All mode is not billable consent: switching to Custom
+  and toggling the tool does nothing until the owner performs the paid-report
+  opt-in. Saving the opt-in while still in All mode is inert until the account
+  is Custom. Revoking the opt-in, disabling the project, sharing a second
+  project or switching access mode stops the tool before any token or runner
+  call.
 - The owner also grants the reader dataset/view access and
   `roles/bigquery.jobUser` on the billing project. The shared project grant is
   the server-side authorization; the opt-in is the cost consent.
@@ -107,6 +113,17 @@ second project selector.
   full 1000-row page fits; anything larger is an explicit error, never a
   partial page.
 
+## Manual CLI versus hosted
+
+| Surface | Authorization | Cap |
+| --- | --- | --- |
+| `gog bigquery reports run` (manual CLI) | The operator's own Google credentials and the `--billing-project` flag; no MCP grants or opt-in | `--max-bytes-billed` up to the same 1 GiB hard maximum; dry run first |
+| Hosted `bigquery_saved_report` | Custom mode, enabled tool, persisted paid-report opt-in, one enabled project grant, per-account MCP approval/quota path | Fixed 1 GiB per job |
+
+Both surfaces use the same fixed template, 31-day window, `LIMIT 1001` sentinel
+and fixed dataset. The hosted tool never accepts a caller-chosen cap; the manual
+CLI can lower it but cannot exceed 1 GiB.
+
 ## Reading the result
 
 - Empty rows mean the view returned no rows for that range. They do not mean the
@@ -116,6 +133,23 @@ second project selector.
   owner setup docs), never inferred from an empty report.
 - A policy denial, a missing grant or a failed job is reported as an error, never
   as an empty result.
+
+## Hosted smoke without an Ads transfer
+
+The report can be smoke-tested hosted with the synthetic fixture in
+`personal-gws-1` and no Ads account:
+
+1. Connect a test Google account with only the ordinary `bigquery` scope.
+2. Switch it to Custom and share exactly the one synthetic project
+   (`google_ads_reporting` view over the synthetic `p_ads_*` tables).
+3. Enable `bigquery_saved_report` and turn on the paid-report opt-in; the
+   consent dialog must name that project.
+4. Call the tool through MCP for a two-day range and expect the two synthetic
+   rows, then check `INFORMATION_SCHEMA.JOBS_BY_PROJECT` for the billed bytes.
+5. Revoke the opt-in and confirm the next call is denied with no new job.
+
+No Ads transfer, ad account or ad spend is involved; the fixture is labelled
+synthetic and is deleted only with owner approval.
 
 ## Deferred
 

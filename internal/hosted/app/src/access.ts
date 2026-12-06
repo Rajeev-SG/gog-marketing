@@ -95,3 +95,41 @@ export function effectiveDirectGrant(
     updatedAt: connection.updatedAt,
   };
 }
+
+export type BillableStatus = "ready" | "needs_custom" | "needs_opt_in" | "needs_project";
+
+export interface BillableEligibility {
+  status: BillableStatus;
+  /** The single confirmed project, or "" when none/ambiguous. */
+  projectId: string;
+  projectName: string;
+}
+
+/**
+ * The only eligibility rule for a billable tool. Consent alone never qualifies:
+ * it needs Custom access, the owner's persisted opt-in, and exactly one enabled
+ * project grant so the billed project is unambiguous and explicitly shared.
+ */
+export function billableToolEligibility(
+  connection: GoogleConnection,
+  resources: readonly Pick<
+    ResourceGrant,
+    "service" | "resourceType" | "enabled" | "resourceId" | "displayName"
+  >[],
+  grant?: Pick<ToolGrant, "enabled" | "allowBillable"> | null,
+): BillableEligibility {
+  if (connection.accessMode !== "custom")
+    return { status: "needs_custom", projectId: "", projectName: "" };
+  if (!grant?.enabled || !grant.allowBillable)
+    return { status: "needs_opt_in", projectId: "", projectName: "" };
+  const projects = resources.filter(
+    (resource) =>
+      resource.enabled && resource.service === "bigquery" && resource.resourceType === "project",
+  );
+  if (projects.length !== 1) return { status: "needs_project", projectId: "", projectName: "" };
+  return {
+    status: "ready",
+    projectId: projects[0]!.resourceId,
+    projectName: projects[0]!.displayName || projects[0]!.resourceId,
+  };
+}

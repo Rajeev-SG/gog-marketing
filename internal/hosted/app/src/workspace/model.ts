@@ -31,6 +31,8 @@ export interface Tool {
   description: string;
   write: boolean;
   billable: boolean;
+  billableStatus: "ready" | "needs_custom" | "needs_opt_in" | "needs_project" | null;
+  billableProject: string;
   enabled: boolean;
   allowDestructive: boolean;
   allowBillable: boolean;

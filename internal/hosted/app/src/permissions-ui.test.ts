@@ -16,6 +16,8 @@ const tool = (name: string, service: string, write: boolean, description: string
   description,
   write,
   billable: false,
+  billableStatus: null,
+  billableProject: "",
   enabled: false,
   allowDestructive: false,
   allowBillable: false,

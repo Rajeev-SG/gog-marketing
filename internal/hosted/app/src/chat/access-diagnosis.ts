@@ -13,7 +13,13 @@
  */
 import type { HostedRepository } from "../../../state/src/repository.js";
 import type { ConnectionStatus, DiscoveryState } from "../../../state/src/types.js";
-import { directToolPermission, modeAllowsTool } from "../access.js";
+import {
+  billableToolEligibility,
+  directToolPermission,
+  modeAllowsTool,
+  type BillableStatus,
+} from "../access.js";
+import { BILLABLE_TOOL_NAMES } from "../billable-tools.js";
 import { HOSTED_SERVICES } from "../scopes.js";
 import { EXECUTABLE_TOOLS, executableTool } from "../tool-permissions.js";
 import type {
@@ -40,6 +46,8 @@ interface SnapshotTool {
   available: boolean;
   write: boolean;
   destructive: boolean;
+  /** Billable tools carry the real opt-in/project state, not consent alone. */
+  billableStatus?: BillableStatus;
 }
 
 interface SnapshotAccount {
@@ -101,25 +109,39 @@ async function loadAccessSnapshot(
     // diagnosis matches public tools/list and tools/call. Custom is unchanged.
     const tools: SnapshotTool[] =
       connection.accessMode !== "custom"
-        ? EXECUTABLE_TOOLS.map((definition) => ({
-            service: definition.service,
-            name: definition.name,
-            enabled: modeAllowsTool(
-              connection,
-              definition.service,
-              definition.write,
-              definition.destructive,
-            ),
-            available: directToolPermission(connection, definition, resourceGrants),
-            write: definition.write,
-            destructive: definition.destructive,
-          }))
+        ? EXECUTABLE_TOOLS.map((definition) => {
+            const billable = BILLABLE_TOOL_NAMES.has(definition.name);
+            const eligibility = billable
+              ? billableToolEligibility(connection, resourceGrants, null)
+              : null;
+            return {
+              service: definition.service,
+              name: definition.name,
+              enabled:
+                !billable &&
+                modeAllowsTool(
+                  connection,
+                  definition.service,
+                  definition.write,
+                  definition.destructive,
+                ),
+              available: !billable && directToolPermission(connection, definition, resourceGrants),
+              write: definition.write,
+              destructive: definition.destructive,
+              billableStatus: eligibility?.status,
+            };
+          })
         : (await repo.listToolGrants(tenantId, connection.id)).map((grant) => {
             const definition = executableTool(grant.toolName);
+            const billable = BILLABLE_TOOL_NAMES.has(grant.toolName);
+            const eligibility = billable
+              ? billableToolEligibility(connection, resourceGrants, grant)
+              : null;
             const available = Boolean(
               grant.enabled &&
               definition &&
               definition.service === grant.service &&
+              (eligibility === null || eligibility.status === "ready") &&
               (definition.resource_type === "" ||
                 resources.some(
                   (resource) =>
@@ -135,6 +157,7 @@ async function loadAccessSnapshot(
               available,
               write: definition?.write ?? false,
               destructive: definition?.destructive ?? false,
+              billableStatus: eligibility?.status,
             };
           });
     accounts.push({
@@ -744,6 +767,48 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
       (candidate) =>
         candidate.name === toolDefinition!.name && candidate.service === toolDefinition!.service,
     );
+    if (grant?.billableStatus && grant.billableStatus !== "ready") {
+      const status = grant.billableStatus;
+      const result = base(
+        status === "needs_custom"
+          ? "tool_unavailable"
+          : status === "needs_project"
+            ? "asset_disabled"
+            : "tool_disabled",
+        "action_needed",
+        status === "needs_custom"
+          ? "Paid BigQuery reports need Custom access for " + account.email + "."
+          : status === "needs_project"
+            ? "Paid BigQuery reports need exactly one shared BigQuery project for " +
+              account.email +
+              "."
+            : "Paid BigQuery reports are not allowed for " + account.email + " yet.",
+        status === "needs_custom"
+          ? "Switch this account to Custom in Settings. Nothing is billed until you also share one BigQuery project and allow paid reports."
+          : status === "needs_project"
+            ? "Share exactly one BigQuery project for this account in Assets, then allow paid reports. Auto-enabled All-mode assets are not billable consent."
+            : "Allow paid report queries for this exact tool. Consent, the tool switch and one shared project are all required before a billed job runs.",
+      );
+      result.tool = toolDefinition.name;
+      result.action =
+        status === "needs_custom"
+          ? action("accounts", "tool_unavailable", "Switch " + account.email + " to Custom", {
+              account: account.id,
+              service: toolDefinition.service,
+            })
+          : status === "needs_project"
+            ? action("assets", "asset_disabled", "Share one BigQuery project for this account", {
+                account: account.id,
+                service: toolDefinition.service,
+                tool: toolDefinition.name,
+              })
+            : action("tools", "tool_disabled", "Allow paid report queries for " + account.email, {
+                account: account.id,
+                service: toolDefinition.service,
+                tool: toolDefinition.name,
+              });
+      return finish(result);
+    }
     if (!grant || !grant.enabled) {
       if (account.accessMode === "read-only" && toolDefinition.write)
         return finish(

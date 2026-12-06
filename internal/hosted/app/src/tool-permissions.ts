@@ -1,7 +1,7 @@
 import catalog from "./tool-catalog.generated.json";
 import { HostedRepository } from "../../state/src/repository.js";
 import { ConnectError, type ConnectSession } from "./connect.js";
-import { directToolPermission } from "./access.js";
+import { billableToolEligibility, directToolPermission } from "./access.js";
 import { BILLABLE_TOOL_NAMES } from "./billable-tools.js";
 
 export const EXECUTABLE_TOOLS = catalog;
@@ -28,12 +28,15 @@ export async function toolPermissionView(
         (candidate) => candidate.toolName === entry.name && candidate.service === entry.service,
       );
       const billable = BILLABLE_TOOL_NAMES.has(entry.name);
+      const eligibility = billable ? billableToolEligibility(connection, resources, grant) : null;
       return {
         name: entry.name,
         service: entry.service,
         description: entry.tool.description,
         write: entry.write,
         billable,
+        billableStatus: eligibility?.status ?? null,
+        billableProject: eligibility?.projectName ?? "",
         enabled: direct
           ? !billable && directToolPermission(connection, entry, resources)
           : (grant?.enabled ?? false),

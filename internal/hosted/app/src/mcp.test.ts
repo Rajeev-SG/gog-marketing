@@ -6377,6 +6377,81 @@ describe("billable saved report authorization", () => {
     expect(mock.requests).toHaveLength(1);
   });
 
+  it("does not bill an All-mode project just because the tool is toggled in Custom", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await setup(env, "bq_all_to_custom", "all");
+    const token = await tokenFor("bq_all_to_custom");
+
+    // All mode auto-enables the project; switch to Custom without confirming it.
+    await fixture.repo.updateConnectionAccessMode(fixture.tenantId, fixture.connectionId, "custom");
+    await fixture.repo.saveToolGrants(fixture.tenantId, fixture.connectionId, [
+      {
+        service: "bigquery",
+        toolName: "bigquery_saved_report",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      },
+    ]);
+
+    const denied = await rpcJson(
+      await rpc(env, "tools/call", { ...CALL, connectionId: fixture.connectionId }, { token }),
+    );
+    expect(denied.error.data.detail).toBe("grant_denied");
+    expect(mock.requests).toHaveLength(0);
+
+    // The explicit opt-in is the confirmation step that makes it billable.
+    await fixture.repo.saveToolGrants(fixture.tenantId, fixture.connectionId, [
+      {
+        service: "bigquery",
+        toolName: "bigquery_saved_report",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: true,
+      },
+    ]);
+    const allowed = await rpcJson(
+      await rpc(env, "tools/call", { ...CALL, connectionId: fixture.connectionId }, { token }),
+    );
+    expect(allowed.error).toBeUndefined();
+    expect(mock.requests).toHaveLength(1);
+    expect(mock.requests[0]!.nativeTool).toMatchObject({ allowBillable: true });
+  });
+
+  it("saving the opt-in while in All mode is inert until Custom", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await setup(env, "bq_direct_save", "all");
+    const token = await tokenFor("bq_direct_save");
+
+    await fixture.repo.saveToolGrants(fixture.tenantId, fixture.connectionId, [
+      {
+        service: "bigquery",
+        toolName: "bigquery_saved_report",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: true,
+      },
+    ]);
+
+    const listed = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(listed.result.tools.map((tool: { name: string }) => tool.name)).not.toContain(
+      "bigquery_saved_report",
+    );
+    const denied = await rpcJson(
+      await rpc(env, "tools/call", { ...CALL, connectionId: fixture.connectionId }, { token }),
+    );
+    expect(denied.error.data.detail).toBe("grant_denied");
+    expect(mock.requests).toHaveLength(0);
+
+    await fixture.repo.updateConnectionAccessMode(fixture.tenantId, fixture.connectionId, "custom");
+    const customList = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+    expect(customList.result.tools.map((tool: { name: string }) => tool.name)).toContain(
+      "bigquery_saved_report",
+    );
+  });
+
   it("stops dispatching when the shared project is disabled", async () => {
     const mock = mockToolRunner();
     const env = await createEnv({ __testToolRunner: mock.runner });
