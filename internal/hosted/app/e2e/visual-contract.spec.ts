@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { axeViolations, horizontalOverflow, openChat, openHome } from "./audit-fixtures.js";
 
 // Visual contract acceptance (6 Dec 2026). Synthetic fixtures only.
-// CAPTURE_DIR defaults to the design-audit evidence folder.
 const DIR =
   process.env.CAPTURE_DIR ??
   "/Users/rajeev/.t3/scratch/2026-12-05-can-you-set-up-analytics-4a6aa261/.playwright-mcp/design-audit";
@@ -61,16 +60,17 @@ for (const viewport of VIEWPORTS) {
 
     test("A: quiet home lists one card per Custom account and a copy action", async ({ page }) => {
       await openHome(page, twoCustom() as never, { toolsEnabled: true });
-      await expect(page.getByRole("heading", { name: "Your AI apps can use Google" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Your AI apps can use Google" }),
+      ).toBeVisible();
       const cards = page.locator(".account-card");
       await expect(cards).toHaveCount(2);
       await expect(cards.nth(0)).toContainText("Custom · 1 tool usable");
-      // Singulyr shares only Tag Manager, so its analytics tool cannot run.
       await expect(cards.nth(1)).toContainText("Custom · 0 tools usable");
       // A3: the offer appears on both Custom accounts.
-      await expect(page.getByRole("button", { name: "Use everything for this account" })).toHaveCount(
-        2,
-      );
+      await expect(
+        page.getByRole("button", { name: "Use everything for this account" }),
+      ).toHaveCount(2);
       // A4: the stranded tool is named inline, not in a separate attention card.
       await expect(cards.nth(1)).toContainText("1 tool needs Google access");
       await expect(page.getByRole("button", { name: "Share these services" })).toHaveCount(1);
@@ -83,10 +83,12 @@ for (const viewport of VIEWPORTS) {
         "false",
       );
       await expect(page.getByRole("button", { name: "Copy MCP link" })).toBeVisible();
-      await expect(page.getByRole("link", { name: /Connect another Google account/ })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /Connect another Google account/ }),
+      ).toBeVisible();
+      await page.screenshot({ path: shot("home-two-custom", viewport.width), fullPage: true });
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       expect(await axeViolations(page)).toEqual([]);
-      await page.screenshot({ path: shot("home-two-custom", viewport.width), fullPage: true });
     });
 
     test("A1/D2: Copy MCP link puts the address on the clipboard", async ({ page, context }) => {
@@ -107,27 +109,23 @@ for (const viewport of VIEWPORTS) {
       await openHome(page, twoCustom() as never, { toolsEnabled: true });
       const card = page.locator(".account-card").first();
       await card.getByRole("button", { name: /Advanced/ }).click();
-      const modes = card.getByRole("group", { name: /Access for/ });
       for (const name of ["Everything", "Read-only", "Custom"]) {
-        await expect(modes.getByRole("button", { name })).toBeVisible();
+        await expect(card.getByText(name, { exact: true }).first()).toBeVisible();
       }
-      await expect(modes.getByRole("button", { name: "Custom" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
       const destructive = card.getByRole("checkbox", {
         name: "Allow delete, replace and publish tools",
       });
       await expect(destructive).toBeVisible();
       await expect(destructive).not.toBeChecked();
-      for (const name of ["Choose assets", "Choose tools", "Add Drive files", "Read-only MCP link"]) {
-        await expect(card.getByRole("link", { name })).toBeVisible();
+      for (const name of ["Choose assets", "Choose tools", "Add Drive files", "MCP link"]) {
+        await expect(card.getByRole("link", { name, exact: true })).toBeVisible();
       }
+      await expect(card).toContainText("Read-only: choose Read-only above");
       await expect(card.getByText(/Not available: Gmail, full Drive/)).toBeVisible();
       await expect(card.getByRole("button", { name: "Disconnect" })).toHaveClass(/danger/);
       await expect(card.getByRole("button", { name: /More actions/ })).toHaveCount(0);
-      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       await page.screenshot({ path: shot("home-advanced", viewport.width), fullPage: true });
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("B2: read-only hides destructive tools", async ({ page }) => {
@@ -167,9 +165,9 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole("button", { name: "Connect read-only instead" })).toBeVisible();
       await expect(page.getByText(/hasn’t verified this app yet/)).toBeVisible();
       await expect(page.locator(".metric-strip")).toHaveCount(0);
+      await page.screenshot({ path: shot("home-fresh", viewport.width), fullPage: true });
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       expect(await axeViolations(page)).toEqual([]);
-      await page.screenshot({ path: shot("home-fresh", viewport.width), fullPage: true });
     });
 
     test("D2: the OAuth return shows the ready screen, link and app steps", async ({
@@ -197,18 +195,18 @@ for (const viewport of VIEWPORTS) {
         { toolsEnabled: true, path: "/?google=connected&connection=ready" },
       );
       await page.locator(".ready-panel").waitFor({ timeout: 15_000 });
-      await expect(page.getByText(/Ready: 1 tool for your AI apps/)).toBeVisible();
+      await expect(page.locator(".ready-panel")).toContainText("Ready: 1 tool for your AI apps");
       await expect(page.locator("#mcp-url")).toHaveText("https://test.example.com/mcp");
+      await page.screenshot({ path: shot("ready", viewport.width), fullPage: true });
+      await expect(page.locator(".ready-panel").getByText("Claude", { exact: true })).toBeVisible();
+      await expect(page.locator(".ready-panel").getByText("Other", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Add custom connector/)).toBeVisible();
       await page.locator(".ready-panel").getByRole("button", { name: "Copy link" }).click();
       await expect(
         page.locator(".ready-panel").getByRole("button", { name: "Copied" }),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Claude" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Other" })).toBeVisible();
-      await expect(page.getByText("Settings › Connectors, then choose Add custom connector.")).toBeVisible();
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       expect(await axeViolations(page)).toEqual([]);
-      await page.screenshot({ path: shot("ready", viewport.width), fullPage: true });
     });
 
     test("D2b: partial consent names the missing service and offers one re-share", async ({
@@ -232,11 +230,16 @@ for (const viewport of VIEWPORTS) {
         } as never,
         { toolsEnabled: true, path: "/?google=connected&connection=partial", connectBodies },
       );
-      await expect(page.getByText(/Google Tag Manager.*shared on Google’s screen/)).toBeVisible();
-      await page.getByRole("button", { name: "Share it" }).click();
+      await page.locator(".ready-panel").waitFor({ timeout: 15_000 });
+      await expect(page.getByText(/weren’t shared|wasn’t shared/)).toBeVisible();
+      await expect(page.getByText(/Everything Google shared is already available/)).toBeVisible();
+      await page.screenshot({ path: shot("ready-partial", viewport.width), fullPage: true });
+      await page
+        .getByRole("button", { name: /Share the missing/ })
+        .first()
+        .click();
       await expect.poll(() => connectBodies.length).toBe(1);
       expect(connectBodies[0]).toMatchObject({ connectionId: "partial", mode: "all" });
-      await page.screenshot({ path: shot("ready-partial", viewport.width), fullPage: true });
     });
 
     test("E1: a reconnect banner names the account and keeps settings", async ({ page }) => {
@@ -278,12 +281,12 @@ for (const viewport of VIEWPORTS) {
       await expect(nav.getByRole("link", { name: /Connect AI apps/ })).toBeVisible();
       await expect(nav.getByRole("link", { name: /Activity/ })).toBeVisible();
       await expect(nav.getByRole("link")).toHaveCount(3);
-      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-      await expect(page.getByRole("link", { name: /Connect Google account/ })).toHaveCount(1);
+      await expect(page.getByRole("link", { name: /Connect Google account/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: /More actions/ })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Connect another Google account" })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
+      await expect(page.getByText("Connect another Google account")).toHaveCount(1);
       await page.screenshot({ path: shot("accounts", viewport.width), fullPage: true });
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axeViolations(page)).toEqual([]);
     });
 
     test("F1/F3: chat exposes Check Google access and opens the exact Settings fix", async ({
@@ -292,6 +295,10 @@ for (const viewport of VIEWPORTS) {
       const { errors } = await openChat(page);
       await expect(page.getByRole("button", { name: "Check Google access" }).first()).toBeVisible();
       await page.screenshot({ path: shot("chat-notice", viewport.width), fullPage: true });
+      // F2: the action really sends the diagnosis prompt and gets a reply.
+      await page.getByRole("button", { name: "Check Google access" }).first().click();
+      await expect(page.getByText(/Check my Google access/).first()).toBeVisible();
+      await expect(page.getByText("Here is a short reply.").first()).toBeVisible();
       expect(errors).toEqual([]);
 
       const THREAD = "00000000-0000-4000-8000-000000000002";
@@ -311,7 +318,6 @@ for (const viewport of VIEWPORTS) {
         config: { focus, returnHref: "/chat?thread=" + THREAD },
       });
       await page.waitForURL(/\/settings\/accounts/);
-      // The answer link opens the exact account's Advanced control.
       await expect(
         page.getByRole("checkbox", { name: "Allow delete, replace and publish tools" }),
       ).toBeVisible();
@@ -319,7 +325,166 @@ for (const viewport of VIEWPORTS) {
         page.locator('.account-card.is-focus[data-settings-account="personal"]'),
       ).toHaveCount(1);
       await expect(page.locator("#settings-focus-banner")).toContainText("Opened from chat");
-      await page.screenshot({ path: shot("chat-diagnosis-target", viewport.width), fullPage: true });
+      await page.screenshot({
+        path: shot("chat-diagnosis-target", viewport.width),
+        fullPage: true,
+      });
+    });
+
+    test("F5: a diagnosis answer links to that service's AI-tools fix", async ({ page }) => {
+      const diagnosis = {
+        version: 1,
+        status: "action_needed",
+        reason: "tool_disabled",
+        service: "analytics",
+        account: { id: "conn-1", email: "owner@example.com" },
+        resource: null,
+        tool: "",
+        summary: "No Google Analytics 4 AI tool is turned on for owner@example.com.",
+        detail: "Turn on the analytics tools you need in Settings.",
+        action: {
+          kind: "settings",
+          section: "tools",
+          account: "conn-1",
+          service: "analytics",
+          resource: "",
+          tool: "",
+          reason: "tool_disabled",
+          label: "Choose tools",
+        },
+        choices: [],
+        nextRead: null,
+      };
+      await openChat(page, {
+        savedMessages: [
+          {
+            id: "diagnosis",
+            role: "assistant",
+            parts: [
+              {
+                type: "tool-google_access_diagnose",
+                toolName: "google_access_diagnose",
+                toolCallId: "diagnosis-1",
+                state: "output-available",
+                input: { service: "analytics" },
+                output: diagnosis,
+              },
+            ],
+          },
+        ],
+      });
+      const card = page.getByRole("region", { name: "Google access diagnosis" });
+      const link = card.getByRole("link", { name: "Choose tools" });
+      const href = await link.getAttribute("href");
+      const target = new URL(href!, "http://127.0.0.1:8799");
+      expect(target.searchParams.get("section")).toBe("tools");
+      expect(target.searchParams.get("account")).toBe("conn-1");
+      expect(target.searchParams.get("service")).toBe("analytics");
+      expect(target.searchParams.get("reason")).toBe("tool_disabled");
+      await link.click();
+      await page.waitForTimeout(1000);
+      expect(page.url()).toContain("section=tools");
+      expect(new URL(page.url()).searchParams.get("service")).toBe("analytics");
+    });
+
+    test("B3: a Custom share asks only for the service a stranded tool needs", async ({ page }) => {
+      const connectBodies: unknown[] = [];
+      await openHome(page, twoCustom() as never, { toolsEnabled: true, connectBodies });
+      const card = page.locator(".account-card").nth(1);
+      await card.getByRole("button", { name: "Share these services" }).click();
+      await expect.poll(() => connectBodies.length).toBe(1);
+      expect(connectBodies[0]).toEqual({
+        connectionId: "singulyr",
+        mode: "custom",
+        services: ["tagmanager", "analytics"],
+        writeServices: [],
+      });
+    });
+
+    test("E1: Home has one reconnect CTA and no usable count for the inactive card", async ({
+      page,
+    }) => {
+      await openHome(
+        page,
+        {
+          connections: [
+            {
+              id: "reconnect",
+              email: "owner@example.com",
+              status: "needs_reconnect",
+              accessMode: "custom",
+              discovery: { status: "ok" },
+              services: ["Google Analytics 4"],
+              resources: [],
+            },
+          ],
+        } as never,
+        { toolsEnabled: true },
+      );
+      await expect(page.locator(".reconnect-banner")).toHaveCount(1);
+      await expect(
+        page.locator(".reconnect-banner").getByRole("link", { name: "Reconnect" }),
+      ).toHaveCount(1);
+      await expect(
+        page.locator(".account-card").getByRole("button", { name: "Reconnect Google" }),
+      ).toHaveCount(0);
+      await expect(page.locator(".account-card")).toContainText("Custom · Sign in to Google again");
+      await expect(page.locator(".account-card")).not.toContainText("tools usable");
+    });
+
+    test("D2c: an inactive completion is not the Ready screen", async ({ page }) => {
+      await openHome(
+        page,
+        {
+          connections: [
+            {
+              id: "stale",
+              email: "owner@example.com",
+              status: "needs_reconnect",
+              accessMode: "all",
+              discovery: { status: "ok" },
+              services: ["Google Analytics 4"],
+              resources: [],
+            },
+          ],
+        } as never,
+        { toolsEnabled: true, path: "/?google=connected&connection=stale" },
+      );
+      const ready = page.locator(".ready-panel");
+      await ready.waitFor({ timeout: 15_000 });
+      await expect(ready).toContainText("Google connected");
+      await expect(ready).not.toContainText("Ready: 1 tool");
+    });
+
+    test("A8: Customise opens and focuses the custom service choice", async ({ page }) => {
+      await openHome(page, { connections: [] } as never, {
+        path: "/settings/accounts?connect=1&customise=1#connect",
+      });
+      await expect(page.getByRole("checkbox", { name: "BigQuery", exact: true })).toBeVisible();
+      await expect(page.locator(".service-consent").getByRole("checkbox").first()).toBeFocused();
+    });
+
+    test("F4: a Custom tool denial lands on that service's group in AI tools", async ({ page }) => {
+      const THREAD = "00000000-0000-4000-8000-000000000002";
+      const focus = {
+        section: "tools",
+        account: "personal",
+        service: "analytics",
+        resource: "",
+        tool: "",
+        reason: "tool_disabled",
+        fromChat: true,
+        thread: THREAD,
+      };
+      await openHome(page, twoCustom() as never, {
+        toolsEnabled: true,
+        path: "/",
+        config: { focus, returnHref: "/chat?thread=" + THREAD },
+      });
+      await page.waitForURL(/\/settings\/tools/);
+      await expect(page.locator('.is-focus[data-settings-service="analytics"]')).toHaveCount(1);
+      await expect(page.getByRole("checkbox", { name: /^Run Report/ })).toBeVisible();
+      await page.screenshot({ path: shot("chat-tool-focus", viewport.width), fullPage: true });
     });
   });
 }

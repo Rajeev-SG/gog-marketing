@@ -29,7 +29,14 @@ const MODES = [
 ] as const;
 
 /** One Google account, with its consented action and a collapsed Advanced section. */
-export function AccountCard({ connection }: { connection: Connection }) {
+export function AccountCard({
+  connection,
+  reconnectInCard = true,
+}: {
+  connection: Connection;
+  /** Home shows one reconnect banner, so the card does not repeat the CTA there. */
+  reconnectInCard?: boolean;
+}) {
   const ws = useWorkspace();
   const [tone, text] = safeStatus(connection);
   const who = accountName(connection);
@@ -68,7 +75,7 @@ export function AccountCard({ connection }: { connection: Connection }) {
   };
   const offer = mode === "custom" && !reconnect && !dismissed.has(connection.id);
   const share = async () => {
-    const request = missingServiceRequest(connection, consentServiceIds());
+    const request = missingServiceRequest(connection, consentServiceIds(), catalog ?? []);
     if (!request) return;
     try {
       window.location.assign(await requestConnection(request));
@@ -90,15 +97,18 @@ export function AccountCard({ connection }: { connection: Connection }) {
         <div className="account-identity">
           <h3>{who}</h3>
           <p className="muted">
-            {mode === "all" ? "Everything shared" : accessModeLabel(connection)} ·{" "}
-            {summary
-              ? `${summary.enabled} ${plural(summary.enabled, "tool", "tools")} usable`
-              : "Checking tools…"}
+            {mode === "all" ? "Everything shared" : accessModeLabel(connection)}
+            {reconnect
+              ? " · Sign in to Google again"
+              : " · " +
+                (summary
+                  ? `${summary.enabled} ${plural(summary.enabled, "tool", "tools")} usable`
+                  : "Checking tools…")}
           </p>
         </div>
         <div className="account-actions">
           {tone !== "ok" && <StatusBadge tone={tone}>{text}</StatusBadge>}
-          {reconnect && (
+          {reconnect && reconnectInCard && (
             <LinkButton variant="attention" href={update}>
               Reconnect Google
             </LinkButton>
@@ -112,9 +122,9 @@ export function AccountCard({ connection }: { connection: Connection }) {
           <div className="card-actions">
             <Button
               variant="primary"
-              onPress={() => {
-                dismiss();
-                void ws.setAccessMode(connection, "all");
+              onPress={async () => {
+                // Keep the offer visible if the save fails, so the owner can retry.
+                if (await ws.setAccessMode(connection, "all")) dismiss();
               }}
             >
               Use everything for this account
@@ -164,7 +174,11 @@ export function AccountCard({ connection }: { connection: Connection }) {
             Add Drive files
           </Link>
           <span aria-hidden="true"> · </span>
-          <Link href={`/settings/connect-ai?account=${account}#mcp`}>Read-only MCP link</Link>
+          <Link href={`/settings/connect-ai?account=${account}#mcp`}>MCP link</Link>
+        </p>
+        <p className="muted advanced-readonly">
+          Read-only: choose Read-only above, then copy the same MCP link. The address is shared; the
+          account's access mode limits it to reads.
         </p>
         <p className="muted">
           Not available: Gmail, full Drive and Drive Activity need a Google security assessment.

@@ -64,6 +64,10 @@ export function ConnectAiPage() {
             every account; what it can do follows the access you chose for this one.
           </p>
         )}
+        <p className="connect-account-context">
+          There is no separate read-only address. Set the account to Read-only in Settings ›
+          Accounts › Advanced, and this same link exposes only read tools.
+        </p>
         {url ? (
           <>
             <p>

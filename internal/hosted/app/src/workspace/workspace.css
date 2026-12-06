@@ -464,13 +464,6 @@
 }
 
 @media (max-width: 900px) {
-  .account-card {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .account-card .card-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
   .tool-group-rows .tool-choice {
     grid-template-columns: 1fr;
   }

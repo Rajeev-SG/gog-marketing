@@ -11,6 +11,7 @@
     "lint": "pnpm format:check && oxlint --deny-warnings .",
     "typecheck": "tsc6 -p tsconfig.json --noEmit && tsc6 -p tsconfig.chat.json --noEmit",
     "test": "vitest run",
+    "test:serial": "vitest run --no-file-parallelism",
     "build": "tsc6 -p tsconfig.json --noEmit && tsc6 -p tsconfig.chat.json --noEmit && vite build",
     "dev": "pnpm build && wrangler dev"
   },

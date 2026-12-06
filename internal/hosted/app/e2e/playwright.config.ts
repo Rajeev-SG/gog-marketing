@@ -16,7 +16,6 @@ export default defineConfig({
     "onboarding-ready.spec.ts",
     "visual-capture.spec.ts",
     "visual-contract.spec.ts",
-    "visual-contract.spec.ts",
     "ui-actions.spec.ts",
   ],
   fullyParallel: false,

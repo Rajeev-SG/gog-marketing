@@ -52,11 +52,11 @@ for (const viewport of VIEWPORTS) {
       await page.screenshot({ path: shot("data-unsaved") });
       await page
         .getByRole("navigation", { name: "Settings sections" })
-        .getByRole("link", { name: /Google accounts/ })
+        .getByRole("link", { name: /Accounts/ })
         .click();
-      await page.getByRole("button", { name: /More actions for owner@example.com/ }).click();
-      await page.screenshot({ path: shot("data-menu") });
-      await page.getByRole("menuitem", { name: "Disconnect account" }).click();
+      const card = page.locator('.account-card[data-settings-account="conn-populated"]');
+      await card.getByRole("button", { name: /Advanced/ }).click();
+      await card.getByRole("button", { name: "Disconnect" }).click();
       await page.screenshot({ path: shot("data-dialog") });
     });
 

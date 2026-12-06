@@ -82,6 +82,9 @@ export function focusTarget(focus: FocusFields): { attribute: string; value: str
   if (focus.tool) return { attribute: "data-settings-tool", value: focus.tool };
   if (focus.resource)
     return { attribute: "data-settings-resource", value: focus.service + NUL + focus.resource };
+  // A service-only tool denial lands on that service's group in AI tools.
+  if (focus.section === "tools" && focus.service)
+    return { attribute: "data-settings-service", value: focus.service };
   if (focus.account) return { attribute: "data-settings-account", value: focus.account };
   return null;
 }

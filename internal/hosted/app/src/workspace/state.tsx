@@ -67,7 +67,7 @@ interface WorkspaceValue {
     connection: Connection,
     action: "refresh" | "discover" | "disconnect",
   ) => Promise<void>;
-  setAccessMode: (connection: Connection, mode: "all" | "read-only" | "custom") => Promise<void>;
+  setAccessMode: (connection: Connection, mode: "all" | "read-only" | "custom") => Promise<boolean>;
   setAllowDestructive: (connection: Connection, allow: boolean) => Promise<void>;
 }
 
@@ -401,11 +401,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           });
         }
         void reloadActivity();
+        return true;
       } catch (error) {
         setNotice({
           tone: "error",
           text: error instanceof Error ? error.message : "Could not change access.",
         });
+        return false;
       }
     },
     [reload, reloadActivity],

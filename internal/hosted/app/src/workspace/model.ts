@@ -60,7 +60,7 @@ export function serviceLabel(service: string): string {
   return HOSTED_SERVICES[service]?.label ?? service;
 }
 /** Connections list services by label; map them back to catalogue keys. */
-export function serviceKey(label: string): string {
+function serviceKey(label: string): string {
   return Object.keys(HOSTED_SERVICES).find((key) => HOSTED_SERVICES[key].label === label) ?? "";
 }
 export function accountName(connection: Connection | undefined): string {
@@ -86,32 +86,43 @@ export function unsharedServices(
   return consentServices.filter((service) => !shared.has(service));
 }
 /**
- * The incremental-consent request that adds only the services this account did
- * not share. Custom keeps its earlier asset and tool choices and re-requests
- * writes only where the account already had them.
+ * The incremental-consent request for the services this account is missing.
+ * Custom asks only for the services its stranded enabled tools need, keeps its
+ * earlier asset/tool choices and never adds a write scope it did not have.
  */
 export function missingServiceRequest(
   connection: Connection,
   consentServices: readonly string[],
+  tools: readonly Tool[] = [],
 ): ConnectRequest | null {
+  const shared = (connection.services ?? [])
+    .map(serviceKey)
+    .filter((key): key is string => Boolean(key));
   const missing = unsharedServices(connection, consentServices);
   if (!missing.length) return null;
   const mode = connection.accessMode ?? "custom";
   if (mode !== "custom") return { connectionId: connection.id, mode };
-  const shared = (connection.services ?? [])
-    .map(serviceKey)
-    .filter((key): key is string => Boolean(key));
+  const sharedSet = new Set(shared);
+  const stranded = [
+    ...new Set(
+      tools
+        .filter((tool) => tool.enabled && !sharedSet.has(tool.service))
+        .map((tool) => tool.service),
+    ),
+  ];
+  // Custom has nothing to re-consent when no enabled tool is blocked.
+  if (!stranded.length) return null;
   const granted = new Set(connection.grantedScopes ?? []);
   return {
     connectionId: connection.id,
     mode,
-    services: [...new Set([...shared, ...missing])],
+    services: [...new Set([...shared, ...stranded])],
     writeServices: shared.filter((key) =>
       HOSTED_SERVICES[key]!.writeScopes.every((scope) => granted.has(scope)),
     ),
   };
 }
-export function discoveryDelayed(connection: Connection): boolean {
+function discoveryDelayed(connection: Connection): boolean {
   return connection.discovery?.status === "error" || connection.discovery?.status === "unavailable";
 }
 export function safeStatus(connection: Connection): [StatusKind, string] {

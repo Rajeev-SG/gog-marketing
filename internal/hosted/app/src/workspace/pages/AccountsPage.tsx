@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CONSENT_GROUPS, consentServiceIds } from "../../consent.js";
 import { HOSTED_SERVICES } from "../../scopes.js";
-import { Button, Checkbox, Disclosure, Icon, LinkButton, Notice } from "../../ui/index.js";
+import { Button, Checkbox, Disclosure, Icon, Notice } from "../../ui/index.js";
 import { useWorkspace } from "../state.js";
 import { useLocation } from "../router.js";
 import { useFocusHighlight } from "../focus-dom.js";
@@ -18,6 +18,7 @@ export function AccountsPage() {
   const connectOpen =
     url.searchParams.get("connect") === "1" || Boolean(target) || url.hash === "#connect";
   const empty = ws.loadState === "ready" && ws.connections.length === 0;
+  const customise = url.searchParams.get("customise") === "1";
   const form = (
     <ConnectForm
       key={target?.id ?? "new"}
@@ -25,6 +26,7 @@ export function AccountsPage() {
       targetName={target ? accountName(target) : ""}
       targetMode={target?.accessMode ?? "all"}
       embedded={!empty}
+      customise={customise}
     />
   );
 
@@ -35,13 +37,6 @@ export function AccountsPage() {
           <h1>Google accounts</h1>
           <p>The accounts your AI apps can use, and what each one shares.</p>
         </div>
-        {!empty && (
-          <div className="page-actions">
-            <LinkButton variant="primary" href="/settings/accounts?connect=1#connect">
-              <Icon name="plus" /> Connect Google account
-            </LinkButton>
-          </div>
-        )}
       </header>
 
       {ws.loadState === "loading" && <LoadingPanel />}
@@ -79,11 +74,13 @@ function ConnectForm({
   targetName,
   targetMode,
   embedded = false,
+  customise = false,
 }: {
   targetId: string | null;
   targetName: string;
   targetMode: "all" | "read-only" | "custom";
   embedded?: boolean;
+  customise?: boolean;
 }) {
   const [read, setRead] = useState<Set<string>>(new Set());
   const [write, setWrite] = useState<Set<string>>(new Set());
@@ -182,7 +179,11 @@ function ConnectForm({
             Google may say it hasn’t verified this app yet. Choose Advanced › Continue to continue.
           </p>
         )}
-        <Disclosure className="granted-disclosure" title="Customise what’s shared">
+        <Disclosure
+          className="granted-disclosure"
+          title="Customise what’s shared"
+          defaultExpanded={customise}
+        >
           <p className="connect-consent-summary">
             Ask Google only for the services you choose. This keeps custom asset and tool choices
             for the account.
@@ -219,6 +220,7 @@ function ConnectForm({
                         <Checkbox
                           isSelected={reading}
                           onChange={(on) => setReadFor(service, on)}
+                          autoFocus={customise && service === all[0]}
                           className="service-choice-read"
                         >
                           {info.label}

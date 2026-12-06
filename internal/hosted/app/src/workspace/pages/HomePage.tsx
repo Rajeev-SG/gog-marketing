@@ -96,11 +96,26 @@ export function HomePage() {
   const completedTools =
     completed && completedCatalog ? toolSummary(completed, completedCatalog) : null;
   const completedReady = Boolean(
-    completed && completed.status === "active" && (completed.accessMode ?? "custom") !== "custom"
-      ? (completedTools?.enabled ?? 0) > 0
-      : (completedTools?.enabled ?? 0) > 0,
+    completed && completed.status === "active" && (completedTools?.enabled ?? 0) > 0,
   );
   const missing = completed ? unsharedServices(completed, consentServiceIds()) : [];
+  const shareRequest = completed
+    ? missingServiceRequest(completed, consentServiceIds(), completedCatalog ?? [])
+    : null;
+  const sharedKeys = new Set(
+    (completed?.services ?? [])
+      .map((name) =>
+        Object.keys(HOSTED_SERVICES).find((key) => HOSTED_SERVICES[key].label === name),
+      )
+      .filter((key): key is string => Boolean(key)),
+  );
+  const blocked = (shareRequest?.services ?? []).filter((service) => !sharedKeys.has(service));
+  const shareCount =
+    (completed?.accessMode ?? "custom") === "custom" ? blocked.length : missing.length;
+  const shareLabel =
+    shareCount === 1
+      ? (HOSTED_SERVICES[(blocked[0] ?? missing[0])!]?.label ?? "One service")
+      : `${shareCount} Google services`;
 
   const url = mcpUrl();
   const copyLink = async () => {
@@ -130,7 +145,11 @@ export function HomePage() {
     }
   };
   const shareMissing = async (connection: Connection) => {
-    const request = missingServiceRequest(connection, consentServiceIds());
+    const request = missingServiceRequest(
+      connection,
+      consentServiceIds(),
+      ws.toolCatalogs.get(connection.id) ?? [],
+    );
     if (!request) return;
     try {
       window.location.assign(await requestConnection(request));
@@ -171,7 +190,9 @@ export function HomePage() {
             </Button>
           </div>
           <p className="one-button-links">
-            <Link href="/settings/accounts?connect=1#connect">Customise what’s shared</Link>
+            <Link href="/settings/accounts?connect=1&customise=1#connect">
+              Customise what’s shared
+            </Link>
             <span aria-hidden="true"> · </span>
             <Button
               variant="quiet"
@@ -256,13 +277,6 @@ export function HomePage() {
                 </div>
               )}
               <ReadySteps />
-              {missing.length > 0 && (
-                <p className="completion-partial">
-                  {missing.map((service) => HOSTED_SERVICES[service]?.label ?? service).join(", ")}{" "}
-                  {plural(missing.length, "wasn’t", "weren’t")} shared on Google’s screen.{" "}
-                  <Button onPress={() => void shareMissing(completed)}>Share it</Button>
-                </p>
-              )}
             </>
           ) : (
             <>
@@ -284,6 +298,17 @@ export function HomePage() {
               </div>
             </>
           )}
+          {shareRequest && shareCount > 0 && completed.status === "active" && (
+            <p className="completion-partial">
+              {shareCount === 1
+                ? `${shareLabel} wasn’t shared.`
+                : `${shareCount} Google services weren’t shared.`}{" "}
+              Everything Google shared is already available; your saved choices are kept.{" "}
+              <Button onPress={() => void shareMissing(completed)}>
+                Share the missing {plural(shareCount, "service", "services")}
+              </Button>
+            </p>
+          )}
           <Button variant="quiet" onPress={() => setCompletion(null)}>
             Done
           </Button>
@@ -292,7 +317,7 @@ export function HomePage() {
 
       <ul className="account-list-cards home-accounts">
         {ws.connections.map((connection) => (
-          <AccountCard key={connection.id} connection={connection} />
+          <AccountCard key={connection.id} connection={connection} reconnectInCard={false} />
         ))}
       </ul>
 
