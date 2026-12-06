@@ -75,11 +75,11 @@ hosted runner 502 with an empty body.
 | `sites_get` | pass (`siteOwner`) | pass (`siteOwner`) |
 | `query` (2026-11-08 to 2026-12-05, QUERY, max 5) | pass, 5 rows | pass, 5 rows |
 | `sitemaps_list` | pass (`sitemap.xml`, 22 submitted) | pass (`sitemap.xml`, 61 submitted) |
-| `inspect` | fail: first `runnerStatus 400`, `runnerBodyJson:true`; retry without trailing slash `policy_denied` / `grant_denied` | pass: “Submitted and indexed”, `PASS` |
+| `inspect` | pass: “Submitted and indexed”, `PASS` | pass: “Submitted and indexed”, `PASS` |
 
-The rajeev.com inspect failure is not settled as a Google restriction: the first response was a
-runner-level 400 and the retry was denied by the hosted grant gate before Google. The site grant
-otherwise works for `sites_get`, `query` and `sitemaps_list`.
+An earlier inspect attempt used `https://rajeev.com/`, a different domain from the granted
+`sc-domain:rajeevg.com`; it failed as expected (runner 400, then grant denial). Re-inspecting the
+site’s own URL `https://rajeevg.com/` passed. All eight Search Console calls pass.
 
 ## Search Console empty vs unavailable
 
