@@ -190,11 +190,17 @@ const MODEL_SETTINGS = {
         "No zero-data-retention provider is currently listed for this free model. Choose Automatic or Xing Free.",
     },
   ],
-  limits: { globalRequestsPerDay: 50, tenantRequestsPerDay: 100, tenantTokensPerDay: 2_000_000 },
+  limits: {
+    globalRequestsPerDay: 50,
+    tenantRequestsPerDay: 100,
+    tenantTokensPerDay: 2_000_000,
+    globalTokensPerDay: 1_000_000,
+  },
   usage: {
     tenantRequestsToday: 100,
     tenantTokensToday: 400_000,
     globalRequestsToday: 50,
+    globalTokensToday: 450_000,
     resetsAt: "2026-11-02T00:00:00.000Z",
   },
 };

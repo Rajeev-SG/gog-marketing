@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptySynthesis, fetchedTurnState } from "./recovery.js";
+import { emptySynthesis, fetchedTurnState, recoveryFailureMessage } from "./recovery.js";
+import { modelFailureMessage } from "./models.js";
 
 const tool = (state: string, id = "call-1") => ({
   type: "dynamic-tool",
@@ -50,4 +51,11 @@ describe("emptySynthesis", () => {
     expect(emptySynthesis("stop", "", 0)).toBe(false);
     expect(emptySynthesis(undefined, "", 2)).toBe(false);
   });
+});
+
+it("maps known recovery model codes and redacts unknown text", () => {
+  for (const code of ["budget", "budget_tokens", "context"] as const)
+    expect(recoveryFailureMessage(code)).toBe(modelFailureMessage(code));
+  expect(recoveryFailureMessage("upstream-secret-text")).toBe(modelFailureMessage("provider"));
+  expect(recoveryFailureMessage("pending")).toContain("still pending");
 });

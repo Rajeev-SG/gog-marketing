@@ -69,7 +69,12 @@ test("@deterministic saved reads offer a primary tool-free summary and explicit 
               selectedKey: "deepseek-1017",
               model: "deepseek/deepseek-v4.1-flash-1017",
               models: [{ key: "deepseek-1017", label: "DeepSeek", enabled: true }],
-              limits: {},
+              limits: {
+                globalRequestsPerDay: 400,
+                tenantRequestsPerDay: 200,
+                tenantTokensPerDay: 2_000_000,
+                globalTokensPerDay: 10_000_000,
+              },
             },
           }),
         );
@@ -245,7 +250,12 @@ test("@deterministic a send refused mid-summary is shown as not saved and restor
               selectedKey: "deepseek-1017",
               model: "deepseek/deepseek-v4.1-flash-1017",
               models: [{ key: "deepseek-1017", label: "DeepSeek", enabled: true }],
-              limits: {},
+              limits: {
+                globalRequestsPerDay: 400,
+                tenantRequestsPerDay: 200,
+                tenantTokensPerDay: 2_000_000,
+                globalTokensPerDay: 10_000_000,
+              },
             },
           }),
         );

@@ -1,3 +1,5 @@
+import { modelFailureMessage, safeModelFailureMessage, type ModelFailure } from "./models.js";
+
 /**
  * A turn can fail after Google reads have completed but before the model wrote
  * any text. The completed tool outputs are persisted with the assistant
@@ -77,3 +79,32 @@ export const SUMMARY_RERUN_BLOCKED =
 /** A normal turn was refused after its user message was already persisted. */
 export const TURN_BUSY_SAVED_MESSAGE =
   "Gog is finishing another response. Your message is saved; send again in a moment.";
+
+/** Fixed copy for the recovery action; never surface provider or tool text. */
+const RECOVERY_MODEL_CODES = new Set<ModelFailure>([
+  "model_not_allowed",
+  "paid_not_enabled",
+  "budget",
+  "budget_tokens",
+  "provider_busy",
+  "context",
+  "privacy",
+  "provider",
+]);
+
+export function recoveryFailureMessage(code: string | undefined): string {
+  if (code === "no_results")
+    return "No completed Google results were saved for this turn. Retry the request or ask again.";
+  if (code === "pending")
+    return "A tool call or approval is still pending. Resolve it before summarising.";
+  if (code === "busy") return "Gog is still finishing another response. Try again in a moment.";
+  if (code === "stale")
+    return "The conversation changed before the summary was saved, so nothing was added. Run the summary again if it is still needed.";
+  if (code === "truncated")
+    return "The summary was cut off before it finished, so nothing was added. Your saved Google results are unchanged; try again.";
+  if (code === "unauthorized" || code === "unavailable")
+    return "Your session could not be verified. Nothing was run and no results changed. Sign in again or retry.";
+  if (code && RECOVERY_MODEL_CODES.has(code as ModelFailure))
+    return modelFailureMessage(code as ModelFailure);
+  return safeModelFailureMessage(code);
+}
