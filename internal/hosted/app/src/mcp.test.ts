@@ -1117,6 +1117,12 @@ describe("MCP Streamable HTTP and bearer authority (#65)", () => {
     });
     const demo = await createToolFixture(env, "user_demo_report", true, "properties/153293282");
     const demoToken = await tokenFor("user_demo_report");
+    // No stored Google credential: the guard must decide before any token fetch.
+    await env.DB.prepare(
+      "DELETE FROM hosted_connection_credentials WHERE tenant_id = ? AND connection_id = ?",
+    )
+      .bind(demo.tenantId, demo.connectionId)
+      .run();
     for (const property of ["properties/153293282", " properties/153293282 "]) {
       const response = await rpcJson(
         await rpc(
