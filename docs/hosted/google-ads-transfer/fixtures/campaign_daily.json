@@ -1,12 +1,15 @@
 {
   "currency_code": "GBP",
   "account_time_zone": "Europe/London",
+  "now": "2026-12-06T12:00:00Z",
   "rows": [
     {
       "customer_id": "cust-demo",
       "campaign_id": "111",
       "campaign_name": "Brand",
+      "campaign_status": "ENABLED",
       "report_date": "2026-12-01",
+      "partition_time": "2026-12-02T06:00:00Z",
       "cost_micros": 1000000,
       "conversions": 1.5,
       "conversions_value": 30,
@@ -17,7 +20,9 @@
       "customer_id": "cust-demo",
       "campaign_id": "111",
       "campaign_name": "Brand",
+      "campaign_status": "ENABLED",
       "report_date": "2026-12-01",
+      "partition_time": "2026-12-03T06:00:00Z",
       "cost_micros": 500000,
       "conversions": 0.5,
       "conversions_value": 10,
@@ -26,27 +31,63 @@
     },
     {
       "customer_id": "cust-demo",
-      "campaign_id": "222",
-      "campaign_name": "Prospecting",
-      "report_date": "2026-12-02",
+      "campaign_id": "111",
+      "campaign_name": "Brand",
+      "campaign_status": "ENABLED",
+      "report_date": "2026-12-01",
+      "partition_time": "2026-12-03T06:00:00Z",
       "cost_micros": 250000,
-      "conversions": 2,
-      "conversions_value": 40,
-      "clicks": 3,
-      "impressions": 30
+      "conversions": 0.5,
+      "conversions_value": 5,
+      "clicks": 2,
+      "impressions": 20
+    },
+    {
+      "customer_id": "cust-demo",
+      "campaign_id": "222",
+      "campaign_name": "Paused prospecting",
+      "campaign_status": "PAUSED",
+      "report_date": "2026-12-02",
+      "partition_time": "2026-12-03T06:00:00Z",
+      "cost_micros": 0,
+      "conversions": 0,
+      "conversions_value": 0,
+      "clicks": 0,
+      "impressions": 0
     }
   ],
   "expected": {
     "row_count": 2,
-    "campaign_111_cost_micros": 1500000,
-    "campaign_111_cost": 1.5,
-    "campaign_111_conversions": 2,
-    "campaign_111_conversions_value": 40,
-    "campaign_111_clicks": 15,
-    "campaign_222_cost_micros": 250000,
-    "campaign_222_cost": 0.25,
-    "campaign_222_conversions": 2,
+    "campaign_111_cost_micros": 750000,
+    "campaign_111_cost": 0.75,
+    "campaign_111_conversions": 1,
+    "campaign_111_conversions_value": 15,
+    "campaign_111_clicks": 7,
+    "campaign_222_cost_micros": 0,
+    "campaign_222_status": "PAUSED",
     "latest_report_date": "2026-12-02",
     "currency_code": "GBP"
+  },
+  "transfers": {
+    "healthy": {
+      "last_success_at": "2026-12-06T06:00:00Z",
+      "last_status": "SUCCEEDED",
+      "rows": ["present"]
+    },
+    "no_activity": {
+      "last_success_at": "2026-12-06T06:00:00Z",
+      "last_status": "SUCCEEDED",
+      "rows": []
+    },
+    "stale": {
+      "last_success_at": "2026-12-03T06:00:00Z",
+      "last_status": "SUCCEEDED",
+      "rows": ["present"]
+    },
+    "missing": {
+      "last_success_at": null,
+      "last_status": "FAILED",
+      "rows": []
+    }
   }
 }

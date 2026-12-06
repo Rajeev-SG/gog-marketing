@@ -1,9 +1,10 @@
--- Owner-run BigQuery view for the minimum daily paid report.
--- Replace PROJECT, DATASET and CUSTOMER_ID (digits only) before running.
+-- Owner-run consumer view for the minimum daily paid report.
+-- Replace PROJECT, SOURCE_DATASET (DTS target), REPORTING_DATASET and CUSTOMER_ID.
 -- Source: BigQuery Data Transfer Service Google Ads connector.
--- The DTS connector writes p_ads_* tables; generated *_<customer_id> views
--- also exist. This template uses the tables for _DATA_DATE freshness.
-CREATE OR REPLACE VIEW `PROJECT.DATASET.google_ads_campaign_daily` AS
+-- Raw DTS tables are p_ads_* and are ingestion-time partitioned; use
+-- _PARTITIONTIME here. Generated ads_* views use _DATA_DATE/_LATEST_DATE; do
+-- not mix the two contracts.
+CREATE OR REPLACE VIEW `PROJECT.REPORTING_DATASET.google_ads_campaign_daily` AS
 WITH
 campaign AS (
   SELECT
@@ -12,16 +13,40 @@ campaign AS (
     campaign_name,
     campaign_status,
     campaign_advertising_channel_type
-  FROM `PROJECT.DATASET.p_ads_Campaign_CUSTOMER_ID`
-  WHERE _DATA_DATE = _LATEST_DATE
+  FROM `PROJECT.SOURCE_DATASET.p_ads_Campaign_CUSTOMER_ID`
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY customer_id, campaign_id
+    ORDER BY _PARTITIONTIME DESC
+  ) = 1
 ),
 account AS (
   SELECT
     customer_id,
     customer_currency_code,
     customer_time_zone
-  FROM `PROJECT.DATASET.p_ads_Customer_CUSTOMER_ID`
-  WHERE _DATA_DATE = _LATEST_DATE
+  FROM `PROJECT.SOURCE_DATASET.p_ads_Customer_CUSTOMER_ID`
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY customer_id
+    ORDER BY _PARTITIONTIME DESC
+  ) = 1
+),
+stats_raw AS (
+  SELECT
+    customer_id,
+    campaign_id,
+    segments_date,
+    metrics_cost_micros,
+    metrics_conversions,
+    metrics_conversions_value,
+    metrics_clicks,
+    metrics_impressions,
+    _PARTITIONTIME
+  FROM `PROJECT.SOURCE_DATASET.p_ads_CampaignBasicStats_CUSTOMER_ID`
+  -- Keep every segment row from the latest partition for each key/date, but
+  -- never double-count older partitions retained by refresh/backfill runs.
+  QUALIFY _PARTITIONTIME = MAX(_PARTITIONTIME) OVER (
+    PARTITION BY customer_id, campaign_id, segments_date
+  )
 ),
 stats AS (
   SELECT
@@ -33,9 +58,8 @@ stats AS (
     SUM(metrics_conversions_value) AS conversions_value,
     SUM(metrics_clicks) AS clicks,
     SUM(metrics_impressions) AS impressions,
-    MAX(_DATA_DATE) AS latest_partition_date
-  FROM `PROJECT.DATASET.p_ads_CampaignBasicStats_CUSTOMER_ID`
-  WHERE _DATA_DATE >= DATE_SUB(CURRENT_DATE(), INTERVAL 31 DAY)
+    MAX(_PARTITIONTIME) AS latest_partition_time
+  FROM stats_raw
   GROUP BY customer_id, campaign_id, segments_date
 )
 SELECT
@@ -48,12 +72,12 @@ SELECT
   a.customer_currency_code AS currency_code,
   a.customer_time_zone AS account_time_zone,
   s.cost_micros,
-  ROUND(s.cost_micros / 1000000, 2) AS cost,
+  s.cost_micros / 1000000 AS cost,
   s.conversions,
   s.conversions_value,
   s.clicks,
   s.impressions,
-  s.latest_partition_date,
+  s.latest_partition_time,
   MAX(s.segments_date) OVER (PARTITION BY s.customer_id) AS latest_report_date
 FROM stats s
 LEFT JOIN campaign c USING (customer_id, campaign_id)
