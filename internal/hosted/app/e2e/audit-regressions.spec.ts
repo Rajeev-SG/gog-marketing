@@ -166,8 +166,8 @@ test.describe("@deterministic workspace routes (D05, IA refresh)", () => {
     await openHome(page);
     const primary = page.getByRole("navigation", { name: "Primary" });
     await expect(primary.getByRole("link")).toHaveText([/Home/, /Chat/, /Settings/]);
-    // Fixture: tools are off for an account with data, and one AI request was blocked.
-    await expect(primary.getByRole("link", { name: /Settings/ })).toContainText("2");
+    // Per-account actions carry the work; no dead count badge on Settings.
+    await expect(primary.getByRole("link", { name: /Settings/ })).toHaveText("Settings");
     await primary.getByRole("link", { name: /Settings/ }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator("h1")).toHaveText("Google accounts");

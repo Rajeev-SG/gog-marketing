@@ -94,7 +94,6 @@ function Shell() {
   const firstRender = useRef(true);
   const active = productNavFor(path);
   const section = SECTION_FOR[path];
-  const badges = { settings: workspace.attention.length };
 
   useEffect(redirectLegacyAnchor, []);
   // Phones use the bottom bar; the off-canvas sidebar must not take focus (N03, L13).
@@ -139,7 +138,7 @@ function Shell() {
           <span>gog-marketing</span>
         </Link>
         <div className="sidebar-rule" />
-        <ProductNav active={active} label="Primary" className="side-nav" badges={badges} />
+        <ProductNav active={active} label="Primary" className="side-nav" />
         <div className="sidebar-spacer" />
         <div className="trust-card">
           <Icon name="shield" />
@@ -201,12 +200,7 @@ function Shell() {
           <a href="/about">Help &amp; privacy</a>
         </footer>
       </div>
-      <ProductNav
-        active={active}
-        label="Mobile navigation"
-        className="bottom-nav"
-        badges={badges}
-      />
+      <ProductNav active={active} label="Mobile navigation" className="bottom-nav" />
     </div>
   );
 }

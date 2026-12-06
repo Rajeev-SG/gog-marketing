@@ -943,6 +943,15 @@
     grid-column: 2;
     justify-content: flex-start;
   }
+  .settings-focus {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .settings-focus .page-actions {
+    width: 100%;
+    display: flex;
+    gap: var(--space-2);
+  }
   .reconnect-banner {
     flex-direction: column;
     align-items: flex-start;
