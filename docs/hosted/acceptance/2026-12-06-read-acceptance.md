@@ -12,9 +12,9 @@ asset IDs are omitted; names are workspace labels.
 | Singulyr Google account (active workspace) | 127 | 17 of 51 | 6 of 12 |
 | Singulyr Google account (separate workspace) | 134 | 16 of 51 | 6 of 12 |
 
-The 136 / 127 / 134 figures are the **Settings enabled counts** from
-`GET /api/google/tools?connectionId=…` (`tools[].enabled`), not the MCP `tools/list` length.
-The separate-workspace total is the enabled grant-row count in D1.
+136 and 127 are the **Settings enabled counts** from `GET /api/google/tools?connectionId=…`
+(`tools[].enabled`), not the MCP `tools/list` length. 134 is the enabled grant-row count in D1
+for the separate workspace.
 
 All three connections use `access_mode = custom`. For custom connections, `policyTools`
 (`mcp.ts`) builds the list from enabled tool grants per connection, and the MCP list is the
