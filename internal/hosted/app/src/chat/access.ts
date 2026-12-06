@@ -16,7 +16,12 @@
  * Conversation names are server-derived opaque SHA-256 digests of the
  * internal tenant id, so clients never learn the raw tenant identifier.
  */
-import { defaultChatModelKey, selectChatModel, type ChatModelEnv } from "./models.js";
+import {
+  chatModelById,
+  defaultChatModelKey,
+  selectChatModel,
+  type ChatModelEnv,
+} from "./models.js";
 import type { McpEnv } from "../mcp.js";
 import { createClerkClient } from "@clerk/backend";
 import { HostedRepository } from "../../../state/src/repository.js";
@@ -34,17 +39,28 @@ export interface ChatEnv extends ClerkEnv, McpEnv, ChatModelEnv {
   CHAT_COHORT_USER_IDS?: string;
   /** OpenRouter secret key; model calls fail closed without it. */
   OPENROUTER_API_KEY?: string;
-  /** Legacy preference: only curated free IDs can set the initial model. Paid selection requires explicit owner/budget authorization. */
+  /**
+   * Legacy preference: a curated free ID can set the initial free-pool model.
+   * Paid selection requires explicit owner/budget authorization.
+   */
   OPENROUTER_MODEL?: string;
+  /** Optional shortening of the one-use approval window (1–600 seconds; default 600). */
+  CHAT_APPROVAL_TTL_SECONDS?: string;
+  /** Optional WebMCP origin-trial token; sent only on canonical app/chat HTML. */
+  GOG_WEBMCP_ORIGIN_TRIAL_TOKEN?: string;
   /** Durable Object namespace bound by index/worker entrypoints. */
   Chat?: DurableObjectNamespace;
   /** Static asset binding for /chat.html and hashed bundles. */
   ASSETS?: Fetcher;
 }
 
-/** Safe model identifier: operator-configured chat model or the default. */
-export function chatModelIdentifier(env: ChatEnv): string {
-  return selectChatModel(defaultChatModelKey(env), env, "").id;
+/** Safe model identifier: the caller's default model, or the default when selection is gated. */
+export function chatModelIdentifier(env: ChatEnv, userId = ""): string {
+  try {
+    return selectChatModel(defaultChatModelKey(env, userId), env, userId).id;
+  } catch {
+    return chatModelById(defaultChatModelKey(env, userId))?.id ?? "unavailable";
+  }
 }
 
 export type ClerkSessionCheck =

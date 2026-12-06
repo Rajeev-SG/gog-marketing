@@ -619,6 +619,18 @@ footer {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+/* Chat access check (#155): account/asset choices use the shared button set. */
+.access-diagnosis .choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block: 0.6rem;
+}
+.access-diagnosis .choice-list .ui-button {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 .approval-actions button {
   padding: 0.65rem 0.8rem;
   cursor: pointer;

@@ -42,6 +42,8 @@ import {
   listResources,
   refreshConnection,
   saveResourceGrants,
+  setConnectionAccessMode,
+  setConnectionDestructivePermission,
   startConnect,
   type ConnectEnv,
   type ConnectSession,
@@ -62,6 +64,7 @@ import { actionApprovalId, handleActionApprovalPage } from "./mcp-approvals.js";
 import { LEGACY_WORKSPACE_PATHS, WORKSPACE_PATHS } from "./product-navigation.js";
 import { activityView } from "./activity.js";
 import { renderWorkspacePage } from "./workspace-page.js";
+import { parseSettingsFocus } from "./settings-deep-link.js";
 
 export interface Env extends ClerkEnv, ConnectEnv, ChatEnv {
   CLERK_SECRET_KEY?: string;
@@ -135,7 +138,7 @@ const GOOGLE_API_PATHS = [
   "/oauth/google/callback",
 ];
 const GOOGLE_CONNECTION_ACTION =
-  /^\/api\/google\/connections\/([^/]+)\/(disconnect|refresh|discover)$/;
+  /^\/api\/google\/connections\/([^/]+)\/(disconnect|refresh|discover|access)$/;
 
 async function handleRoute(request: Request, env: Env, repo: HostedRepository): Promise<Response> {
   const url = new URL(request.url);
@@ -477,7 +480,13 @@ async function handleRoute(request: Request, env: Env, repo: HostedRepository): 
         headers.set("Allow", "GET");
         return new Response(null, { status: 405, headers });
       }
-      return renderWorkspacePage(env.ASSETS, url, htmlConfig, headers);
+      return renderWorkspacePage(
+        env.ASSETS,
+        url,
+        htmlConfig,
+        headers,
+        parseSettingsFocus(url.searchParams),
+      );
     }
     case "handshake":
       return new Response(null, { status: 307, headers: outcome.headers });
@@ -709,6 +718,22 @@ async function handleGoogleRoute(
         const result = await discoverConnection(deps, session, connectionId);
         return Response.json(result, { headers: securityHeaders() });
       }
+      if (request.method === "POST" && match[2] === "access") {
+        const body = (await request.json()) as Record<string, unknown>;
+        if (
+          body === null ||
+          typeof body !== "object" ||
+          Array.isArray(body) ||
+          Object.keys(body).some((key) => key !== "mode" && key !== "allowDestructive") ||
+          (body.mode === undefined && body.allowDestructive === undefined)
+        )
+          throw new ConnectError("invalid_request", 400);
+        const connection =
+          body.mode !== undefined
+            ? await setConnectionAccessMode(repo, session, connectionId, body)
+            : await setConnectionDestructivePermission(repo, session, connectionId, body);
+        return Response.json({ connection }, { headers: securityHeaders() });
+      }
     }
     return connectErrorResponse(405, "invalid_request", "Unsupported request for this route.");
   } catch (error) {
@@ -809,5 +834,6 @@ function buildHtmlConfig(env: Env): HtmlConfig {
     authorizedParties: [],
     clerkDomain: deriveClerkDomain(publishableKey),
     mcpOrigin,
+    webmcpOriginTrialToken: env.GOG_WEBMCP_ORIGIN_TRIAL_TOKEN,
   };
 }

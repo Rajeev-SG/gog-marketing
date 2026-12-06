@@ -218,7 +218,11 @@ async function createNativeEnv(overrides?: Partial<Env>): Promise<Env> {
   const db = (await mf.getD1Database("DB")) as unknown as D1Database;
 
   // Apply migrations to the native D1.
-  const migrationFiles = ["0001_initial_schema.sql", "0002_oauth_states_discovery.sql"];
+  const migrationFiles = [
+    "0001_initial_schema.sql",
+    "0002_oauth_states_discovery.sql",
+    "0009_access_mode.sql",
+  ];
   for (const file of migrationFiles) {
     const statements = splitMigrationStatements(loadMigrationSql(file));
     for (const statement of statements) {

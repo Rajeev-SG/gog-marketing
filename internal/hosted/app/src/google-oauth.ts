@@ -51,6 +51,8 @@ export interface AuthorizationRequest {
   scopes: string[];
   redirectUri: string;
   forceConsent?: boolean;
+  /** Reconnect hint so Google preselects the stored account. */
+  loginHint?: string;
 }
 
 export interface GoogleTokenSet {
@@ -126,6 +128,7 @@ export class GoogleOAuthClient {
     // Incremental authorization: previously granted scopes are combined with
     // the requested set rather than replaced (Google web-server flow docs).
     url.searchParams.set("include_granted_scopes", "true");
+    if (request.loginHint) url.searchParams.set("login_hint", request.loginHint);
     url.searchParams.set("prompt", request.forceConsent === false ? "" : "consent");
     if (url.searchParams.get("prompt") === "") url.searchParams.delete("prompt");
     url.searchParams.set("state", request.state);

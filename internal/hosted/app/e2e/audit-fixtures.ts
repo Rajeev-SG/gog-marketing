@@ -9,7 +9,7 @@ const dist = join(appRoot, "dist", "client");
 const axeSource = readFileSync(join(appRoot, "node_modules", "axe-core", "axe.min.js"), "utf8");
 
 /** Synthetic connections: one populated account and one connected account with no assets. */
-function fixtureConnections() {
+export function fixtureConnections() {
   const resource = (service: string, label: string, id: string, enabled: boolean) => ({
     service,
     serviceLabel: label,
@@ -25,6 +25,7 @@ function fixtureConnections() {
         id: "conn-populated",
         email: "owner@example.com",
         status: "active",
+        accessMode: "custom",
         discovery: { status: "complete" },
         services: ["Google Analytics 4", "Google Tag Manager", "Drive (selected files)"],
         resources: [
@@ -38,6 +39,7 @@ function fixtureConnections() {
         id: "conn-empty",
         email: "empty@example.com",
         status: "active",
+        accessMode: "custom",
         discovery: { status: "empty" },
         services: ["Google Analytics 4", "Drive (selected files)"],
         resources: [],
@@ -88,11 +90,17 @@ export async function openHome(
     path?: string;
     connectBodies?: unknown[];
     activity?: unknown[];
+    config?: Record<string, unknown>;
   } = {},
 ) {
   const shell = readFileSync(join(dist, "app.html"), "utf8").replace(
     "</head>",
-    `<script>${CLERK_STUB}</script><script type="application/json" id="gog-config">{"mcpUrl":"https://test.example.com/mcp"}</script></head>`,
+    `<script>${CLERK_STUB}</script><script type="application/json" id="gog-config">${JSON.stringify(
+      {
+        mcpUrl: "https://test.example.com/mcp",
+        ...options.config,
+      },
+    )}</script></head>`,
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

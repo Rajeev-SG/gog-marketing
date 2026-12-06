@@ -27,7 +27,7 @@ repository or in command output.
 | Name | Purpose |
 | --- | --- |
 | `CHAT_OWNER_USER_ID` | Exact Clerk user allowed to use integrated chat; unset denies all chat |
-| `OPENROUTER_MODEL` | Chat model; default `openai/gpt-4.1-mini` |
+| `OPENROUTER_MODEL` | Chat model; the owner default is paid `deepseek/deepseek-v4.1-flash-1017` (free-pool IDs may override the initial free preference) |
 | `CLERK_PUBLISHABLE_KEY` | Clerk publishable key identifier |
 | `CLERK_ISSUER` | Clerk authorization-server issuer URL |
 | `CLERK_AUTHORIZED_PARTIES` | Comma-separated trusted HTTPS origins |
@@ -42,6 +42,7 @@ repository or in command output.
 | `GOG_HOSTED_OAUTH_STATE_TTL_SECONDS` | OAuth state lifetime; default `600` seconds |
 | `GOG_MCP_TOOL_CALL_DAILY_LIMIT` | Per-tenant daily `tools/call` quota; default `100` |
 | `GOG_MCP_REQUESTS_PER_MINUTE_LIMIT` | Per-tenant and hashed-IP request limit; default `60` |
+| `GOG_WEBMCP_ORIGIN_TRIAL_TOKEN` | Optional WebMCP origin-trial token; sent as `Origin-Trial` only on canonical app/chat HTML, omitted when unset |
 
 `GOG_GOOGLE_OAUTH_AUTH_URL`, `GOG_GOOGLE_OAUTH_TOKEN_URL`,
 `GOG_GOOGLE_OAUTH_USERINFO_URL`, and `GOG_GOOGLE_OAUTH_REVOKE_URL` are
@@ -130,28 +131,40 @@ Build the chat assets with `pnpm build` in `internal/hosted/app` before deployin
 Provision the existing owner OpenRouter key using `wrangler secret put OPENROUTER_API_KEY`
 without printing the value. Set `CHAT_OWNER_USER_ID` to the existing owner's verified
 user ID **in the deployed Clerk instance**, not an email or a different instance's ID.
-Set `OPENROUTER_MODEL` to the tested model if overriding the default.
+Set `OPENROUTER_MODEL` to the tested model if overriding the default. The paid
+owner default requires `CHAT_PAID_MODELS_ENABLED=true` and positive
+`CHAT_TENANT_MONTHLY_BUDGET_MICRO_USD` / `CHAT_GLOBAL_MONTHLY_BUDGET_MICRO_USD`;
+without them the owner sees a visible paid-disabled state rather than a silent
+free fallback. Optional `CHAT_APPROVAL_TTL_SECONDS` (1–600, default 600)
+shortens the one-use write-approval window.
 
 Chat stays owner-only unless `CHAT_COHORT_USER_IDS` explicitly lists additional
 verified Clerk user IDs, separated by commas. Use exact `user_*` IDs from this
 Clerk instance, without duplicates or empty entries. Missing owner configuration
 or a malformed non-empty cohort list disables chat; an omitted/empty cohort list
 admits only the owner. Admission does not share Google connections or grants.
-All model-start limits are per tenant across threads: 10/minute, 100/UTC day and
-1,000/UTC calendar month, with bounded output and tool steps. Keep the cohort
+Free and paid model-start limits use independent counters. Free: 10/minute,
+100/UTC day and 1,000/UTC month per tenant. Paid: 10/minute, 200/day and 2,000/month
+per tenant, always additionally bounded by the monthly money caps. Keep the cohort
 small; this is not public signup or a monetary billing guarantee.
 
 To stop cohort admission, remove/empty that variable while preserving the owner
 and all existing deployment variables. Do not delete transcripts, reset budget
 counters or change Google permissions as a rollout/rollback shortcut. Perform
 two-user deployed Clerk acceptance separately before claiming live multi-user
-readiness; fixture tests alone do not prove it. This change adds no migration.
+readiness; fixture tests alone do not prove it. This cohort change adds no
+migration.
+
+This release uses the reviewed pending migrations in filename order: `0007` is
+already required by threaded chat, and `0008` then `0009` follow for approvals
+and access modes.
 
 For this additive integration, use `wrangler deploy --keep-vars` plus the new
 owner/model variables so existing Google, Clerk, Picker, runner and MCP variables
-are retained. Do not replace existing secrets. Before deploying threaded chat,
-apply the pending additive `0007_chat_threads.sql` through the migration-tracking
-commands below. Existing native transcripts are not migrated.
+are retained. Do not replace existing secrets. Before deploying this integration, apply the
+reviewed pending migrations through the migration-tracking commands below
+(currently `0008` then `0009`, after `0007`). Existing native transcripts are
+not migrated.
 The new `integrated-chat-v1` Durable Object migration creates a fresh namespace
 inside `gog-marketing`; it does not transfer or delete the standalone namespace.
 Record the deployed version and verify shared sign-in, streaming and Google-settings
@@ -164,9 +177,11 @@ Worker imports the existing MCP policy/execution functions directly. Google
 credentials remain encrypted in D1 and pass only to the existing private runner,
 not to OpenRouter or the browser. Existing runner identity/configuration must work.
 
-Only the bounded `CHAT_GOOGLE_TOOLS` starter set is available to chat, further
-filtered by saved tool/resource grants. Nothing is automatically enabled. Each
-write shows native approval controls; its exact arguments and one-use approval
+Only the bounded `CHAT_GOOGLE_TOOLS` starter set is available to chat. Custom
+connections still use their saved tool/resource grants; direct modes use the
+same consent, write-scope, Advanced destructive and selected-file decision as
+public `tools/list` and `tools/call`. Each write shows native approval controls;
+its exact arguments and one-use approval
 live in the existing Chat Durable Object with a 10-minute expiry. A failed or
 interrupted write must not be blindly retried. Google settings remain authoritative.
 
@@ -194,7 +209,7 @@ Testing until the proper production publishing/verification process is completed
 
 ## Apply D1 migrations
 
-The seven migrations are additive, but they are not all safe to re-run:
+The nine migrations are additive, but they are not all safe to re-run:
 `0002` includes unconditional `ALTER TABLE ADD COLUMN` statements. Apply each
 migration at most once to the existing `gog-marketing` database; do not create
 another database or execute migration files directly with

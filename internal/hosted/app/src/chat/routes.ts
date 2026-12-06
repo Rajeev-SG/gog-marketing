@@ -1,5 +1,7 @@
 import { renderAccessState } from "../access-pages.js";
 import { ChatThreads, publicThread, threadTitle, validThreadId } from "./threads.js";
+import { diagnoseAccess } from "./access-diagnosis.js";
+import { accessQueryFromInput } from "./ui-actions.js";
 /** Same-origin chat routes. Existing product, Google and MCP routes fall through unchanged. */
 import type { HostedRepository } from "../../../state/src/repository.js";
 import {
@@ -10,6 +12,7 @@ import {
   type HtmlConfig,
 } from "../html.js";
 import { authenticateChatOwner, chatModelIdentifier, type ChatEnv } from "./access.js";
+import { canonicalHttpsOrigin, originTrialHeader } from "../origin-trial.js";
 
 function privateHeaders(env: ChatEnv, request: Request, initial?: Headers): Headers {
   const domain = deriveClerkDomain(env.CLERK_PUBLISHABLE_KEY ?? "");
@@ -66,7 +69,8 @@ export async function handleChat(
   const collection = url.pathname === "/api/chat/threads";
   const threadPath = /^\/api\/chat\/threads\/([^/]+)$/.exec(url.pathname);
   const agent = /^\/agents\/chat\/([^/]+)(\/get-messages)?$/.exec(url.pathname);
-  if (!page && !metadata && !agent && !collection && !threadPath) {
+  const diagnose = url.pathname === "/api/chat/access/diagnose";
+  if (!page && !metadata && !agent && !collection && !threadPath && !diagnose) {
     if (url.pathname.startsWith("/agents/") || url.pathname.startsWith("/api/chat/"))
       return errorResponse(404, "Not found.", false, privateHeaders(env, request));
     return null;
@@ -211,7 +215,7 @@ export async function handleChat(
     if (!record) return errorResponse(404, "Conversation not found.", false, authenticatedHeaders);
     return Response.json(
       {
-        model: chatModelIdentifier(env),
+        model: chatModelIdentifier(env, outcome.session.userId),
         conversation: record.conversation,
         draftKey: record.conversation,
         thread: publicThread(record),
@@ -219,6 +223,25 @@ export async function handleChat(
       },
       { headers: authenticatedHeaders },
     );
+  }
+  if (diagnose) {
+    const query = accessQueryFromInput({
+      service: url.searchParams.get("service") ?? "",
+      account: url.searchParams.get("account") ?? "",
+      resource: url.searchParams.get("resource") ?? "",
+      tool: url.searchParams.get("tool") ?? "",
+    });
+    if (!query)
+      return errorResponse(
+        400,
+        "That Google access reference is not valid.",
+        false,
+        authenticatedHeaders,
+      );
+    // Read-only: the same tenant-scoped grants that gate hosted MCP access.
+    return Response.json(await diagnoseAccess(repo, outcome.session.tenant.id, query), {
+      headers: authenticatedHeaders,
+    });
   }
   if (agent) {
     await registry.ensureOriginal();
@@ -245,5 +268,13 @@ export async function handleChat(
     '<script>window.addEventListener("load",async function(){await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});});</script>';
   const html = (await asset.text()).replace("</head>", bootstrap + "</head>");
   authenticatedHeaders.set("Content-Type", "text/html; charset=utf-8");
+  for (const [name, value] of Object.entries(
+    originTrialHeader(
+      url,
+      canonicalHttpsOrigin(env.GOG_HOSTED_CANONICAL_ORIGIN),
+      env.GOG_WEBMCP_ORIGIN_TRIAL_TOKEN,
+    ),
+  ))
+    authenticatedHeaders.set(name, value);
   return new Response(html, { headers: authenticatedHeaders });
 }

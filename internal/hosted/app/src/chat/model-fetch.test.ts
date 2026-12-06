@@ -131,7 +131,7 @@ it("rechecks session and current selection after reservation and never dispatche
   expect(fetcher).not.toHaveBeenCalled();
 });
 it("permits an explicitly authorized paid request only under both provider and local hard caps", async () => {
-  const model = selectChatModel("gpt41-mini", env, "owner", true);
+  const model = selectChatModel("deepseek-1017", env, "owner", true);
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith("/key"))
       return Response.json({
@@ -143,8 +143,9 @@ it("permits an explicitly authorized paid request only under both provider and l
         },
       });
     const payload = JSON.parse(String(init?.body));
-    expect(payload.provider.only).toEqual(["openai"]);
-    expect(payload.provider.max_price).toMatchObject({ prompt: 0.4, completion: 1.6, request: 0 });
+    expect(payload.provider.allow_fallbacks).toBe(true);
+    expect(payload.provider.only).toBeUndefined();
+    expect(payload.provider.max_price).toMatchObject({ prompt: 0.15, completion: 0.6 });
     return completion(model.id);
   });
   const provider = createOpenRouter({
@@ -182,6 +183,40 @@ it("permits an explicitly authorized paid request only under both provider and l
   ).rejects.toThrow();
   expect(fetcher.mock.calls.length).toBe(before);
 });
+it("retries a transport failure once as retryable and clears the stale failure on success", async () => {
+  const model = selectChatModel("free-router", {}, "owner");
+  let calls = 0;
+  const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls++;
+    if (calls === 1) throw new Error("synthetic network failure");
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.model).toBe(model.id);
+    return completion(model.id);
+  });
+  const failures: ModelFailure[] = [];
+  let succeeded = 0;
+  const provider = createOpenRouter({
+    apiKey: "synthetic",
+    fetch: budgetedModelFetch(
+      options({
+        model,
+        fetcher: fetcher as typeof fetch,
+        failed: (code) => failures.push(code),
+        succeeded: () => succeeded++,
+      }),
+    ),
+  });
+  await generateText({
+    model: provider.chat(model.id, modelProviderSettings(model)),
+    prompt: "network retry fixture",
+    maxOutputTokens: 16,
+    maxRetries: 1,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(failures).toContain("provider");
+  expect(succeeded).toBe(1);
+}, 15000);
+
 it("returns safe privacy/rate errors with one SDK attempt and never follows redirects or pays for fallback", async () => {
   const model = selectChatModel("free-router", {}, "owner");
   for (const status of [404, 429, 402, 403, 302]) {

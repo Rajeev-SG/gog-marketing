@@ -1,16 +1,6 @@
 import { useState } from "react";
 import { Button, Disclosure, Icon } from "../../ui/index.js";
-
-/** The server injects the canonical MCP URL; the browser never derives it from its own host. */
-function mcpUrl(): string {
-  try {
-    const raw = document.getElementById("gog-config")?.textContent ?? "{}";
-    const value = (JSON.parse(raw) as { mcpUrl?: unknown }).mcpUrl;
-    return typeof value === "string" ? value : "";
-  } catch {
-    return "";
-  }
-}
+import { mcpUrl } from "../mcp-url.js";
 
 const APPS = [
   {
@@ -56,7 +46,11 @@ export function ConnectAiPage() {
           </p>
         </div>
       </header>
-      <section className="panel connect-panel" aria-labelledby="mcp-heading">
+      <section
+        className="panel connect-panel"
+        data-settings-alias="settings"
+        aria-labelledby="mcp-heading"
+      >
         <h2 id="mcp-heading">Your connection address</h2>
         {url ? (
           <>

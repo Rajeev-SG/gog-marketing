@@ -5,7 +5,7 @@ import { PRODUCT_CSS } from "../product-css.generated.js";
 import { SETTINGS_SECTIONS, productNavFor, type SettingsSectionId } from "../product-navigation.js";
 import { ProductNav } from "../ui/ProductNav.js";
 import { clerk, isWorkspacePath, navigate, redirectLegacyAnchor, useLocation } from "./router.js";
-import { ConfirmProvider, Icon, Notice } from "../ui/index.js";
+import { Button, ConfirmProvider, Icon, LinkButton, Notice } from "../ui/index.js";
 import { WorkspaceProvider, useWorkspace } from "./state.js";
 import { HomePage } from "./pages/HomePage.js";
 import { DataAccessPage, ToolsPage } from "./pages/DataPage.js";
@@ -13,6 +13,8 @@ import { AccountsPage } from "./pages/AccountsPage.js";
 import { ConnectAiPage } from "./pages/ConnectAiPage.js";
 import { ActivityPage } from "./pages/ActivityPage.js";
 import { SettingsLayout, SettingsOverview } from "./pages/SettingsPage.js";
+import { focusHref, focusSummary, type SettingsFocus } from "./focus.js";
+import { settingsFocus } from "./focus-dom.js";
 import "./workspace.css";
 
 const TITLES: Record<string, string> = {
@@ -27,6 +29,44 @@ const TITLES: Record<string, string> = {
 const SECTION_FOR: Record<string, SettingsSectionId> = Object.fromEntries(
   SETTINGS_SECTIONS.map((item) => [item.href, item.id]),
 );
+
+// A chat action arrives as /?section=…#anchor. Move to the React page before the
+// first render (replace, so browser Back still returns to the conversation).
+const initialFocus = settingsFocus();
+if (initialFocus) {
+  const target = new URL(focusHref(initialFocus), window.location.origin);
+  if (target.pathname !== window.location.pathname)
+    window.history.replaceState(null, "", target.pathname + target.search + target.hash);
+}
+
+function SettingsFocusBanner({
+  focus,
+  onDismiss,
+}: {
+  focus: SettingsFocus;
+  onDismiss: () => void;
+}) {
+  const workspace = useWorkspace();
+  const account = focus.account
+    ? workspace.connections.find((connection) => connection.id === focus.account)
+    : undefined;
+  return (
+    <section
+      className="panel settings-focus"
+      id="settings-focus-banner"
+      aria-labelledby="settings-focus-title"
+    >
+      <div>
+        <h2 id="settings-focus-title">Opened from chat</h2>
+        <p id="settings-focus-detail">{focusSummary(focus, account?.email ?? "")}</p>
+      </div>
+      <div className="page-actions">
+        {focus.returnHref && <LinkButton href={focus.returnHref}>Back to chat</LinkButton>}
+        <Button onPress={onDismiss}>Dismiss</Button>
+      </div>
+    </section>
+  );
+}
 
 function UserButton() {
   const ref = useRef<HTMLDivElement>(null);
@@ -50,6 +90,7 @@ function Shell() {
   const url = useLocation();
   const path = isWorkspacePath(url.pathname) ? url.pathname : "/";
   const workspace = useWorkspace();
+  const [focus, setFocus] = useState(initialFocus);
   const [query, setQuery] = useState("");
   const main = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
@@ -142,6 +183,9 @@ function Shell() {
             <Notice tone={workspace.notice.tone} onDismiss={() => workspace.setNotice(null)}>
               {workspace.notice.text}
             </Notice>
+          )}
+          {focus && new URL(focusHref(focus), window.location.origin).pathname === path && (
+            <SettingsFocusBanner focus={focus} onDismiss={() => setFocus(null)} />
           )}
           {path === "/" && <HomePage />}
           {section && (

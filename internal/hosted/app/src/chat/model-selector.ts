@@ -60,6 +60,7 @@ export function ModelSelector({
   const [paidChoice, setPaidChoice] = useState<ChatModelOption | null>(null);
   const selectionDisabled = !settings || !connected || running || busy || loading;
   const selected = settings?.models.find((model) => model.key === settings.selectedKey);
+  const sharedPool = selected?.free === false ? "Shared paid capacity" : "Shared free capacity";
   const status = loading
     ? "Loading saved model settings…"
     : !connected
@@ -170,7 +171,7 @@ export function ModelSelector({
                     " model requests"
                 : "Up to " + settings.limits.tenantRequestsPerDay + " model requests a day",
             ),
-            createElement("dt", null, "Shared free capacity"),
+            createElement("dt", null, sharedPool),
             createElement(
               "dd",
               null,

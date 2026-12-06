@@ -10,8 +10,18 @@ export interface ModelRequestLimits {
   globalDayTokens: number;
   tenantMonthCostMicroUsd: number;
   globalMonthCostMicroUsd: number;
+  paidTenantMinute: number;
+  paidTenantDay: number;
+  paidTenantMonth: number;
+  paidGlobalMinute: number;
+  paidGlobalDay: number;
+  paidTenantDayTokens: number;
+  paidGlobalDayTokens: number;
 }
 
+// Free and paid requests use independent counters. Paid requests additionally
+// reserve against the tenant/global monthly money caps below; widening paid
+// request counts therefore cannot widen spend.
 export const DEFAULT_MODEL_REQUEST_LIMITS: ModelRequestLimits = {
   tenantMinute: 10,
   tenantDay: 100,
@@ -22,6 +32,13 @@ export const DEFAULT_MODEL_REQUEST_LIMITS: ModelRequestLimits = {
   globalDayTokens: 10_000_000,
   tenantMonthCostMicroUsd: 0,
   globalMonthCostMicroUsd: 0,
+  paidTenantMinute: 10,
+  paidTenantDay: 200,
+  paidTenantMonth: 2000,
+  paidGlobalMinute: 20,
+  paidGlobalDay: 400,
+  paidTenantDayTokens: 2_000_000,
+  paidGlobalDayTokens: 10_000_000,
 };
 
 export interface ModelRequestReservation {
@@ -106,7 +123,14 @@ export async function reserveModelRequest(
     safeInteger(limits.tenantDayTokens) &&
     safeInteger(limits.globalDayTokens) &&
     safeInteger(limits.tenantMonthCostMicroUsd) &&
-    safeInteger(limits.globalMonthCostMicroUsd);
+    safeInteger(limits.globalMonthCostMicroUsd) &&
+    safeInteger(limits.paidTenantMinute) &&
+    safeInteger(limits.paidTenantDay) &&
+    safeInteger(limits.paidTenantMonth) &&
+    safeInteger(limits.paidGlobalMinute) &&
+    safeInteger(limits.paidGlobalDay) &&
+    safeInteger(limits.paidTenantDayTokens) &&
+    safeInteger(limits.paidGlobalDayTokens);
   if (!limitsAreIntegers) return false;
 
   const tokenDelta = reservation.inputTokens + reservation.outputTokens;
@@ -126,62 +150,74 @@ export async function reserveModelRequest(
   const day = utcDay(now);
   const month = utcMonth(now);
   const tenantScopeKey = TENANT_SCOPE_PREFIX + tenantId;
+  const lane = reservation.paid ? "paid-" : "";
+  const laneLimits = reservation.paid
+    ? {
+        tenantMinute: limits.paidTenantMinute,
+        tenantDay: limits.paidTenantDay,
+        tenantMonth: limits.paidTenantMonth,
+        globalMinute: limits.paidGlobalMinute,
+        globalDay: limits.paidGlobalDay,
+        tenantDayTokens: limits.paidTenantDayTokens,
+        globalDayTokens: limits.paidGlobalDayTokens,
+      }
+    : limits;
 
   const statements = [
     conditionalUpsert(
       repo,
       tenantScopeKey,
-      `model-requests-minute:${minute}`,
+      `${lane}model-requests-minute:${minute}`,
       1,
-      limits.tenantMinute,
+      laneLimits.tenantMinute,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       tenantScopeKey,
-      `model-requests-day:${day}`,
+      `${lane}model-requests-day:${day}`,
       1,
-      limits.tenantDay,
+      laneLimits.tenantDay,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       tenantScopeKey,
-      `model-requests-month:${month}`,
+      `${lane}model-requests-month:${month}`,
       1,
-      limits.tenantMonth,
+      laneLimits.tenantMonth,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       GLOBAL_SCOPE_KEY,
-      `model-requests-minute:${minute}`,
+      `${lane}model-requests-minute:${minute}`,
       1,
-      limits.globalMinute,
+      laneLimits.globalMinute,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       GLOBAL_SCOPE_KEY,
-      `model-requests-day:${day}`,
+      `${lane}model-requests-day:${day}`,
       1,
-      limits.globalDay,
+      laneLimits.globalDay,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       tenantScopeKey,
-      `model-tokens-day:${day}`,
+      `${lane}model-tokens-day:${day}`,
       tokenDelta,
-      limits.tenantDayTokens,
+      laneLimits.tenantDayTokens,
       timestamp,
     ),
     conditionalUpsert(
       repo,
       GLOBAL_SCOPE_KEY,
-      `model-tokens-day:${day}`,
+      `${lane}model-tokens-day:${day}`,
       tokenDelta,
-      limits.globalDayTokens,
+      laneLimits.globalDayTokens,
       timestamp,
     ),
   ];
@@ -225,11 +261,13 @@ export async function readModelUsage(
   repo: HostedRepository,
   tenantId: string,
   now: number = Date.now(),
+  paid = false,
 ): Promise<ModelUsageSummary> {
   const day = utcDay(now);
   const resetsAt = new Date((Number(day) + 1) * 86_400_000).toISOString();
   const empty = { tenantRequestsToday: 0, tenantTokensToday: 0, globalRequestsToday: 0, resetsAt };
   if (typeof tenantId !== "string" || !TENANT_ID_PATTERN.test(tenantId)) return empty;
+  const lane = paid ? "paid-" : "";
   const rows = await repo.db
     .prepare(
       `SELECT scope_key, period, value FROM hosted_rate_limit_counters
@@ -238,8 +276,8 @@ export async function readModelUsage(
     .bind(
       TENANT_SCOPE_PREFIX + tenantId,
       GLOBAL_SCOPE_KEY,
-      `model-requests-day:${day}`,
-      `model-tokens-day:${day}`,
+      `${lane}model-requests-day:${day}`,
+      `${lane}model-tokens-day:${day}`,
     )
     .all<{ scope_key: string; period: string; value: number }>();
   const value = (scope: string, period: string) =>
@@ -247,9 +285,28 @@ export async function readModelUsage(
       rows.results?.find((row) => row.scope_key === scope && row.period === period)?.value ?? 0,
     );
   return {
-    tenantRequestsToday: value(TENANT_SCOPE_PREFIX + tenantId, `model-requests-day:${day}`),
-    tenantTokensToday: value(TENANT_SCOPE_PREFIX + tenantId, `model-tokens-day:${day}`),
-    globalRequestsToday: value(GLOBAL_SCOPE_KEY, `model-requests-day:${day}`),
+    tenantRequestsToday: value(TENANT_SCOPE_PREFIX + tenantId, `${lane}model-requests-day:${day}`),
+    tenantTokensToday: value(TENANT_SCOPE_PREFIX + tenantId, `${lane}model-tokens-day:${day}`),
+    globalRequestsToday: value(GLOBAL_SCOPE_KEY, `${lane}model-requests-day:${day}`),
     resetsAt,
   };
+}
+
+/** Request-count and token allowances for the lane a model belongs to. */
+export function modelRequestAllowances(paid: boolean): {
+  tenantRequestsPerDay: number;
+  globalRequestsPerDay: number;
+  tenantTokensPerDay: number;
+} {
+  return paid
+    ? {
+        tenantRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidTenantDay,
+        globalRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidGlobalDay,
+        tenantTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidTenantDayTokens,
+      }
+    : {
+        tenantRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.tenantDay,
+        globalRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.globalDay,
+        tenantTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.tenantDayTokens,
+      };
 }

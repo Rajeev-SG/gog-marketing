@@ -88,6 +88,7 @@ async function createHarness(): Promise<Harness> {
   const db = createTestDatabase();
   applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
   applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
+  applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
   const repo = new HostedRepository(db);
   const cipher = new CredentialCipher(parseCredentialKeys(KEY));
   const deps = (options?: { google?: GoogleStub; runner?: DiscoveryRunner }): ConnectDeps => {
@@ -147,6 +148,44 @@ describe("hosted Google connection lifecycle (#62)", () => {
     const view = connections.connections[0]!;
     expect(JSON.stringify(view)).not.toContain("1//");
     expect(JSON.stringify(view)).not.toContain("ya29");
+  });
+
+  it("asks for every audit-free service once in all mode and applies it only after consent", async () => {
+    const session = await harness.sessionFor(TENANT_A);
+    const start = await startConnect(harness.deps(), session, { mode: "all" });
+    const url = new URL(start.authorizationUrl);
+    const scopes = (url.searchParams.get("scope") ?? "").split(" ");
+    expect(scopes).toContain("https://www.googleapis.com/auth/analytics.readonly");
+    expect(scopes).toContain("https://www.googleapis.com/auth/analytics.edit");
+    expect(scopes).toContain("https://www.googleapis.com/auth/tagmanager.publish");
+    expect(scopes).toContain("https://www.googleapis.com/auth/spreadsheets");
+
+    const [pending] = await harness.repo.listConnections(session.tenantId);
+    expect(pending!.accessMode).toBe("custom");
+
+    const rawState = url.searchParams.get("state")!;
+    const completed = await completeCallback(
+      harness.deps(),
+      session,
+      new URLSearchParams({ code: "auth-code", state: rawState }),
+    );
+    expect(completed.connection.accessMode).toBe("all");
+
+    const reconnect = await startConnect(harness.deps(), session, {
+      connectionId: pending!.id,
+    });
+    expect(new URL(reconnect.authorizationUrl).searchParams.get("login_hint")).toBe(
+      "a@example.com",
+    );
+  });
+
+  it("requests only read scopes in read-only mode", async () => {
+    const session = await harness.sessionFor(TENANT_A);
+    const start = await startConnect(harness.deps(), session, { mode: "read-only" });
+    const scopes = (new URL(start.authorizationUrl).searchParams.get("scope") ?? "").split(" ");
+    expect(scopes).toContain("https://www.googleapis.com/auth/analytics.readonly");
+    expect(scopes).not.toContain("https://www.googleapis.com/auth/analytics.edit");
+    expect(scopes).not.toContain("https://www.googleapis.com/auth/tagmanager.publish");
   });
 
   it("rejects unknown services and reconnects to missing connections", async () => {
@@ -424,6 +463,75 @@ describe("hosted Google connection lifecycle (#62)", () => {
     await discoverConnection(deps, session, done.connection.id);
     expect(await harness.repo.listResourceGrants(session.tenantId, done.connection.id)).toEqual(
       refreshed,
+    );
+  });
+
+  it("enables new assets in all mode and keeps opt-outs once the owner returns to custom", async () => {
+    const session = await harness.sessionFor(TENANT_A);
+    const google = {
+      token: tokenResponse({
+        scope: "openid email https://www.googleapis.com/auth/calendar.readonly",
+      }),
+      userinfo: { sub: "all-sub", email: "all@example.test", email_verified: true },
+    };
+    let expanded = false;
+    const runner: DiscoveryRunner = {
+      async discover() {
+        return mapWireReport({
+          resources: [
+            {
+              service: "calendar",
+              resource_type: "calendar",
+              resource_id: "primary@example.test",
+              display_name: "Primary",
+            },
+            ...(expanded
+              ? [
+                  {
+                    service: "calendar",
+                    resource_type: "calendar",
+                    resource_id: "holidays@example.test",
+                    display_name: "Holidays",
+                  },
+                ]
+              : []),
+          ],
+          statuses: { calendar: { state: "ok", detail: "", resource_count: 1, checked_at: "" } },
+        });
+      },
+    };
+    const deps = harness.deps({ google, runner });
+    const started = await startConnect(deps, session, { mode: "all" });
+    const done = await completeCallback(
+      deps,
+      session,
+      new URLSearchParams({
+        code: "code",
+        state: new URL(started.authorizationUrl).searchParams.get("state")!,
+      }),
+    );
+    const first = await harness.repo.listResourceGrants(session.tenantId, done.connection.id);
+    expect(first[0]!.enabled).toBe(true);
+
+    await harness.repo.updateConnectionAccessMode(session.tenantId, done.connection.id, "custom");
+    await harness.repo.upsertResourceGrant(
+      session.tenantId,
+      done.connection.id,
+      "calendar",
+      first[0]!.resourceId,
+      "calendar",
+      "Primary",
+      false,
+      "{}",
+    );
+    expanded = true;
+    await discoverConnection(deps, session, done.connection.id);
+    const refreshed = await harness.repo.listResourceGrants(session.tenantId, done.connection.id);
+    expect(refreshed.find((grant) => grant.resourceId === "primary@example.test")!.enabled).toBe(
+      false,
+    );
+    expect(refreshed.find((grant) => grant.resourceId === "holidays@example.test")!.enabled).toBe(
+      false,
     );
   });
 

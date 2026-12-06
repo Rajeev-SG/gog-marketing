@@ -2,6 +2,7 @@ import { toByteArray } from "./bytes.js";
 import { assertSafeAuditString, sanitizeAuditDetail } from "./audit-detail.js";
 import { HOSTED_SERVICES } from "../../app/src/scopes.js";
 import type {
+  AccessMode,
   AuditEvent,
   AuditEventInput,
   ConnectionCredentialInput,
@@ -113,6 +114,8 @@ export class HostedRepository {
       email,
       displayName,
       grantedScopesJson,
+      accessMode: "custom",
+      allowDestructive: false,
       status: "active",
       lastError: "",
       lastValidatedAt: null,
@@ -237,6 +240,36 @@ export class HostedRepository {
       .run();
   }
 
+  /** Change how much a connection exposes. Only explicit owner action calls this. */
+  /** Explicit Advanced permission; never implied by a direct access mode. */
+  async updateConnectionDestructivePermission(
+    tenantId: string,
+    connectionId: string,
+    allowDestructive: boolean,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    await this.db
+      .prepare(
+        "UPDATE hosted_google_connections SET allow_destructive = ?3, updated_at = ?4 WHERE id = ?1 AND tenant_id = ?2",
+      )
+      .bind(connectionId, tenantId, allowDestructive ? 1 : 0, now)
+      .run();
+  }
+
+  async updateConnectionAccessMode(
+    tenantId: string,
+    connectionId: string,
+    accessMode: AccessMode,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    await this.db
+      .prepare(
+        "UPDATE hosted_google_connections SET access_mode = ?3, updated_at = ?4 WHERE id = ?1 AND tenant_id = ?2",
+      )
+      .bind(connectionId, tenantId, accessMode, now)
+      .run();
+  }
+
   async deleteConnection(tenantId: string, connectionId: string): Promise<void> {
     await this.db
       .prepare("DELETE FROM hosted_google_connections WHERE id = ?1 AND tenant_id = ?2")
@@ -252,9 +285,9 @@ export class HostedRepository {
       .prepare(
         `INSERT INTO hosted_oauth_states
            (state_hash, tenant_id, connection_id, clerk_user_id, clerk_session_id, intent,
-            code_verifier, nonce, redirect_uri, scopes_json, services_json,
+            code_verifier, nonce, redirect_uri, scopes_json, services_json, access_mode,
             created_at, expires_at, consumed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL)`,
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL)`,
       )
       .bind(
         input.stateHash,
@@ -268,6 +301,7 @@ export class HostedRepository {
         input.redirectUri,
         JSON.stringify(input.scopes),
         JSON.stringify(input.services),
+        input.accessMode ?? "custom",
         now,
         input.expiresAt,
       )
@@ -1046,6 +1080,10 @@ function mapTenant(row: Record<string, unknown>): Tenant {
   };
 }
 
+function accessModeValue(raw: unknown): AccessMode {
+  return raw === "all" || raw === "read-only" || raw === "custom" ? raw : "custom";
+}
+
 function mapConnection(row: Record<string, unknown>): GoogleConnection {
   return {
     id: String(row.id),
@@ -1060,6 +1098,8 @@ function mapConnection(row: Record<string, unknown>): GoogleConnection {
     discoveryState: String(row.discovery_state ?? "") as GoogleConnection["discoveryState"],
     discoveryDetail: String(row.discovery_detail ?? ""),
     discoveryCheckedAt: row.discovery_checked_at ? String(row.discovery_checked_at) : null,
+    accessMode: accessModeValue(row.access_mode),
+    allowDestructive: Number(row.allow_destructive ?? 0) === 1,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -1078,6 +1118,7 @@ function mapOAuthState(row: Record<string, unknown>): OAuthStateRecord {
     redirectUri: String(row.redirect_uri),
     scopes: parseJsonArray(row.scopes_json),
     services: parseJsonArray(row.services_json),
+    accessMode: accessModeValue(row.access_mode),
     createdAt: String(row.created_at),
     expiresAt: String(row.expires_at),
     consumedAt: row.consumed_at ? String(row.consumed_at) : null,

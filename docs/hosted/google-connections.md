@@ -34,9 +34,66 @@ existing D1 database (`internal/hosted/state/`).
 4. **Discovery** — resource discovery runs through the #63 Go execution
    runner. Until that runner is configured, the outcome is explicitly
    `unavailable` (`runner_not_configured`): existing grants are never erased or
-   expanded, and no inventory is fabricated. Discovered resources persist as
-   grants defaulting to **disabled**; existing enable/disable choices are
-   preserved on rediscovery.
+   expanded, and no inventory is fabricated. In the default `all` and
+   `read-only` access modes new resources are available immediately; in
+   `custom` they persist as grants defaulting to **disabled**, and existing
+   enable/disable choices are always preserved on rediscovery.
+
+## Access modes (approved onboarding default, 5 Dec 2026)
+
+Each connection stores `access_mode`:
+
+| Mode | Requested scopes | MCP catalogue | New assets |
+| --- | --- | --- | --- |
+| `all` (new default) | Every audit-free service and write scope | Every non-destructive tool for a consented service, plus destructive tools only after Advanced permission | Enabled |
+| `read-only` | Every audit-free read scope | Read tools only | Enabled |
+| `custom` | Explicit services/writes | Only explicit asset and tool grants | Disabled |
+
+Consent is the authority in `all` and `read-only`: a read tool is listed when
+all read scopes for its service appear in the encrypted grant's
+`granted_scopes`; a write tool also needs the service's write scopes. Partial
+Google consent therefore leaves those tools out instead of producing
+"enabled but can't run" drift. Google still enforces the account's own access
+to each resource.
+
+Two boundaries remain server-side in direct modes:
+
+- **Writes need a first-party approval.** Every public MCP write that consent
+  auto-enabled returns `approval_required` with a URL before provider
+  dispatch. The signed-in owner approves the exact canonical arguments in
+  `hosted_mcp_action_approvals`; the client retries the identical call once,
+  and a replay or changed argument is refused. The Chat bridge keeps its own
+  durable approval and is never prompted twice.
+- **Destructive tools are off by default.** `drive_share`, `appscript_run`,
+  deletes, replaces, publishing and other runner-destructive operations use
+  the runner's shared potential-destructive classification. That includes
+  always-destructive tools and tools whose explicit arguments can replace or
+  remove content (`docs_write` replace, `slides_replace_text` empty
+  replacement, `forms_publish` unpublish, empty range/note replacement and
+  wildcard Admin updates). They are absent until the account's Advanced
+  "Allow delete, replace and publish tools" permission is on, and even then
+  each call still needs the exact-argument approval. The runner still checks
+  the exact arguments before provider dispatch.
+
+`drive.file` keeps its selected-file boundary: Drive, Docs, Sheets and Slides
+`file` tools require an enabled Picker-selected or app-created file grant even
+in direct modes. A caller-supplied file ID never synthesizes a grant and is
+denied unless that exact file was selected.
+
+Scope categories are unchanged by this feature: identity (`openid`, `email`)
+is always requested; `drive.file` is the non-sensitive Drive scope and remains
+selected-file only; the existing sensitive read/write scopes in
+`internal/hosted/policy/services.json` are requested only for their consented
+services; restricted Gmail, full Drive (`drive`) and Drive Activity stay
+excluded from the audit-free product.
+
+Existing rows migrate to `custom`, so no account widens silently. Changing a
+mode is an explicit settings action recorded as an audit event and never
+changes Google scopes or rewrites saved Custom asset/tool grants (so
+All -> Custom preserves earlier opt-outs). Reconnect applies the mode only
+after Google confirms the grant, and uses `login_hint` so the same account is
+preselected. Migration order is `0008_mcp_action_approvals.sql` then
+`0009_access_mode.sql`.
 
 ## Binding and replay resistance
 

@@ -14,7 +14,8 @@
  * metadata and are never part of any response, log, or audit row.
  */
 import { HostedRepository } from "../../state/src/repository.js";
-import type { GoogleConnection, ResourceGrant } from "../../state/src/types.js";
+import type { AccessMode, GoogleConnection, ResourceGrant } from "../../state/src/types.js";
+import { consentServiceIds } from "./consent.js";
 import {
   CredentialCipher,
   CredentialKeyError,
@@ -39,7 +40,6 @@ import {
   mergeScopes,
   normalizeServices,
   isHostedService,
-  UnknownServiceError,
   scopesForServices,
   assertHostedScopes,
   UnsafeHostedScopeError,
@@ -208,6 +208,8 @@ export interface ConnectionView {
   email: string;
   displayName: string;
   grantedScopes: string[];
+  accessMode: AccessMode;
+  allowDestructive: boolean;
   status: GoogleConnection["status"];
   lastError: string;
   lastValidatedAt: string | null;
@@ -411,6 +413,8 @@ function viewFor(connection: GoogleConnection): ConnectionView {
     email: connection.email,
     displayName: connection.displayName,
     grantedScopes,
+    accessMode: connection.accessMode,
+    allowDestructive: connection.allowDestructive,
     status: connection.status,
     lastError: connection.lastError,
     lastValidatedAt: connection.lastValidatedAt,
@@ -481,25 +485,35 @@ export interface StartResult {
   connectionId: string;
 }
 
+const ACCESS_MODES: readonly AccessMode[] = ["all", "read-only", "custom"];
+
+function isAccessMode(value: unknown): value is AccessMode {
+  return typeof value === "string" && (ACCESS_MODES as readonly string[]).includes(value);
+}
+
+function requestedAccessMode(body: { mode?: unknown }, fallback: AccessMode): AccessMode {
+  if (body.mode === undefined || body.mode === null) return fallback;
+  if (!isAccessMode(body.mode)) throw new ConnectError("invalid_request", 400);
+  return body.mode;
+}
+
+/**
+ * Option A's one-button consent asks Google once for every audit-free service.
+ * `read-only` keeps the write scopes out of the request entirely.
+ */
+function scopesForAccessMode(mode: AccessMode): { services: string[]; writeServices: string[] } {
+  if (mode === "custom") return { services: [], writeServices: [] };
+  const services = consentServiceIds();
+  const writeServices =
+    mode === "all" ? services.filter((name) => HOSTED_SERVICES[name]!.writeScopes.length) : [];
+  return { services, writeServices };
+}
+
 export async function startConnect(
   deps: ConnectDeps,
   session: ConnectSession,
-  body: { connectionId?: unknown; services?: unknown; writeServices?: unknown },
+  body: { connectionId?: unknown; services?: unknown; writeServices?: unknown; mode?: unknown },
 ): Promise<StartResult> {
-  let services: string[];
-  let writeServices: string[];
-  try {
-    services = normalizeServices(body.services);
-    writeServices = normalizeServices(body.writeServices);
-    scopesForServices(services, writeServices);
-  } catch (error) {
-    if (error instanceof UnknownServiceError) {
-      throw new ConnectError("invalid_request", 400);
-    }
-    throw new ConnectError("invalid_request", 400);
-  }
-  scopesForServices(services); // validates; identity scopes always included
-
   const intent: "connect" | "reconnect" = body.connectionId ? "reconnect" : "connect";
   let connection: GoogleConnection | null = null;
   if (intent === "reconnect") {
@@ -507,7 +521,32 @@ export async function startConnect(
     if (!id) throw new ConnectError("invalid_request", 400);
     connection = await deps.repo.getConnection(session.tenantId, id);
     if (!connection) throw new ConnectError("connection_not_found", 404);
+  }
+  const accessMode = requestedAccessMode(
+    body,
+    body.services !== undefined || body.writeServices !== undefined
+      ? "custom"
+      : (connection?.accessMode ?? "all"),
+  );
+
+  let services: string[];
+  let writeServices: string[];
+  if (accessMode !== "custom") {
+    ({ services, writeServices } = scopesForAccessMode(accessMode));
   } else {
+    try {
+      services = normalizeServices(body.services);
+      writeServices = normalizeServices(body.writeServices);
+      scopesForServices(services, writeServices);
+    } catch {
+      throw new ConnectError("invalid_request", 400);
+    }
+    if (intent === "connect" && services.length === 0) {
+      throw new ConnectError("invalid_request", 400);
+    }
+  }
+
+  if (intent === "connect") {
     // Pending placeholder; the verified Google identity replaces it only
     // after the callback identity check. Placeholder subjects are unique so
     // multiple concurrent attempts never collide.
@@ -522,8 +561,8 @@ export async function startConnect(
 
   // Reconnect retains previously consented hosted capabilities, even when
   // the UI submits only the stable connection handle.
-  if (intent === "reconnect") {
-    const previous = JSON.parse(connection.grantedScopesJson) as string[];
+  if (intent === "reconnect" && accessMode === "custom") {
+    const previous = JSON.parse(connection!.grantedScopesJson) as string[];
     for (const [service, info] of Object.entries(HOSTED_SERVICES)) {
       if (info.scopes.every((scope) => previous.includes(scope)) && !services.includes(service)) {
         services.push(service);
@@ -548,7 +587,7 @@ export async function startConnect(
   await deps.repo.createOAuthState({
     stateHash: await stateHash(state),
     tenantId: session.tenantId,
-    connectionId: connection.id,
+    connectionId: connection!.id,
     clerkUserId: session.userId,
     clerkSessionId: session.sessionId,
     intent,
@@ -557,6 +596,7 @@ export async function startConnect(
     redirectUri: deps.redirectUri,
     scopes,
     services,
+    accessMode,
     expiresAt,
   });
 
@@ -567,15 +607,18 @@ export async function startConnect(
     scopes,
     redirectUri: deps.redirectUri,
     forceConsent: true,
+    // Reconnect uses the stored account so Google does not offer a switch
+    // that leaves the original connection signed out.
+    ...(intent === "reconnect" && connection!.email ? { loginHint: connection!.email } : {}),
   });
 
-  await audit(deps, session, connection.id, "google.connect.start", "info", {
+  await audit(deps, session, connection!.id, "google.connect.start", "info", {
     operation: intent,
     service: services[0] ?? "",
     error: "none",
   });
 
-  return { authorizationUrl, connectionId: connection.id };
+  return { authorizationUrl, connectionId: connection!.id };
 }
 
 // ─── Callback ───────────────────────────────────────────────────────────────
@@ -771,6 +814,11 @@ export async function completeCallback(
     grantedScopesJson: JSON.stringify(mergedScopes),
   });
   await deps.repo.updateConnectionStatus(session.tenantId, connection.id, "active", "");
+  await deps.repo.updateConnectionAccessMode(
+    session.tenantId,
+    connection.id,
+    bound.accessMode ?? "custom",
+  );
   await audit(deps, session, connection.id, "google.connect.complete", "allow", {
     operation: bound.intent,
     service: bound.services[0] ?? "",
@@ -789,6 +837,7 @@ export async function completeCallback(
         HOSTED_SERVICES[name]!.scopes.every((scope) => token.grantedScopes.includes(scope)),
     ),
     token.accessToken,
+    bound.accessMode ?? "custom",
   );
 
   const updated = await deps.repo.getConnection(session.tenantId, connection.id);
@@ -806,6 +855,7 @@ async function runDiscovery(
   connectionId: string,
   services: string[],
   accessToken: string,
+  accessMode: AccessMode,
 ): Promise<DiscoveryView> {
   const persisted = await deps.repo.getConnection(session.tenantId, connectionId);
   const outcome: DiscoveryOutcome =
@@ -823,8 +873,9 @@ async function runDiscovery(
 
   const checkedAt = new Date(deps.now?.() ?? new Date()).toISOString();
   if (outcome.status === "ok" || outcome.status === "empty") {
-    // Preserve user enable/disable choices for known resources; new
-    // resources default to disabled (least privilege, no auto-expansion).
+    // Custom keeps user choices and disables every new resource. All/read-only
+    // make new assets available immediately, like the ones already granted.
+    const newResourceEnabled = accessMode !== "custom";
     const existing = await deps.repo.listResourceGrants(session.tenantId, connectionId);
     const preserved = new Map(
       existing.map((grant) => [resourceTuple(grant.service, grant.resourceId), grant.enabled]),
@@ -838,7 +889,9 @@ async function runDiscovery(
           resourceId: resource.resourceId,
           resourceType: resource.resourceType,
           displayName: resource.displayName,
-          enabled: preserved.get(resourceTuple(resource.service, resource.resourceId)) ?? false,
+          enabled:
+            preserved.get(resourceTuple(resource.service, resource.resourceId)) ??
+            newResourceEnabled,
           metadataJson: JSON.stringify(resource.metadata),
         })),
       );
@@ -900,7 +953,14 @@ export async function discoverConnection(
   const services = servicesForScopes(grantedScopes).filter(
     (name) => HOSTED_SERVICES[name]!.resourceModel,
   );
-  const discovery = await runDiscovery(deps, session, connection.id, services, accessToken);
+  const discovery = await runDiscovery(
+    deps,
+    session,
+    connection.id,
+    services,
+    accessToken,
+    connection.accessMode,
+  );
   const updated = await deps.repo.getConnection(session.tenantId, connection.id);
   return {
     connection: viewFor(updated ?? connection),
@@ -1087,6 +1147,83 @@ async function discoverWithPersistedIdentity(
 }
 
 // ─── Disconnect / refresh / list ────────────────────────────────────────────
+
+/**
+ * Explicit owner choice from Advanced. It never changes Google scopes: the
+ * token keeps whatever was granted, and the catalogue starts or stops exposing
+ * tools for those services. It must not rewrite saved Custom asset or tool
+ * grants, so switching All -> Custom preserves the owner's earlier opt-outs.
+ */
+export async function setConnectionAccessMode(
+  repo: HostedRepository,
+  session: ConnectSession,
+  connectionId: string,
+  body: { mode?: unknown },
+): Promise<ConnectionView> {
+  const connection = await repo.getConnection(session.tenantId, connectionId);
+  if (!connection) throw new ConnectError("connection_not_found", 404);
+  if (!isAccessMode(body.mode)) throw new ConnectError("invalid_request", 400);
+  if (body.mode === connection.accessMode) return viewFor(connection);
+  await repo.updateConnectionAccessMode(session.tenantId, connection.id, body.mode);
+  try {
+    await repo.appendAudit({
+      id: crypto.randomUUID(),
+      tenantId: session.tenantId,
+      connectionId: connection.id,
+      actorClerkUserId: session.userId,
+      action: "google.access.mode",
+      result: "allow",
+      detailJson: JSON.stringify({
+        operation: "access_mode",
+        mode: body.mode,
+        error: "none",
+      }),
+      latencyMs: null,
+    });
+  } catch {
+    // Persistence is authoritative; audit failure must not undo the choice.
+  }
+  const updated = await repo.getConnection(session.tenantId, connection.id);
+  return viewFor(updated ?? connection);
+}
+
+/** Destructive permission is a separate explicit Advanced choice. */
+export async function setConnectionDestructivePermission(
+  repo: HostedRepository,
+  session: ConnectSession,
+  connectionId: string,
+  body: { allowDestructive?: unknown },
+): Promise<ConnectionView> {
+  const connection = await repo.getConnection(session.tenantId, connectionId);
+  if (!connection) throw new ConnectError("connection_not_found", 404);
+  if (typeof body.allowDestructive !== "boolean") throw new ConnectError("invalid_request", 400);
+  if (body.allowDestructive === connection.allowDestructive) return viewFor(connection);
+  await repo.updateConnectionDestructivePermission(
+    session.tenantId,
+    connection.id,
+    body.allowDestructive,
+  );
+  try {
+    await repo.appendAudit({
+      id: crypto.randomUUID(),
+      tenantId: session.tenantId,
+      connectionId: connection.id,
+      actorClerkUserId: session.userId,
+      action: "google.access.destructive",
+      result: "allow",
+      detailJson: JSON.stringify({
+        operation: "access_destructive",
+        allow_destructive: body.allowDestructive,
+        error: "none",
+      }),
+      latencyMs: null,
+    });
+  } catch {
+    // Persistence is authoritative; audit failure must not undo the choice.
+  }
+  const updated = await repo.getConnection(session.tenantId, connection.id);
+  return viewFor(updated ?? connection);
+}
 
 export async function disconnect(
   deps: ConnectDeps,

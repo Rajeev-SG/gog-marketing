@@ -28,6 +28,7 @@ import {
   type ConnectSession,
 } from "./connect.js";
 import { EXECUTABLE_TOOLS } from "./tool-permissions.js";
+import { directToolPermission, effectiveDirectGrant } from "./access.js";
 import { HostedRepository } from "../../state/src/repository.js";
 import type {
   GoogleConnection,
@@ -421,9 +422,24 @@ export async function handleMcpMetadata(
 export async function policyTools(repo: HostedRepository, tenant: Tenant): Promise<McpTool[]> {
   if (tenant.status !== "active") return [];
   const permitted = new Map<string, string[]>();
+  const add = (name: string, connectionId: string) => {
+    const accounts = permitted.get(name) ?? [];
+    if (!accounts.includes(connectionId)) accounts.push(connectionId);
+    permitted.set(name, accounts);
+  };
   for (const connection of await repo.listConnections(tenant.id)) {
     if (connection.status !== "active") continue;
     const resources = await repo.listResourceGrants(tenant.id, connection.id);
+    if (connection.accessMode !== "custom") {
+      // Approved default: consent, not a second grant layer, decides what the
+      // agent can call. File tools still need a selected/app-created grant,
+      // and destructive tools need the explicit Advanced permission.
+      for (const definition of EXECUTABLE_TOOLS) {
+        if (!directToolPermission(connection, definition, resources)) continue;
+        add(definition.name, connection.id);
+      }
+      continue;
+    }
     for (const grant of await repo.listToolGrants(tenant.id, connection.id)) {
       const definition = EXECUTABLE_TOOLS.find(
         (entry) => entry.name === grant.toolName && entry.service === grant.service,
@@ -439,9 +455,7 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
               resource.resourceType === definition.resource_type,
           ))
       ) {
-        const accounts = permitted.get(grant.toolName) ?? [];
-        accounts.push(connection.id);
-        permitted.set(grant.toolName, accounts);
+        add(grant.toolName, connection.id);
       }
     }
   }
@@ -469,6 +483,30 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
       },
     };
   });
+}
+
+/** An explicit tool grant row, or the implicit grant of a direct access mode. */
+function effectiveToolGrant(
+  connection: GoogleConnection,
+  service: string,
+  toolName: string,
+  stored: ToolGrant[],
+  definition: { write: boolean; destructive: boolean },
+): ToolGrant | null {
+  if (connection.accessMode !== "custom") {
+    const grant = effectiveDirectGrant(connection, {
+      service,
+      write: definition.write,
+      destructive: definition.destructive,
+      resource_type: "",
+    });
+    return grant ? { ...grant, toolName } : null;
+  }
+  return (
+    stored.find(
+      (entry) => entry.toolName === toolName && entry.service === service && entry.enabled,
+    ) ?? null
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -601,6 +639,25 @@ async function resolveGrantedResource(
   connectionId: string | null,
   toolName: string,
 ): Promise<GrantedResource> {
+  const definition = EXECUTABLE_TOOLS.find(
+    (entry) => entry.name === toolName && entry.service === mapping.service,
+  );
+  const write = definition?.write === true;
+  const storedGrant = async (connection: GoogleConnection) => {
+    const definitionInfo = {
+      write,
+      destructive: definition?.destructive === true,
+    };
+    if (connection.accessMode !== "custom")
+      return effectiveToolGrant(connection, mapping.service, toolName, [], definitionInfo);
+    return effectiveToolGrant(
+      connection,
+      mapping.service,
+      toolName,
+      await repo.listToolGrants(tenantId, connection.id),
+      definitionInfo,
+    );
+  };
   if (mapping.resourceType === "") {
     const candidates: Array<{ connection: GoogleConnection; grant: null; toolGrant: ToolGrant }> =
       [];
@@ -610,10 +667,7 @@ async function resolveGrantedResource(
         : [await repo.getConnection(tenantId, connectionId)];
     for (const connection of connections) {
       if (!connection || connection.status !== "active") continue;
-      const toolGrant = (await repo.listToolGrants(tenantId, connection.id)).find(
-        (entry) =>
-          entry.toolName === toolName && entry.service === mapping.service && entry.enabled,
-      );
+      const toolGrant = await storedGrant(connection);
       if (toolGrant) candidates.push({ connection, grant: null, toolGrant });
     }
     if (candidates.length === 1) return { kind: "ok", ...candidates[0]! };
@@ -632,27 +686,33 @@ async function resolveGrantedResource(
     if (!connection || connection.status !== "active") {
       return { kind: "deny", reason: "connection_not_found" };
     }
+    const toolGrant = await storedGrant(connection);
+    if (!toolGrant) return { kind: "deny", reason: "grant_denied" };
+    // Direct modes hand the caller's resource ID to Google, which enforces the
+    // account's own access. Custom keeps the explicit asset grant.
+    if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
+      return { kind: "ok", connection, grant: null, toolGrant };
+    }
     const grant = (await repo.listResourceGrants(tenantId, connection.id)).find(matches);
     if (!grant || !grant.enabled) return { kind: "deny", reason: "grant_denied" };
-    const toolGrant = (await repo.listToolGrants(tenantId, connection.id)).find(
-      (entry) => entry.toolName === toolName && entry.service === mapping.service && entry.enabled,
-    );
-    if (!toolGrant) return { kind: "deny", reason: "grant_denied" };
     return { kind: "ok", connection, grant, toolGrant };
   }
 
   const candidates: Array<{
     connection: GoogleConnection;
-    grant: ResourceGrant;
+    grant: ResourceGrant | null;
     toolGrant: ToolGrant;
   }> = [];
   for (const connection of await repo.listConnections(tenantId)) {
     if (connection.status !== "active") continue;
-    const toolGrant = (await repo.listToolGrants(tenantId, connection.id)).find(
-      (entry) => entry.toolName === toolName && entry.service === mapping.service && entry.enabled,
-    );
+    const toolGrant = await storedGrant(connection);
     if (!toolGrant) continue;
-    for (const grant of await repo.listResourceGrants(tenantId, connection.id)) {
+    const connectionResources = await repo.listResourceGrants(tenantId, connection.id);
+    if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
+      candidates.push({ connection, grant: null, toolGrant });
+      continue;
+    }
+    for (const grant of connectionResources) {
       if (grant.enabled && matches(grant)) candidates.push({ connection, grant, toolGrant });
     }
   }
@@ -1051,6 +1111,9 @@ export async function handleToolCall(
         toolName: name,
         args,
         now: configuredNow(env),
+        // Consent can auto-enable every write in a direct mode; each one
+        // still needs the owner's exact one-use browser approval.
+        gateAllWrites: resolved.connection.accessMode !== "custom",
       });
     } catch {
       await writeToolAudit(
@@ -1248,7 +1311,7 @@ export async function handleToolCall(
       connectionId: resolved.connection.id,
       service: mapping.service,
       resourceType: mapping.resourceType,
-      resourceId: resolved.grant?.resourceId ?? "",
+      resourceId: resolved.grant?.resourceId ?? resourceId,
       accessToken,
       googleEmail: resolved.connection.email,
       googleSubject: resolved.connection.googleSubject,

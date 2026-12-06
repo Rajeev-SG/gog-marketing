@@ -17,6 +17,13 @@ import {
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import { ModelSelector, type ChatModelSettings } from "./model-selector.js";
 import { safeModelFailureMessage } from "./models.js";
+import {
+  accessQueryParams,
+  parseAccessDiagnosis,
+  settingsActionHref,
+  type AccessDiagnosis,
+} from "./ui-actions.js";
+import { registerWebMcpAccessActions } from "./webmcp.js";
 import "./style.css";
 
 type ChatThread = { id: string; title: string; createdAt: string; updatedAt: string };
@@ -66,7 +73,134 @@ function Markdown() {
   return <MarkdownTextPrimitive />;
 }
 
-function GoogleToolCard({
+function activeThreadForReturn(): string {
+  return new URL(window.location.href).searchParams.get("thread") ?? "original";
+}
+
+/** Keep the conversation a browser Back or the Settings return link lands in. */
+function withChatReturn(href: string): string {
+  const [path, anchor] = href.split("#");
+  const separator = path.includes("?") ? "&" : "?";
+  return (
+    path +
+    separator +
+    "from=chat&thread=" +
+    encodeURIComponent(activeThreadForReturn()) +
+    (anchor ? "#" + anchor : "")
+  );
+}
+
+function AccessDiagnosisCard({ result }: Pick<ToolCallMessagePartProps, "result">) {
+  const parsed = parseAccessDiagnosis(result);
+  const [checked, setChecked] = useState<AccessDiagnosis | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+  const shown = checked ?? parsed;
+  const checkAgain = async () => {
+    if (!shown || checking) return;
+    setChecking(true);
+    setError("");
+    try {
+      const response = await fetch(
+        "/api/chat/access/diagnose" +
+          accessQueryParams({
+            service: shown.service,
+            account: shown.account?.id ?? "",
+            resource: shown.resource?.id ?? "",
+            tool: shown.tool,
+          }),
+        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) },
+      );
+      if (!response.ok) throw new Error();
+      const next = parseAccessDiagnosis(await response.json());
+      if (!next) throw new Error();
+      setChecked(next);
+    } catch {
+      setError("Could not check again. Your existing Google access is unchanged.");
+    } finally {
+      setChecking(false);
+    }
+  };
+  const choices = shown?.choices ?? [];
+  const assetChoices = shown?.reason === "ambiguous_asset";
+  return (
+    <section className="google-tool access-diagnosis" aria-label="Google access diagnosis">
+      <h3>Google access check</h3>
+      {!shown ? (
+        <p role="status">
+          {result === undefined
+            ? "Checking saved Google access…"
+            : "Access details are unavailable."}
+        </p>
+      ) : (
+        <>
+          <p>
+            <strong>{shown.summary}</strong>
+          </p>
+          <p>{shown.detail}</p>
+          {shown.account && <p className="diagnosis-account">Account: {shown.account.email}</p>}
+          {choices.length > 0 && (
+            <div
+              className="choice-list"
+              role="group"
+              aria-label={
+                assetChoices ? "Choose one property or site" : "Choose one Google account"
+              }
+            >
+              {choices.map((choice) => {
+                const action = shown.action
+                  ? {
+                      ...shown.action,
+                      ...(assetChoices ? { resource: choice.id } : { account: choice.id }),
+                      ...(assetChoices && choice.service ? { service: choice.service } : {}),
+                      label: choice.label || choice.email || choice.id,
+                    }
+                  : null;
+                return action ? (
+                  <LinkButton key={choice.id} href={withChatReturn(settingsActionHref(action))}>
+                    {choice.label || choice.email || choice.id}
+                  </LinkButton>
+                ) : null;
+              })}
+            </div>
+          )}
+          {shown.action && (
+            <div className="approval-actions">
+              <LinkButton variant="primary" href={withChatReturn(settingsActionHref(shown.action))}>
+                {shown.action.label}
+              </LinkButton>
+            </div>
+          )}
+          <div className="approval-actions">
+            <Button onPress={() => void checkAgain()} isPending={checking}>
+              {checking ? "Checking…" : "Check again"}
+            </Button>
+          </div>
+          <p role="status">
+            {shown.status === "ready"
+              ? shown.nextRead
+                ? "Access is ready. Ask me to run " + shown.nextRead.tool + " to verify the read."
+                : "Access is ready."
+              : shown.reason === "ready"
+                ? "Access is ready."
+                : "No Google data or grants were changed by this check."}
+          </p>
+          {error && <p role="alert">{error}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function GoogleToolCard(props: ToolCallMessagePartProps) {
+  return props.toolName === "google_access_diagnose" ? (
+    <AccessDiagnosisCard result={props.result} />
+  ) : (
+    <StandardGoogleToolCard {...props} />
+  );
+}
+
+function StandardGoogleToolCard({
   toolName,
   args,
   result,
@@ -225,6 +359,14 @@ function Chat({
       try {
         const data = JSON.parse(String(event.data)) as { type?: unknown };
         if (data.type === "gog-model-changed") setModelSettingsVersion((value) => value + 1);
+        else if (data.type === "gog-approval-expired")
+          setTurnNotice(
+            "That approval expired or was already used. Nothing was executed. Ask Gog to propose the action again.",
+          );
+        else if (data.type === "gog-approval-unavailable")
+          setTurnNotice(
+            "Your session could not be verified for that approval. Nothing was executed. Try the decision again.",
+          );
       } catch {
         /* Native protocol frames are handled by the SDK. */
       }
@@ -615,6 +757,27 @@ function App() {
   const [gate, setGate] = useState<SessionGate>("loading");
   const [message, setMessage] = useState("");
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const conversation = session?.conversation ?? null;
+  useEffect(() => {
+    // Progressive enhancement: absent/denied WebMCP leaves the signed-in UI unchanged.
+    if (!conversation) return;
+    const registration = registerWebMcpAccessActions({
+      diagnose: async (query) => {
+        try {
+          const response = await fetch("/api/chat/access/diagnose" + accessQueryParams(query), {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!response.ok) return null;
+          return parseAccessDiagnosis(await response.json());
+        } catch {
+          return null;
+        }
+      },
+      navigate: (href) => window.location.assign(withChatReturn(href)),
+    });
+    return registration.dispose;
+  }, [conversation]);
   const applySession = useCallback(
     (data: ChatSession) => {
       // A recovered/new thread must not inherit a dialog whose DOM was unmounted.
