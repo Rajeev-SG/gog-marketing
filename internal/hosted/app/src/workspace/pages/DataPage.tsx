@@ -335,17 +335,20 @@ function ToolPanel({ connection }: { connection: Connection }) {
     setFilter("all");
     setShowUnshared(false);
   }, [connection.id]);
-  const hidden = hiddenToolCount(connection, ws.tools);
+  // Render only the toolkit owned by this account. A toolkit still loading for
+  // the previously selected account must never appear editable here.
+  const ownedTools = ws.toolsOwner === connection.id ? ws.tools : [];
+  const hidden = hiddenToolCount(connection, ownedTools);
   const who = accountName(connection);
   const groups = visibleToolGroups(
     connection,
-    filteredToolCatalog(ws.tools, search, filter),
+    filteredToolCatalog(ownedTools, search, filter),
     ws.toolChoices,
     showUnshared,
   );
   const visible = groups.flatMap((group) => group.tools);
   const enabledVisible = visible.filter((tool) => ws.toolChoices.get(tool.name)?.enabled).length;
-  const ready = ws.toolState === "ready";
+  const ready = ws.toolState === "ready" && ws.toolsOwner === connection.id;
   useFocusHighlight(ready);
   const canEnableReads = groups.some(
     (group) =>

@@ -94,6 +94,8 @@ export async function openHome(
     /** Serve connection mode + tools from mutable state so mode changes refresh. */
     accessModeAware?: boolean;
     toolsForMode?: (mode: string) => unknown[];
+    toolsByConnection?: Record<string, unknown[]>;
+    holdAccessFor?: { connectionId: string; gate: Promise<void> };
     postBodies?: Array<{ path: string; body: unknown }>;
     config?: Record<string, unknown>;
   } = {},
@@ -141,12 +143,15 @@ export async function openHome(
     }
     if (
       method === "POST" &&
-      options.accessModeAware &&
+      (options.accessModeAware || options.holdAccessFor) &&
       /^\/api\/google\/connections\/[^/]+\/access$/.test(url.pathname)
     ) {
       const body = route.request().postDataJSON() as { mode?: string };
       options.postBodies?.push({ path: url.pathname, body });
-      if (typeof body.mode === "string") currentMode = body.mode;
+      const hold = options.holdAccessFor;
+      if (hold && url.pathname.includes(`/connections/${hold.connectionId}/access`))
+        await hold.gate;
+      if (options.accessModeAware && typeof body.mode === "string") currentMode = body.mode;
       return route.fulfill({ json: { ok: true } });
     }
     if (method === "POST" && url.pathname.startsWith("/api/google/")) {
@@ -162,26 +167,30 @@ export async function openHome(
     if (url.pathname === "/api/google/tools")
       return route.fulfill({
         json: {
-          tools: options.toolsForMode
-            ? options.toolsForMode(currentMode)
-            : (options.tools ?? [
-                {
-                  name: "analytics_run_report",
-                  service: "analytics",
-                  description: "Run a report.",
-                  write: false,
-                  enabled: options.toolsEnabled ?? false,
-                  allowDestructive: false,
-                },
-                {
-                  name: "tagmanager_update_tag",
-                  service: "tagmanager",
-                  description: "Update a tag.",
-                  write: true,
-                  enabled: false,
-                  allowDestructive: false,
-                },
-              ]),
+          tools: options.toolsByConnection
+            ? (options.toolsByConnection[
+                new URL(route.request().url()).searchParams.get("connectionId") ?? ""
+              ] ?? [])
+            : options.toolsForMode
+              ? options.toolsForMode(currentMode)
+              : (options.tools ?? [
+                  {
+                    name: "analytics_run_report",
+                    service: "analytics",
+                    description: "Run a report.",
+                    write: false,
+                    enabled: options.toolsEnabled ?? false,
+                    allowDestructive: false,
+                  },
+                  {
+                    name: "tagmanager_update_tag",
+                    service: "tagmanager",
+                    description: "Update a tag.",
+                    write: true,
+                    enabled: false,
+                    allowDestructive: false,
+                  },
+                ]),
         },
       });
     return route.abort();

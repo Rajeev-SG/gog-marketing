@@ -702,3 +702,100 @@ test("@deterministic All→Custom activates billing without reload, Custom→All
   expect(last.grants.some((grant) => grant.allowBillable === true)).toBe(false);
   await expect(page.getByText("Could not save tool permissions.")).toHaveCount(0);
 });
+
+test("@deterministic a delayed A mode reply never replaces B's toolkit", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const posts: Array<{ path: string; body: unknown }> = [];
+  const conns = {
+    connections: [
+      {
+        id: "a-conn",
+        email: "a@example.com",
+        status: "active",
+        accessMode: "all",
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+      {
+        id: "b-conn",
+        email: "b@example.com",
+        status: "active",
+        accessMode: "custom",
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+    ],
+  };
+  const readTool = (name: string) => ({
+    name,
+    service: "bigquery",
+    description: "Read.",
+    write: false,
+    billable: false,
+    billableStatus: null,
+    billableProject: "",
+    billableProjectId: "",
+    enabled: false,
+    allowDestructive: false,
+    allowBillable: false,
+  });
+  await openHome(page, conns as never, {
+    path: "/settings/tools?account=a-conn",
+    postBodies: posts,
+    holdAccessFor: { connectionId: "a-conn", gate },
+    toolsByConnection: {
+      "a-conn": [
+        billableTool({
+          billableStatus: "needs_custom",
+          enabled: false,
+          billableProject: "",
+          billableProjectId: "",
+        }),
+        readTool("bigquery_datasets_list"),
+      ],
+      "b-conn": [readTool("bigquery_tables_list")],
+    },
+    config: {
+      focus: {
+        section: "tools",
+        account: "a-conn",
+        service: "bigquery",
+        resource: "",
+        tool: "",
+      },
+    },
+  });
+
+  await page.getByRole("button", { name: "Switch to Custom to allow paid reports" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Switch to Custom", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Google account/ }).click();
+  await page.getByRole("option", { name: /b@example.com/ }).click();
+  await expect(page.getByText("bigquery_tables_list")).toBeVisible();
+
+  // A's delayed mode response lands only after B's toolkit is on screen.
+  release();
+  await expect.poll(() => posts.some((entry) => entry.path.endsWith("/access"))).toBe(true);
+  await page.waitForTimeout(400);
+
+  await expect(page.getByText("bigquery_tables_list")).toBeVisible();
+  await expect(page.getByText("bigquery_saved_report")).toHaveCount(0);
+  await expect(page.getByText("bigquery_datasets_list")).toHaveCount(0);
+
+  await page.getByText("Tables List", { exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const saved = () =>
+    posts.find((entry) => entry.path === "/api/google/tools")?.body as
+      | { grants: Array<{ toolName: string }> }
+      | undefined;
+  await expect
+    .poll(() => saved()?.grants.map((grant) => grant.toolName))
+    .toEqual(["bigquery_tables_list"]);
+});
