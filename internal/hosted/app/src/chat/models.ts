@@ -34,11 +34,13 @@ export interface ChatModelSettings {
     globalRequestsPerDay: number;
     tenantRequestsPerDay: number;
     tenantTokensPerDay: number;
+    globalTokensPerDay: number;
   };
   usage?: {
     tenantRequestsToday: number;
     tenantTokensToday: number;
     globalRequestsToday: number;
+    globalTokensToday: number;
     resetsAt: string;
   };
 }
@@ -158,6 +160,7 @@ export type ModelFailure =
   | "model_not_allowed"
   | "paid_not_enabled"
   | "budget"
+  | "budget_tokens"
   | "provider_busy"
   | "context"
   | "privacy"
@@ -175,6 +178,8 @@ export function modelFailureMessage(code: ModelFailure): string {
       return "Paid models are disabled without explicit owner authorization and verified spending limits. Choose another available model.";
     case "budget":
       return "You've reached the chat usage limit for this model. Per-minute limits clear within a minute; daily allowances reset at 00:00 UTC. Open Model details to see today's usage. No different model is used automatically.";
+    case "budget_tokens":
+      return "You've reached the daily token allowance for this model. Tokens reset at 00:00 UTC. Open Model details to see today's token usage. No different model is used automatically.";
     case "provider_busy":
       return "The selected model is busy right now. Wait a minute and retry, or choose another model. Your message is saved and no different model is used automatically.";
     case "context":
@@ -191,6 +196,7 @@ export function safeModelFailureMessage(error: unknown): string {
     "model_not_allowed",
     "paid_not_enabled",
     "budget",
+    "budget_tokens",
     "provider_busy",
     "context",
     "privacy",

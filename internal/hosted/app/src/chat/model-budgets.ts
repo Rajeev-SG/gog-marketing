@@ -252,6 +252,7 @@ export interface ModelUsageSummary {
   tenantRequestsToday: number;
   tenantTokensToday: number;
   globalRequestsToday: number;
+  globalTokensToday: number;
   /** Next UTC midnight, when the daily allowances reset. */
   resetsAt: string;
 }
@@ -265,7 +266,13 @@ export async function readModelUsage(
 ): Promise<ModelUsageSummary> {
   const day = utcDay(now);
   const resetsAt = new Date((Number(day) + 1) * 86_400_000).toISOString();
-  const empty = { tenantRequestsToday: 0, tenantTokensToday: 0, globalRequestsToday: 0, resetsAt };
+  const empty = {
+    tenantRequestsToday: 0,
+    tenantTokensToday: 0,
+    globalRequestsToday: 0,
+    globalTokensToday: 0,
+    resetsAt,
+  };
   if (typeof tenantId !== "string" || !TENANT_ID_PATTERN.test(tenantId)) return empty;
   const lane = paid ? "paid-" : "";
   const rows = await repo.db
@@ -288,8 +295,24 @@ export async function readModelUsage(
     tenantRequestsToday: value(TENANT_SCOPE_PREFIX + tenantId, `${lane}model-requests-day:${day}`),
     tenantTokensToday: value(TENANT_SCOPE_PREFIX + tenantId, `${lane}model-tokens-day:${day}`),
     globalRequestsToday: value(GLOBAL_SCOPE_KEY, `${lane}model-requests-day:${day}`),
+    globalTokensToday: value(GLOBAL_SCOPE_KEY, `${lane}model-tokens-day:${day}`),
     resetsAt,
   };
+}
+
+/** Name the dimension that blocked a reservation after the atomic reserve fails. */
+export function modelBudgetFailureReason(
+  usage: Pick<ModelUsageSummary, "tenantTokensToday" | "globalTokensToday">,
+  reservation: ModelRequestReservation,
+  limits: ModelRequestLimits = DEFAULT_MODEL_REQUEST_LIMITS,
+): "tokens" | "requests" {
+  const delta = reservation.inputTokens + reservation.outputTokens;
+  const tenantLimit = reservation.paid ? limits.paidTenantDayTokens : limits.tenantDayTokens;
+  const globalLimit = reservation.paid ? limits.paidGlobalDayTokens : limits.globalDayTokens;
+  return usage.tenantTokensToday + delta > tenantLimit ||
+    usage.globalTokensToday + delta > globalLimit
+    ? "tokens"
+    : "requests";
 }
 
 /** Request-count and token allowances for the lane a model belongs to. */
@@ -297,16 +320,19 @@ export function modelRequestAllowances(paid: boolean): {
   tenantRequestsPerDay: number;
   globalRequestsPerDay: number;
   tenantTokensPerDay: number;
+  globalTokensPerDay: number;
 } {
   return paid
     ? {
         tenantRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidTenantDay,
         globalRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidGlobalDay,
         tenantTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidTenantDayTokens,
+        globalTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.paidGlobalDayTokens,
       }
     : {
         tenantRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.tenantDay,
         globalRequestsPerDay: DEFAULT_MODEL_REQUEST_LIMITS.globalDay,
         tenantTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.tenantDayTokens,
+        globalTokensPerDay: DEFAULT_MODEL_REQUEST_LIMITS.globalDayTokens,
       };
 }

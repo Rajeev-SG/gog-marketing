@@ -855,6 +855,7 @@ export function evaluateAccess(snapshot: AccessSnapshot, query: AccessQuery): Ac
     "Access is ready for " + account.email + ".",
     "The account, service and selected asset or tool are enabled for your AI tools.",
   );
+  if (resource) result.resource = { id: resource.id, type: resource.type, name: resource.name };
   result.nextRead = nextRead(account, effectiveService, resource?.id ?? directResourceId);
   return finish(result);
 }

@@ -37,6 +37,7 @@ const settings: ChatModelSettings = {
     globalRequestsPerDay: 500,
     tenantRequestsPerDay: 40,
     tenantTokensPerDay: 15000,
+    globalTokensPerDay: 30000,
   },
 };
 
@@ -68,7 +69,9 @@ it("renders model labels, the selected value, limits and the last routed model",
   expect(markup).toContain("<dt>Model</dt><dd>Fast and free</dd>");
   expect(markup).toContain("<dd>minimax/minimax-m3.1-flash:free</dd>");
   expect(markup).toContain("Up to 40 model requests a day");
+  expect(markup).toContain("Up to 15000 tokens a day");
   expect(markup).toContain("Up to 500 requests a day across all users");
+  expect(markup).toContain("Up to 30000 tokens a day across all users");
   expect(markup).toContain("Daily at 00:00 UTC");
 });
 
@@ -103,11 +106,14 @@ it("shows today's usage and the reset time when usage is available (C05)", () =>
       tenantRequestsToday: 12,
       tenantTokensToday: 900,
       globalRequestsToday: 77,
+      globalTokensToday: 2000,
       resetsAt: "2026-11-02T00:00:00.000Z",
     },
   };
   const markup = render({ settings });
   expect(markup).toContain("You&#x27;ve used 12 of 40 model requests");
+  expect(markup).toContain("You&#x27;ve used 900 of 15000 tokens");
   expect(markup).toContain("77 of 500 requests used across all users");
+  expect(markup).toContain("2000 of 30000 tokens used across all users");
   expect(markup).toContain("(00:00 UTC)");
 });

@@ -183,11 +183,67 @@ describe("access diagnosis reason mapping (#155)", () => {
     );
     expect(result.reason).toBe("ready");
     expect(result.action).toBeNull();
+    expect(result.resource).toEqual({ id: "properties/1", type: "property", name: "Main" });
     expect(result.nextRead).toMatchObject({
       tool: "analytics_properties_get",
       connectionId: "conn-1",
       arguments: { property: "properties/1" },
     });
+  });
+
+  it("resolves canonical and bare GA4 ids without disclosing another property", () => {
+    const tools = [
+      {
+        service: "analytics",
+        name: "analytics_properties_get",
+        enabled: true,
+        available: true,
+        write: false,
+        destructive: false,
+      },
+    ];
+    const resources = [
+      {
+        service: "analytics",
+        id: "properties/153293282",
+        type: "property",
+        name: "Demo",
+        enabled: true,
+      },
+      {
+        service: "analytics",
+        id: "properties/498363924",
+        type: "property",
+        name: "Owned",
+        enabled: true,
+      },
+    ];
+    for (const [reference, expected] of [
+      ["properties/153293282", "properties/153293282"],
+      ["153293282", "properties/153293282"],
+      ["properties/498363924", "properties/498363924"],
+    ] as const) {
+      const result = evaluateAccess(snapshot({ resources, tools }), {
+        ...EMPTY_QUERY,
+        service: "analytics",
+        resource: reference,
+      });
+      expect(result.reason).toBe("ready");
+      expect(result.resource).toEqual({
+        id: expected,
+        type: "property",
+        name: expected === "properties/153293282" ? "Demo" : "Owned",
+      });
+      expect(result.nextRead?.arguments).toEqual({ property: expected });
+    }
+    const unknown = evaluateAccess(snapshot({ resources, tools }), {
+      ...EMPTY_QUERY,
+      service: "analytics",
+      resource: "properties/999999999",
+    });
+    expect(unknown.reason).toBe("unknown_reference");
+    expect(unknown.resource).toBeNull();
+    expect(JSON.stringify(unknown)).not.toContain("Owned");
   });
 
   it("does not report ready for a known enabled asset without a usable tool", () => {
