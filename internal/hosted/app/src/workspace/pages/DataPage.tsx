@@ -372,8 +372,25 @@ function ToolPanel({ connection }: { connection: Connection }) {
     }
     ws.setToolChoice(
       tool.name,
-      on ? { enabled: true } : { enabled: false, allowDestructive: false },
+      on ? { enabled: true } : { enabled: false, allowDestructive: false, allowBillable: false },
     );
+  };
+  const toggleBillable = async (tool: Tool, on: boolean) => {
+    if (on) {
+      const ok = await confirm({
+        title: "Allow paid BigQuery queries?",
+        body: (
+          <p>
+            <strong>{readableToolLabel(tool)}</strong> runs one fixed report query billed to the
+            BigQuery project you shared, capped at 1 GiB for each job. It never accepts your own
+            SQL, and results are limited to 1000 rows.
+          </p>
+        ),
+        confirmLabel: "Allow paid queries",
+      });
+      if (!ok) return;
+    }
+    ws.setToolChoice(tool.name, { allowBillable: on });
   };
   const toggleDestructive = async (tool: Tool, on: boolean) => {
     if (on) {
@@ -559,6 +576,17 @@ function ToolPanel({ connection }: { connection: Connection }) {
                             >
                               {toolActionLabel(tool)}
                             </Checkbox>
+                            {tool.billable && (
+                              <Checkbox
+                                className="tool-destructive"
+                                aria-label={`Also allow paid BigQuery queries with ${readableToolLabel(tool)}`}
+                                isSelected={choice.allowBillable}
+                                isDisabled={!choice.enabled}
+                                onChange={(on) => void toggleBillable(tool, on)}
+                              >
+                                Allow paid report queries billed to the shared project
+                              </Checkbox>
+                            )}
                             {tool.write && (
                               <Checkbox
                                 className="tool-destructive"

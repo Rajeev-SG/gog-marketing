@@ -30,6 +30,7 @@ export interface ToolExecutionRequest {
     allowedTools: string[];
     allowWrite: boolean;
     allowDestructive: boolean;
+    allowBillable: boolean;
   };
 }
 
@@ -258,6 +259,7 @@ export class RemoteToolRunner implements ToolRunner {
                 resource,
                 allow_write: request.nativeTool.allowWrite,
                 allow_destructive: request.nativeTool.allowDestructive,
+                allow_billable: request.nativeTool.allowBillable,
               },
             },
           }

@@ -61,8 +61,9 @@ func bigQueryReportCall(t *testing.T, harness *testHarness, args map[string]any,
 			Name: "bigquery_saved_report", Arguments: args,
 			Authorization: ToolAuthorization{
 				Service: "bigquery", AllowedTools: []string{"bigquery_saved_report"},
-				Scopes:   []string{"https://www.googleapis.com/auth/bigquery"},
-				Resource: &ResourceGrantInput{Service: "bigquery", ResourceType: "project", ResourceID: grantProject, Enabled: true},
+				Scopes:        []string{"https://www.googleapis.com/auth/bigquery"},
+				AllowBillable: true,
+				Resource:      &ResourceGrantInput{Service: "bigquery", ResourceType: "project", ResourceID: grantProject, Enabled: true},
 			},
 		}
 	})
@@ -367,5 +368,86 @@ func TestBigQuerySavedReportAdmitsFixedWireBody(t *testing.T) {
 
 	if err := nativeRequestGuard(invocation)(request); err != nil {
 		t.Fatalf("fixed body denied by guard: %v", err)
+	}
+}
+
+func TestBigQuerySavedReportRequiresBillableOptIn(t *testing.T) {
+	var calls atomic.Int64
+	harness := bigQueryReportHarness(t, func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"totalBytesProcessed":"1"}`)), Request: r}, nil
+	}, &calls)
+
+	args := map[string]any{
+		"report": "google_ads_campaign_daily", "project": "customer-proj",
+		"start_date": "2026-12-01", "end_date": "2026-12-07",
+	}
+	body := nativeToolBody(t, func(req *Request) {
+		req.Tool = &ToolInvocation{
+			Name: "bigquery_saved_report", Arguments: args,
+			Authorization: ToolAuthorization{
+				Service: "bigquery", AllowedTools: []string{"bigquery_saved_report"},
+				Scopes:   []string{"https://www.googleapis.com/auth/bigquery"},
+				Resource: &ResourceGrantInput{Service: "bigquery", ResourceType: "project", ResourceID: "customer-proj", Enabled: true},
+			},
+		}
+	})
+
+	response := postExecute(t, harness.server, signInvocation(t, body, func(claims map[string]any) { claims["operation"] = OperationToolCall }), body)
+	if response.OK {
+		t.Fatal("billable report ran without the owner opt-in")
+	}
+
+	if calls.Load() != 0 {
+		t.Fatal("billable report reached Google without the owner opt-in")
+	}
+}
+
+func TestBigQuerySavedReportFailsOnOverLimitRows(t *testing.T) {
+	row := `{"f":[{"v":"0000000000"},{"v":"111"},{"v":"Brand renamed"},{"v":"ENABLED"},{"v":"2026-12-01"},{"v":"750000"},{"v":"0.75"},{"v":"GBP"},{"v":"1"},{"v":"15"},{"v":"7"},{"v":"70"},{"v":"1796256000000000"},{"v":"2026-12-01"}]}`
+	payload := func(count int) string {
+		rows := make([]string, count)
+		for i := range rows {
+			rows[i] = row
+		}
+
+		return `{"jobReference":{"projectId":"customer-proj","jobId":"job_rows"},"jobComplete":true,"schema":{"fields":[` +
+			`{"name":"customer_id","type":"STRING"},{"name":"campaign_id","type":"INTEGER"},{"name":"campaign_name","type":"STRING"},` +
+			`{"name":"campaign_status_latest_snapshot","type":"STRING"},{"name":"report_date","type":"DATE"},` +
+			`{"name":"cost_micros","type":"INTEGER"},{"name":"cost","type":"FLOAT"},{"name":"currency_code","type":"STRING"},` +
+			`{"name":"conversions","type":"FLOAT"},{"name":"conversions_value","type":"FLOAT"},{"name":"clicks","type":"INTEGER"},` +
+			`{"name":"impressions","type":"INTEGER"},{"name":"latest_partition_time","type":"TIMESTAMP"},{"name":"latest_report_date","type":"DATE"}]},` +
+			`"rows":[` + strings.Join(rows, ",") + `]}`
+	}
+
+	for _, testCase := range []struct {
+		rows   int
+		wantOK bool
+	}{
+		{rows: bigqueryreport.MaxRows, wantOK: true},
+		{rows: bigqueryreport.MaxRows + 1, wantOK: false},
+	} {
+		rows := testCase.rows
+		var calls atomic.Int64
+		harness := bigQueryReportHarness(t, func(r *http.Request) (*http.Response, error) {
+			body, _ := io.ReadAll(r.Body)
+			decoded := map[string]any{}
+			_ = json.Unmarshal(body, &decoded)
+
+			result := payload(rows)
+			if decoded["dryRun"] == true {
+				result = `{"totalBytesProcessed":"1024"}`
+			}
+
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(result)), Request: r}, nil
+		}, &calls)
+
+		response := bigQueryReportCall(t, harness, map[string]any{"report": "google_ads_campaign_daily", "start_date": "2026-12-01", "end_date": "2026-12-07"}, "")
+		if response.OK != testCase.wantOK {
+			t.Fatalf("rows=%d ok=%v body=%s", rows, response.OK, response.Body)
+		}
+
+		if !testCase.wantOK && (response.Error.Code != "report_too_large" || !strings.Contains(response.Error.Message, "narrow the date range")) {
+			t.Fatalf("rows=%d error = %+v", rows, response.Error)
+		}
 	}
 }

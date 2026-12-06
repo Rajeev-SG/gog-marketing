@@ -32,6 +32,7 @@ type ToolAuthorization struct {
 	Resource         *ResourceGrantInput `json:"resource"`
 	AllowWrite       bool                `json:"allow_write"`
 	AllowDestructive bool                `json:"allow_destructive"`
+	AllowBillable    bool                `json:"allow_billable"`
 }
 
 type NativeToolBinding struct {
@@ -241,6 +242,10 @@ func validateToolInvocation(invocation *ToolInvocation) error {
 		return invalidf("destructive grant is disabled")
 	}
 
+	if err := validateBillableToolAuthorization(invocation); err != nil {
+		return err
+	}
+
 	if err := validateSupplementalToolAuthorization(invocation); err != nil {
 		return err
 	}
@@ -312,6 +317,14 @@ func validateToolInvocation(invocation *ToolInvocation) error {
 	}
 
 	return validateNativeResourceArgument(binding.ResourceType, argument)
+}
+
+func validateBillableToolAuthorization(invocation *ToolInvocation) error {
+	if invocation.Name == bigQueryReportTool && !invocation.Authorization.AllowBillable {
+		return invalidf("billable grant is disabled")
+	}
+
+	return nil
 }
 
 func validateNativeNoteClear(invocation *ToolInvocation) error {
@@ -563,6 +576,16 @@ func admitNamedActionMethod(name, path, method string) error {
 	return nil
 }
 
+// responseBudget raises the bounded output for the fixed saved report so one
+// full 1000-row page fits; every other tool keeps the engine default.
+func (s *Server) responseBudget(req *Request) int {
+	if req != nil && req.Tool != nil && req.Tool.Name == bigQueryReportTool {
+		return bigQueryReportMaxResponseBytes
+	}
+
+	return s.Engine.MaxResponseBytes
+}
+
 func (s *Server) executeNativeTool(ctx context.Context, req *Request) outcome {
 	if s.Engine.ExecuteNative == nil {
 		return engineOutcome("native tool execution unavailable")
@@ -580,8 +603,9 @@ func (s *Server) executeNativeTool(ctx context.Context, req *Request) outcome {
 	result, err := s.Engine.ExecuteNative(ctx, req.Tool.Name, req.Tool.Arguments, native.Options{
 		Account: req.GoogleEmail, AccessToken: req.AccessToken,
 		AllowWrite:     req.Tool.Authorization.AllowWrite,
+		AllowBillable:  req.Tool.Authorization.AllowBillable,
 		Force:          req.Tool.Authorization.AllowDestructive,
-		MaxOutputBytes: s.Engine.MaxResponseBytes, Services: s.Engine.NativeServices,
+		MaxOutputBytes: s.responseBudget(req), Services: s.Engine.NativeServices,
 		RequestGuard: nativeRequestGuard(req.Tool),
 	})
 	if err != nil {
@@ -594,6 +618,8 @@ func (s *Server) executeNativeTool(ctx context.Context, req *Request) outcome {
 			return invalidOutcome("invalid typed tool input")
 		case errors.Is(err, native.ErrOutputLimit):
 			return outcome{status: 422, err: &apiError{Code: "output_limit", Message: "result exceeded output limit"}}
+		case errors.Is(err, native.ErrReportTooLarge):
+			return outcome{status: 422, err: &apiError{Code: "report_too_large", Message: "report returned more than 1000 rows; narrow the date range"}}
 		case errors.Is(err, native.ErrWorkspaceRequired):
 			return outcome{status: 422, err: &apiError{Code: "workspace_required", Message: "This Drive Labels tool requires a Google Workspace customer. Reconnect with a Workspace account that can access Drive labels."}}
 		default:

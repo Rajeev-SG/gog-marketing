@@ -30,8 +30,14 @@ SELECT customer_id, campaign_id, campaign_name, campaign_status_latest_snapshot,
 FROM `<project>.google_ads_reporting.google_ads_campaign_daily`
 WHERE report_date BETWEEN @start_date AND @end_date
 ORDER BY report_date, customer_id, campaign_id
-LIMIT 1000
+LIMIT 1001
 ```
+
+`LIMIT 1001` is a diagnostic sentinel, not the published row bound: 1000 rows
+succeed, and a 1001st row fails the call with "narrow the date range" instead of
+silently truncating the report. The owner view stays a plain view; Track B's
+`campaign_daily_report.sql` shows the same query with `LIMIT 1000` for manual
+use.
 
 `@start_date` and `@end_date` are bound `DATE` parameters. The hosted runner
 recomputes the expected SQL and parameter list from the tool arguments and
@@ -77,16 +83,29 @@ second project selector.
 - OAuth: the existing `https://www.googleapis.com/auth/bigquery` connection
   scope. No `bigquery.readonly` requirement is added and no Ads API, adwords
   scope or new generic scope is introduced.
-- The owner grants the reader dataset/view access and `roles/bigquery.jobUser` on
-  the billing project. The project resource grant in the connection is the
-  server-side authorization; enabling the tool is the billable consent.
+- The tool is available in **Custom** access mode only. All and Read-only never
+  advertise it and never synthesize a grant for it, because consent alone cannot
+  authorize a billable job.
+- The owner must do three explicit things: enable the tool, turn on "Allow paid
+  report queries billed to the shared project" (persisted `allow_billable`), and
+  share the exact BigQuery project as an enabled project grant. Revoking the
+  opt-in, disabling the grant or switching access mode stops the tool before any
+  token or runner call.
+- The owner also grants the reader dataset/view access and
+  `roles/bigquery.jobUser` on the billing project. The shared project grant is
+  the server-side authorization; the opt-in is the cost consent.
 - Every invocation runs a dry run first and refuses to execute when the estimate
   exceeds the cap. Both requests carry `maximumBytesBilled = 1 GiB`; the runner
-  rejects any larger value in the wire body.
-- Results are bounded by `LIMIT 1000`, the 31-day window and the runner's 20 s
-  execution timeout. Only `jobs.query` and the result fetch for the job returned
-  by that call are admitted; `jobs.insert`, `tabledata.list`, destination tables
-  and sessions are denied.
+  rejects any larger value in the wire body. The cap is **per job**, not a
+  cumulative budget: each invocation gets its own 1 GiB ceiling.
+- Results are bounded to 1000 rows, the 31-day window and the runner's 20 s
+  execution timeout. Only `jobs.query` and query-result fetches under the
+  granted project are admitted; job IDs stay opaque and are never taken from
+  tool arguments. `jobs.insert`, `tabledata.list`, destination tables and
+  sessions are denied.
+- The hosted result page has its own output budget (1 MiB for this tool) so one
+  full 1000-row page fits; anything larger is an explicit error, never a
+  partial page.
 
 ## Reading the result
 

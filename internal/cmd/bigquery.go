@@ -26,7 +26,7 @@ type BigQueryReportsCmd struct {
 
 type BigQueryReportsRunCmd struct {
 	BigQueryProjectFlags `embed:""`
-	Report               string `name:"report" required:"" help:"Saved report key (see: bigquery reports list)"`
+	Report               string `name:"report" required:"" help:"Saved report key (google_ads_campaign_daily)"`
 	StartDate            string `name:"start-date" required:"" help:"Inclusive report_date start (YYYY-MM-DD)"`
 	EndDate              string `name:"end-date" required:"" help:"Inclusive report_date end (YYYY-MM-DD)"`
 	MaxBytesBilled       int64  `name:"max-bytes-billed" help:"Hard byte-billing cap for this report" default:"1073741824"`
@@ -64,6 +64,9 @@ func (c *BigQueryReportsRunCmd) Run(ctx context.Context, flags *RootFlags) error
 	result, err := client.QueryWithParameters(ctx, sql, bound, false, c.MaxBytesBilled)
 	if err != nil {
 		return err
+	}
+	if result != nil && len(result.Rows) > bigqueryreport.MaxRows {
+		return fmt.Errorf("%w: narrow the date range", bigqueryreport.ErrTooManyRows)
 	}
 	if outfmt.IsJSON(ctx) {
 		if err := outfmt.WriteJSON(ctx, stdoutWriter(ctx), map[string]any{

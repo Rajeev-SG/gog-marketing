@@ -24,8 +24,12 @@ const (
 	// MaxBytesBilled is the hard scan/billing cap enforced for one invocation.
 	MaxBytesBilled int64 = 1 << 30 // 1 GiB
 
-	// MaxRows is the fixed result bound of every saved report.
+	// MaxRows is the reported result bound of every saved report. The query
+	// asks for one extra row so an over-limit result fails loudly instead of
+	// silently truncating.
 	MaxRows = 1000
+	// FetchRows is the LIMIT sentinel executed by the fixed template.
+	FetchRows = MaxRows + 1
 
 	// MaxRangeDays is the largest inclusive report_date window.
 	MaxRangeDays = 31
@@ -35,6 +39,7 @@ var (
 	projectID = regexp.MustCompile(`^[a-z][a-z0-9-]{4,61}[a-z0-9]$`)
 
 	ErrUnknownReport  = errors.New("unknown saved report")
+	ErrTooManyRows    = errors.New("saved report returned more than 1000 rows")
 	ErrInvalidProject = errors.New("invalid or platform-owned BigQuery project")
 	ErrInvalidRange   = errors.New("invalid report date range")
 )
@@ -152,5 +157,5 @@ func sqlFor(definition Definition, project string) string {
 FROM `+"`%s.%s.%s`"+`
 WHERE report_date BETWEEN @start_date AND @end_date
 ORDER BY report_date, customer_id, campaign_id
-LIMIT %d`, project, Dataset, definition.View, MaxRows)
+LIMIT %d`, project, Dataset, definition.View, FetchRows)
 }

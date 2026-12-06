@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"cloud.google.com/go/bigquery"
 	"cloud.google.com/go/civil"
@@ -595,6 +596,11 @@ func normalizeBigQueryValue(value any) any {
 	switch v := value.(type) {
 	case nil, string, bool, int, int32, int64, float32, float64:
 		return v
+	case time.Time:
+		// Keep TIMESTAMP output in RFC 3339 instead of Go's space form.
+		return v.UTC().Format(time.RFC3339)
+	case civil.Date:
+		return v.String()
 	default:
 		return fmt.Sprint(v)
 	}

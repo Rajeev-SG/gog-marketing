@@ -9,7 +9,12 @@ import (
 	"github.com/openclaw/gogcli/internal/bigqueryreport"
 )
 
-const bigQueryReportTool = "bigquery_saved_report"
+const (
+	bigQueryReportTool = "bigquery_saved_report"
+	// bigQueryReportMaxResponseBytes holds one bounded report page: 1000 rows
+	// of the fixed 14-column shape plus schema and job metadata stay under it.
+	bigQueryReportMaxResponseBytes = 1 << 20
+)
 
 var bigQueryJobID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 

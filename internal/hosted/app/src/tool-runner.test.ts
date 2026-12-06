@@ -59,6 +59,7 @@ describe("RemoteToolRunner transport", () => {
         allowedTools: ["analytics_report"],
         allowWrite: false,
         allowDestructive: false,
+        allowBillable: false,
       },
     });
     expect(sent).toMatchObject({
@@ -196,6 +197,7 @@ describe("RemoteToolRunner transport", () => {
         allowedTools: ["drivelabels_list"],
         allowWrite: false,
         allowDestructive: false,
+        allowBillable: false,
       },
     });
 
@@ -249,6 +251,7 @@ describe("RemoteToolRunner transport", () => {
         allowedTools: ["drivelabels_list"],
         allowWrite: false,
         allowDestructive: false,
+        allowBillable: false,
       },
     });
     expect(outcome).toEqual({
@@ -292,6 +295,7 @@ describe("RemoteToolRunner transport", () => {
         allowedTools: ["drivelabels_list"],
         allowWrite: false,
         allowDestructive: false,
+        allowBillable: false,
       },
     });
 

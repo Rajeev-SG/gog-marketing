@@ -2,6 +2,7 @@ import catalog from "./tool-catalog.generated.json";
 import { HostedRepository } from "../../state/src/repository.js";
 import { ConnectError, type ConnectSession } from "./connect.js";
 import { directToolPermission } from "./access.js";
+import { BILLABLE_TOOL_NAMES } from "./billable-tools.js";
 
 export const EXECUTABLE_TOOLS = catalog;
 
@@ -26,17 +27,20 @@ export async function toolPermissionView(
       const grant = grants.find(
         (candidate) => candidate.toolName === entry.name && candidate.service === entry.service,
       );
+      const billable = BILLABLE_TOOL_NAMES.has(entry.name);
       return {
         name: entry.name,
         service: entry.service,
         description: entry.tool.description,
         write: entry.write,
+        billable,
         enabled: direct
-          ? directToolPermission(connection, entry, resources)
+          ? !billable && directToolPermission(connection, entry, resources)
           : (grant?.enabled ?? false),
         allowDestructive: direct
           ? entry.write && entry.destructive && connection.allowDestructive
           : (grant?.allowDestructive ?? false),
+        allowBillable: direct ? false : (grant?.allowBillable ?? false),
       };
     }),
   };
@@ -59,19 +63,24 @@ export async function saveToolPermissions(
     const input = value as Record<string, unknown>;
     if (
       Object.keys(input).some(
-        (key) => !["toolName", "enabled", "allowDestructive"].includes(key),
+        (key) => !["toolName", "enabled", "allowDestructive", "allowBillable"].includes(key),
       ) ||
       typeof input.toolName !== "string" ||
       typeof input.enabled !== "boolean" ||
-      typeof input.allowDestructive !== "boolean"
+      typeof input.allowDestructive !== "boolean" ||
+      (input.allowBillable !== undefined && typeof input.allowBillable !== "boolean")
     )
       throw new ConnectError("invalid_request", 400);
     const tool = executableTool(input.toolName);
+    const billable = tool !== undefined && BILLABLE_TOOL_NAMES.has(tool.name);
+    const allowBillable = billable && input.allowBillable === true;
     if (
       !tool ||
       seen.has(input.toolName) ||
       (!tool.write && input.allowDestructive) ||
-      (!input.enabled && input.allowDestructive)
+      (!input.enabled && input.allowDestructive) ||
+      (!billable && input.allowBillable === true) ||
+      (!input.enabled && allowBillable)
     )
       throw new ConnectError("invalid_request", 400);
     seen.add(input.toolName);
@@ -80,7 +89,7 @@ export async function saveToolPermissions(
       service: tool.service,
       enabled: input.enabled,
       allowDestructive: input.allowDestructive,
-      allowBillable: false,
+      allowBillable,
     };
   });
   await repo.saveToolGrants(session.tenantId, connectionId, updates);

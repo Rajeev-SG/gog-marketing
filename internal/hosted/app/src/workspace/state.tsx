@@ -192,7 +192,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         new Map(
           catalog.map((tool) => [
             tool.name,
-            { toolName: tool.name, enabled: tool.enabled, allowDestructive: tool.allowDestructive },
+            {
+              toolName: tool.name,
+              enabled: tool.enabled,
+              allowDestructive: tool.allowDestructive,
+              allowBillable: tool.allowBillable,
+            },
           ]),
         ),
       );

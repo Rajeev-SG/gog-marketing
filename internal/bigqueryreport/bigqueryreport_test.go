@@ -20,7 +20,7 @@ func TestBuildReturnsFixedSQLAndTypedParameters(t *testing.T) {
 		t.Fatalf("SQL does not pin the curated view: %s", sql)
 	}
 
-	if !strings.Contains(sql, "BETWEEN @start_date AND @end_date") || !strings.Contains(sql, "LIMIT 1000") {
+	if !strings.Contains(sql, "BETWEEN @start_date AND @end_date") || !strings.Contains(sql, "LIMIT 1001") {
 		t.Fatalf("SQL is not bounded: %s", sql)
 	}
 

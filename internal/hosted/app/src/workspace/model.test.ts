@@ -218,8 +218,10 @@ describe("settings attention (IA refresh)", () => {
     service,
     description: "",
     write: false,
+    billable: false,
     enabled: false,
     allowDestructive: false,
+    allowBillable: false,
     ...over,
   });
   const catalog = [
@@ -316,16 +318,20 @@ describe("Custom re-consent stays narrow", () => {
       service: "analytics",
       description: "",
       write: false,
+      billable: false,
       enabled: true,
       allowDestructive: false,
+      allowBillable: false,
     },
     {
       name: "tagmanager_update_tag",
       service: "tagmanager",
       description: "",
       write: true,
+      billable: false,
       enabled: true,
       allowDestructive: false,
+      allowBillable: false,
     },
   ];
   const custom: Connection = {

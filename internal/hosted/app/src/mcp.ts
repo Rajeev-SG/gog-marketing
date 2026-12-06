@@ -28,6 +28,7 @@ import {
   type ConnectSession,
 } from "./connect.js";
 import { EXECUTABLE_TOOLS } from "./tool-permissions.js";
+import { BILLABLE_TOOL_NAMES } from "./billable-tools.js";
 import { directToolPermission, effectiveDirectGrant } from "./access.js";
 import { HostedRepository } from "../../state/src/repository.js";
 import type {
@@ -456,6 +457,7 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
       // agent can call. File tools still need a selected/app-created grant,
       // and destructive tools need the explicit Advanced permission.
       for (const definition of EXECUTABLE_TOOLS) {
+        if (BILLABLE_TOOL_NAMES.has(definition.name)) continue;
         if (!directToolPermission(connection, definition, resources)) continue;
         add(definition.name, connection.id);
       }
@@ -468,6 +470,7 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
       if (
         grant.enabled &&
         definition &&
+        (!BILLABLE_TOOL_NAMES.has(grant.toolName) || grant.allowBillable) &&
         (definition.resource_type === "" ||
           resources.some(
             (resource) =>
@@ -664,6 +667,7 @@ async function resolveGrantedResource(
     (entry) => entry.name === toolName && entry.service === mapping.service,
   );
   const write = definition?.write === true;
+  const billable = BILLABLE_TOOL_NAMES.has(toolName);
   const storedGrant = async (connection: GoogleConnection) => {
     const definitionInfo = {
       write,
@@ -709,9 +713,13 @@ async function resolveGrantedResource(
     }
     const toolGrant = await storedGrant(connection);
     if (!toolGrant) return { kind: "deny", reason: "grant_denied" };
+    if (billable && !toolGrant.allowBillable) return { kind: "deny", reason: "grant_denied" };
     // Direct modes hand the caller's resource ID to Google, which enforces the
     // account's own access. Custom keeps the explicit asset grant.
     if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
+      // A billable job is never authorized by consent alone: the exact project
+      // must be an explicit, enabled grant on this connection.
+      if (billable) return { kind: "deny", reason: "grant_denied" };
       return { kind: "ok", connection, grant: null, toolGrant };
     }
     const grant = (await repo.listResourceGrants(tenantId, connection.id)).find(matches);
@@ -728,6 +736,7 @@ async function resolveGrantedResource(
     if (connection.status !== "active") continue;
     const toolGrant = await storedGrant(connection);
     if (!toolGrant) continue;
+    if (billable && (!toolGrant.allowBillable || connection.accessMode !== "custom")) continue;
     const connectionResources = await repo.listResourceGrants(tenantId, connection.id);
     if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
       candidates.push({ connection, grant: null, toolGrant });
@@ -1368,6 +1377,7 @@ export async function handleToolCall(
               allowedTools: [resolved.toolGrant.toolName],
               allowWrite: EXECUTABLE_TOOLS.find((entry) => entry.name === name)!.write,
               allowDestructive: resolved.toolGrant.allowDestructive,
+              allowBillable: resolved.toolGrant.allowBillable,
             },
           }
         : {}),
