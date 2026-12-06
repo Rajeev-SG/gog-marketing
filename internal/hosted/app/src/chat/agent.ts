@@ -461,16 +461,9 @@ export class Chat extends AIChatAgent<ChatEnv> {
   protected override async onChatRecovery(
     ctx: ChatRecoveryContext,
   ): Promise<ChatRecoveryOptions | void> {
-    const settled = (
-      ctx.partialParts as { type?: string; toolCallId?: string; state?: string }[]
-    ).some(
-      (part) =>
-        (part.toolCallId !== undefined ||
-          part.type === "dynamic-tool" ||
-          String(part.type).startsWith("tool-")) &&
-        part.state === "output-available",
-    );
-    return settled && !ctx.partialText.trim() ? { continue: false } : {};
+    return !ctx.partialText.trim() && fetchedTurnState(ctx.partialParts).kind === "summarisable"
+      ? { continue: false }
+      : {};
   }
 
   /**
