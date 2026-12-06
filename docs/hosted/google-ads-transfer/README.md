@@ -21,6 +21,7 @@ Proposed for parent alignment; the SQL and fixture implement it. One row per
 | `customer_id` | `CampaignBasicStats` / `Campaign` | Opaque Ads customer ID; keep out of model-facing text when not needed |
 | `campaign_id` | `CampaignBasicStats` | Ads campaign ID |
 | `campaign_name` | `Campaign` | Display only; names can change |
+| `campaign_status_latest_snapshot` | `Campaign` | Latest match snapshot; kept for reconciliation |
 | `report_date` | `CampaignBasicStats.segments_date` | Ads account date; `YYYY-MM-DD` |
 | `cost_micros` | `SUM(metrics_cost_micros)` | **Canonical** spend, millionths of the account currency |
 | `cost` | `cost_micros / 1000000` | Convenience only; do not use for totals |
@@ -66,7 +67,7 @@ export PROJECT_ID="your-gcp-project"
 export LOCATION="EU"
 export SOURCE_DATASET="google_ads"
 export REPORTING_DATASET="google_ads_reporting"
-export CUSTOMER_ID="000-000-0000"   # replace with the owner's Ads customer ID
+export CUSTOMER_ID="0000000000"   # replace with the owner's Ads customer ID; digits only, no dashes
 ```
 
 Create the source and consumer datasets once:
@@ -103,6 +104,9 @@ Do not add a second scheduler. DTS owns the daily run and retries.
 
 The transfer creates **ingestion-time partitioned raw tables** named
 `p_ads_*_<customer_id>` and generated views. The contracts are different:
+
+Use the 10-digit customer ID **without dashes** in the table suffix; for example
+`123-456-7890` becomes `p_ads_Campaign_1234567890`.
 
 - Raw `p_ads_CampaignBasicStats_<customer_id>`, `p_ads_Campaign_<customer_id>`,
   `p_ads_Customer_<customer_id>` use `_PARTITIONTIME`.
@@ -143,10 +147,12 @@ is not dropped.
 
 ## Create the views
 
-Copy `campaign_daily.sql`, `transfer_freshness.sql` and
-`campaign_daily_report.sql` into the owner's SQL client. Replace `PROJECT`,
-`SOURCE_DATASET`, `REPORTING_DATASET` and `CUSTOMER_ID`; run the two `CREATE
-VIEW` statements. They create read-only views in the consumer dataset.
+Copy `campaign_daily.sql`, `transfer_freshness.sql`,
+`campaign_daily_report.sql` and `campaign_daily_report_check.sql` into the
+owner's SQL client. Replace `PROJECT`, `SOURCE_DATASET`, `REPORTING_DATASET` and
+`CUSTOMER_ID`; run the two `CREATE VIEW` statements. They create read-only views
+in the consumer dataset. `campaign_daily_report.sql` is the single-statement
+runner query; `campaign_daily_report_check.sql` is the owner-only ASSERT script.
 
 Then authorize each consumer view on the **source** dataset so it can read the
 raw tables. In the console: source dataset → **Sharing** → **Authorize view** →
@@ -208,7 +214,9 @@ bq show --transfer_config "projects/$PROJECT_ID/locations/$LOCATION/transferConf
 bq ls --transfer_run "projects/$PROJECT_ID/locations/$LOCATION/transferConfigs/CONFIG_ID"
 ```
 
-2. Dry-run the bounded report (free, no data processed):
+2. Dry-run a bounded single statement (free, no data processed). BigQuery dry
+   runs do not execute scripting or `ASSERT`; use the single statement for
+   schema/bytes estimates:
 
 ```sh
 bq query --use_legacy_sql=false --dry_run \
@@ -218,9 +226,18 @@ bq query --use_legacy_sql=false --dry_run \
    LIMIT 1000'
 ```
 
-3. Run `campaign_daily_report.sql` with explicit `@start_date`/`@end_date`
-   parameters and `--maximum_bytes_billed`. Compare the same customer/date range
-   in the Google Ads UI:
+3. Run the owner check script with explicit parameters and a hard cap; the
+   production runner uses the single-statement `campaign_daily_report.sql`:
+
+```sh
+bq query --use_legacy_sql=false \
+  --parameter=start_date:DATE:2026-12-01 \
+  --parameter=end_date:DATE:2026-12-07 \
+  --maximum_bytes_billed=1000000000 \
+  "$(cat campaign_daily_report_check.sql)"
+```
+
+   Compare the same customer/date range in the Google Ads UI:
 
 - Spend: `cost_micros`, in `currency_code`; never sum mixed currencies.
 - Conversions/value: same conversion-action inclusion rules as Ads; attribution
@@ -229,7 +246,27 @@ bq query --use_legacy_sql=false --dry_run \
 - Rows: one per customer/campaign/date, `LIMIT 1000`.
 
 4. Re-run the dry run after any schema change. Do not query unbounded history
-   during acceptance.
+   during acceptance. The production runner must remain a bounded single
+   statement, not the ASSERT script.
+
+## Live verification gap
+
+No live Ads reconciliation is possible yet: the owner has **no Google Ads
+account** and prefers not to create or activate one. Google test accounts
+cannot serve ads and their serving metrics (cost, impressions, conversions)
+are empty, so they cannot validate a transfer or reconciliation. Do not create
+a test/production Ads account for this work. The live transfer, first-run
+reconciliation and production reader check are a roadmap item until an
+authorized Ads account with historical activity exists. Source:
+[Google Ads API test accounts](https://developers.google.com/google-ads/api/docs/best-practices/test-accounts).
+
+## Track A synthetic execution fixture
+
+`fixtures/source_rows.json` is a **synthetic** fixture for Track A to load into
+temporary BigQuery `p_ads_*` tables and run the views. It is not Google Ads data
+and must never be reconciled as such. It includes the three raw table schemas,
+duplicate partitions, an inactive/empty campaign, and the expected daily output
+in `fixtures/campaign_daily.json`.
 
 ## Optional GA4 combination
 

@@ -1,0 +1,121 @@
+{
+  "synthetic": true,
+  "warning": "Synthetic rows only. Not Google Ads data. Do not reconcile as live spend, conversions or coverage.",
+  "purpose": "Track A can load these into temporary BigQuery p_ads_* tables to execute campaign_daily.sql and transfer_freshness.sql without a live transfer.",
+  "customer_id": "0000000000",
+  "table_suffix_note": "Replace <customer_id> with the 10-digit customer ID and no dashes.",
+  "tables": {
+    "p_ads_Campaign_<customer_id>": {
+      "columns": [
+        { "name": "customer_id", "type": "STRING" },
+        { "name": "campaign_id", "type": "INT64" },
+        { "name": "campaign_name", "type": "STRING" },
+        { "name": "campaign_status", "type": "STRING" },
+        { "name": "campaign_advertising_channel_type", "type": "STRING" },
+        { "name": "_PARTITIONTIME", "type": "TIMESTAMP" }
+      ],
+      "rows": [
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 111,
+          "campaign_name": "Brand",
+          "campaign_status": "ENABLED",
+          "campaign_advertising_channel_type": "SEARCH",
+          "_PARTITIONTIME": "2026-12-02T06:00:00Z"
+        },
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 111,
+          "campaign_name": "Brand renamed",
+          "campaign_status": "ENABLED",
+          "campaign_advertising_channel_type": "SEARCH",
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        },
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 222,
+          "campaign_name": "Paused prospecting",
+          "campaign_status": "PAUSED",
+          "campaign_advertising_channel_type": "DISPLAY",
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        }
+      ]
+    },
+    "p_ads_Customer_<customer_id>": {
+      "columns": [
+        { "name": "customer_id", "type": "STRING" },
+        { "name": "customer_currency_code", "type": "STRING" },
+        { "name": "customer_time_zone", "type": "STRING" },
+        { "name": "_PARTITIONTIME", "type": "TIMESTAMP" }
+      ],
+      "rows": [
+        {
+          "customer_id": "0000000000",
+          "customer_currency_code": "GBP",
+          "customer_time_zone": "Europe/London",
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        }
+      ]
+    },
+    "p_ads_CampaignBasicStats_<customer_id>": {
+      "columns": [
+        { "name": "customer_id", "type": "STRING" },
+        { "name": "campaign_id", "type": "INT64" },
+        { "name": "segments_date", "type": "DATE" },
+        { "name": "metrics_cost_micros", "type": "INT64" },
+        { "name": "metrics_conversions", "type": "FLOAT64" },
+        { "name": "metrics_conversions_value", "type": "FLOAT64" },
+        { "name": "metrics_clicks", "type": "INT64" },
+        { "name": "metrics_impressions", "type": "INT64" },
+        { "name": "_PARTITIONTIME", "type": "TIMESTAMP" }
+      ],
+      "rows": [
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 111,
+          "segments_date": "2026-12-01",
+          "metrics_cost_micros": 1000000,
+          "metrics_conversions": 1.5,
+          "metrics_conversions_value": 30,
+          "metrics_clicks": 10,
+          "metrics_impressions": 100,
+          "_PARTITIONTIME": "2026-12-02T06:00:00Z"
+        },
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 111,
+          "segments_date": "2026-12-01",
+          "metrics_cost_micros": 500000,
+          "metrics_conversions": 0.5,
+          "metrics_conversions_value": 10,
+          "metrics_clicks": 5,
+          "metrics_impressions": 50,
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        },
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 111,
+          "segments_date": "2026-12-01",
+          "metrics_cost_micros": 250000,
+          "metrics_conversions": 0.5,
+          "metrics_conversions_value": 5,
+          "metrics_clicks": 2,
+          "metrics_impressions": 20,
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        },
+        {
+          "customer_id": "0000000000",
+          "campaign_id": 222,
+          "segments_date": "2026-12-02",
+          "metrics_cost_micros": 0,
+          "metrics_conversions": 0,
+          "metrics_conversions_value": 0,
+          "metrics_clicks": 0,
+          "metrics_impressions": 0,
+          "_PARTITIONTIME": "2026-12-03T06:00:00Z"
+        }
+      ]
+    }
+  },
+  "expected_output": "fixtures/campaign_daily.json"
+}

@@ -1,15 +1,10 @@
--- Bounded saved-report script. Replace PROJECT and REPORTING_DATASET.
--- Pass @start_date and @end_date as DATE parameters. The ASSERT rejects a
--- range longer than 31 days instead of silently returning a hidden window.
-DECLARE report_start DATE DEFAULT @start_date;
-DECLARE report_end DATE DEFAULT @end_date;
-ASSERT DATE_DIFF(report_end, report_start, DAY) BETWEEN 0 AND 30
-  AS 'report range must be 31 days or fewer';
-
+-- Production runner query: one bounded SELECT, no scripting.
+-- Replace PROJECT and REPORTING_DATASET. Pass @start_date and @end_date as DATE.
 SELECT
   customer_id,
   campaign_id,
   campaign_name,
+  campaign_status_latest_snapshot,
   report_date,
   cost_micros,
   cost,
@@ -21,6 +16,6 @@ SELECT
   latest_partition_time,
   latest_report_date
 FROM `PROJECT.REPORTING_DATASET.google_ads_campaign_daily`
-WHERE report_date BETWEEN report_start AND report_end
+WHERE report_date BETWEEN @start_date AND @end_date
 ORDER BY report_date, customer_id, campaign_id
 LIMIT 1000;

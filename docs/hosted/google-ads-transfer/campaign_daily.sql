@@ -40,11 +40,11 @@ stats_raw AS (
     metrics_conversions_value,
     metrics_clicks,
     metrics_impressions,
-    _PARTITIONTIME
+    _PARTITIONTIME AS partition_time
   FROM `PROJECT.SOURCE_DATASET.p_ads_CampaignBasicStats_CUSTOMER_ID`
   -- Keep every segment row from the latest partition for each key/date, but
   -- never double-count older partitions retained by refresh/backfill runs.
-  QUALIFY _PARTITIONTIME = MAX(_PARTITIONTIME) OVER (
+  QUALIFY partition_time = MAX(partition_time) OVER (
     PARTITION BY customer_id, campaign_id, segments_date
   )
 ),
@@ -58,7 +58,7 @@ stats AS (
     SUM(metrics_conversions_value) AS conversions_value,
     SUM(metrics_clicks) AS clicks,
     SUM(metrics_impressions) AS impressions,
-    MAX(_PARTITIONTIME) AS latest_partition_time
+    MAX(partition_time) AS latest_partition_time
   FROM stats_raw
   GROUP BY customer_id, campaign_id, segments_date
 )
@@ -66,7 +66,7 @@ SELECT
   s.customer_id,
   s.campaign_id,
   c.campaign_name,
-  c.campaign_status,
+  c.campaign_status AS campaign_status_latest_snapshot,
   c.campaign_advertising_channel_type,
   s.segments_date AS report_date,
   a.customer_currency_code AS currency_code,

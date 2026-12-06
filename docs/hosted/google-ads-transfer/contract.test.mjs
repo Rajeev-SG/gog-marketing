@@ -11,8 +11,10 @@ const view = read("campaign_daily.sql");
 const viewCode = view.replace(/--.*$/gm, "");
 const freshness = read("transfer_freshness.sql");
 const report = read("campaign_daily_report.sql");
+const reportCheck = read("campaign_daily_report_check.sql");
 const docs = read("README.md");
 const fixture = JSON.parse(read("fixtures/campaign_daily.json"));
+const source = JSON.parse(read("fixtures/source_rows.json"));
 
 const schema = {
   p_ads_Campaign: [
@@ -56,17 +58,35 @@ test("SQL uses exactly the raw Ads tables with _PARTITIONTIME", () => {
   assert.match(viewCode, /SOURCE_DATASET/);
 });
 
+test("partition pseudo-column is aliased and consumed by alias", () => {
+  for (const [name, sql] of [
+    ["campaign_daily.sql", viewCode],
+    ["transfer_freshness.sql", freshness],
+  ]) {
+    assert.match(sql, /_PARTITIONTIME AS partition_time/, `${name} must project the alias`);
+    assert.match(sql, /QUALIFY partition_time = MAX\(partition_time\)/, `${name} must qualify on the alias`);
+    assert.doesNotMatch(sql, /QUALIFY _PARTITIONTIME/, `${name} must not qualify on the pseudo-column`);
+    assert.doesNotMatch(sql, /MAX\(_PARTITIONTIME\)/, `${name} must not aggregate the pseudo-column`);
+  }
+  assert.match(viewCode, /MAX\(partition_time\) AS latest_partition_time/);
+  assert.match(freshness, /MAX\(partition_time\) AS latest_partition_time/);
+});
+
 test("freshness view exposes coverage, not transfer health", () => {
-  for (const needle of ["MAX(segments_date)", "MAX(_PARTITIONTIME)", "COUNT(DISTINCT segments_date)"])
+  for (const needle of ["MAX(segments_date)", "MAX(partition_time)", "COUNT(DISTINCT segments_date)"])
     assert.ok(freshness.includes(needle), `freshness view is missing ${needle}`);
   assert.doesNotMatch(freshness, /DATE_SUB|CURRENT_DATE/);
 });
 
-test("saved report rejects out-of-window ranges and stays bounded", () => {
-  assert.match(report, /ASSERT DATE_DIFF\(report_end, report_start, DAY\) BETWEEN 0 AND 30/);
-  assert.match(report, /report_date BETWEEN report_start AND report_end/);
+test("saved report check rejects out-of-window ranges; runner stays one statement", () => {
+  assert.match(reportCheck, /ASSERT DATE_DIFF\(report_end, report_start, DAY\) BETWEEN 0 AND 30/);
+  assert.match(reportCheck, /report_date BETWEEN report_start AND report_end/);
+  assert.match(reportCheck, /LIMIT 1000/);
+  assert.match(reportCheck, /ORDER BY report_date, customer_id, campaign_id/);
+  assert.match(report, /report_date BETWEEN @start_date AND @end_date/);
   assert.match(report, /LIMIT 1000/);
   assert.match(report, /ORDER BY report_date, customer_id, campaign_id/);
+  assert.doesNotMatch(report, /ASSERT|DECLARE/, "production runner must be a single bounded statement");
 });
 
 test("docs separate health, coverage, no activity, stale and missing", () => {
@@ -84,8 +104,41 @@ test("docs separate health, coverage, no activity, stale and missing", () => {
     "tabledata.list",
     "exclude_removed_items",
     "never sum spend across different",
+    "campaign_status_latest_snapshot",
+    "no dashes",
+    "Live verification gap",
+    "synthetic",
+    "ASSERT",
+    "single statement",
   ])
     assert.ok(docs.includes(needle), `README is missing ${needle}`);
+});
+
+test("synthetic source fixture matches the raw DTS schemas", () => {
+  assert.equal(source.synthetic, true);
+  for (const [name, columns] of Object.entries(schema)) {
+    const table = source.tables[`${name}_<customer_id>`];
+    assert.ok(table, `source fixture is missing ${name}`);
+    assert.deepEqual(
+      table.columns.map((column) => column.name).sort(),
+      [...columns].sort(),
+      `${name} columns drift from the view contract`,
+    );
+    assert.ok(table.rows.length > 0, `${name} needs at least one row`);
+  }
+  const stats = source.tables["p_ads_CampaignBasicStats_<customer_id>"];
+  const partitions = stats.rows.map((row) => row._PARTITIONTIME);
+  assert.ok(new Set(partitions).size > 1, "fixture must include multiple partitions");
+  assert.ok(
+    stats.rows.some((row) => row.metrics_cost_micros === 0 && row.metrics_impressions === 0),
+    "fixture must include an inactive/empty campaign row",
+  );
+  assert.ok(
+    stats.rows.filter((row) => row.campaign_id === 111 && row.segments_date === "2026-12-01")
+      .length > 1,
+    "fixture must include duplicate segments for the same key",
+  );
+  assert.equal(source.expected_output, "fixtures/campaign_daily.json");
 });
 
 test("fixture keeps the latest partition per key and includes inactive/empty rows", () => {
