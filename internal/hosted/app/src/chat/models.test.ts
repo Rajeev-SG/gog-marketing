@@ -23,6 +23,7 @@ const env = {
 it("keeps actionable native failure notices but never displays arbitrary upstream error text", () => {
   for (const code of [
     "budget",
+    "budget_tokens",
     "privacy",
     "context",
     "model_not_allowed",

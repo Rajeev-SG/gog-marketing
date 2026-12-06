@@ -854,6 +854,15 @@ footer {
   padding: 8px;
 }
 @media (max-width: 900px) {
+  /* The composer and model details can exceed the thread viewport. Let the
+     thread scroll so the final rows remain reachable above the fixed nav. */
+  .thread {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .composer-area {
+    padding-bottom: 10px;
+  }
   .chat-shell {
     height: 100dvh;
     min-height: 0;

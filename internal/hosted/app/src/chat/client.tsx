@@ -19,6 +19,7 @@ import { ModelSelector, type ChatModelSettings } from "./model-selector.js";
 import { safeModelFailureMessage } from "./models.js";
 import {
   fetchedTurnState,
+  recoveryFailureMessage,
   RECOVERY_TIMEOUT_MS,
   SUMMARY_RERUN_BLOCKED,
   SUMMARY_SEND_BLOCKED,
@@ -311,22 +312,6 @@ const TurnFailureContext = createContext<{ failure: TurnFailure; recovery: Fetch
   failure: null,
   recovery: null,
 });
-
-/** Fixed copy for the recovery action; never surface provider or tool text. */
-function recoveryFailureMessage(code: string | undefined): string {
-  if (code === "no_results")
-    return "No completed Google results were saved for this turn. Retry the request or ask again.";
-  if (code === "pending")
-    return "A tool call or approval is still pending. Resolve it before summarising.";
-  if (code === "busy") return "Gog is still finishing another response. Try again in a moment.";
-  if (code === "stale")
-    return "The conversation changed before the summary was saved, so nothing was added. Run the summary again if it is still needed.";
-  if (code === "truncated")
-    return "The summary was cut off before it finished, so nothing was added. Your saved Google results are unchanged; try again.";
-  if (code === "unauthorized" || code === "unavailable")
-    return "Your session could not be verified. Nothing was run and no results changed. Sign in again or retry.";
-  return safeModelFailureMessage(code);
-}
 
 function TurnFailureNotice({ failure }: { failure: NonNullable<TurnFailure> }) {
   return (

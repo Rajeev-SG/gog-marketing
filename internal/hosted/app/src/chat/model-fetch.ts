@@ -1,6 +1,11 @@
 import { APICallError } from "ai";
 import { HostedRepository } from "../../../state/src/repository.js";
-import { reserveModelRequest, DEFAULT_MODEL_REQUEST_LIMITS } from "./model-budgets.js";
+import {
+  modelBudgetFailureReason,
+  readModelUsage,
+  reserveModelRequest,
+  DEFAULT_MODEL_REQUEST_LIMITS,
+} from "./model-budgets.js";
 import { chatLog } from "./chat-log.js";
 import {
   ChatModelError,
@@ -73,17 +78,30 @@ export function budgetedModelFetch(options: {
       if (!providerBudget) return fail("paid_not_enabled");
       if (providerBudget.remainingMicroUsd < reservation.costMicroUsd) return fail("budget");
     }
+    const limits = {
+      ...DEFAULT_MODEL_REQUEST_LIMITS,
+      tenantMonthCostMicroUsd: caps.tenant,
+      globalMonthCostMicroUsd: caps.global,
+    };
     let reserved = false;
     try {
-      reserved = await reserveModelRequest(options.repo, options.tenantId, reservation, {
-        ...DEFAULT_MODEL_REQUEST_LIMITS,
-        tenantMonthCostMicroUsd: caps.tenant,
-        globalMonthCostMicroUsd: caps.global,
-      });
+      reserved = await reserveModelRequest(options.repo, options.tenantId, reservation, limits);
     } catch {
       return fail("budget");
     }
-    if (!reserved) return fail("budget");
+    if (!reserved) {
+      const usage = await readModelUsage(
+        options.repo,
+        options.tenantId,
+        Date.now(),
+        reservation.paid,
+      ).catch(() => null);
+      return fail(
+        usage && modelBudgetFailureReason(usage, reservation, limits) === "tokens"
+          ? "budget_tokens"
+          : "budget",
+      );
+    }
     // A revocation or model switch during a D1/provider preflight still prevents dispatch.
     await options.authorize();
     if (!(await options.selectionCurrent())) return fail("model_not_allowed");

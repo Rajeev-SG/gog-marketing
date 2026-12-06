@@ -4,6 +4,7 @@ import { HostedRepository } from "../../../state/src/repository.js";
 import { loadMigrationSql, splitMigrationStatements } from "../../../state/src/dev-migrations.js";
 import {
   DEFAULT_MODEL_REQUEST_LIMITS,
+  modelBudgetFailureReason,
   readModelUsage,
   reserveModelRequest,
   type ModelRequestLimits,
@@ -120,6 +121,42 @@ it("caps tenant and global tokens and cost under 100 concurrent reservations", a
   expect(await counter(tenantScope(tenant.id), `model-cost-micro-usd-month:2026-04`)).toBe(33);
   expect(await counter("gog-chat:global", `model-cost-micro-usd-month:2026-04`)).toBe(33);
 }, 20_000);
+
+it("blocks on paid daily tokens while request counts remain below their limits", async () => {
+  const now = Date.parse("2026-04-23T12:00:00Z");
+  const day = String(Math.floor(now / 86_400_000));
+  const tenant = await repo.bootstrapTenant("model-budgets-token-only");
+  await db
+    .prepare(
+      "INSERT INTO hosted_rate_limit_counters(scope_kind,scope_key,period,value,updated_at) VALUES('tenant',?1,?2,?3,?4)",
+    )
+    .bind(tenantScope(tenant.id), `paid-model-tokens-day:${day}`, 9, new Date(now).toISOString())
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO hosted_rate_limit_counters(scope_kind,scope_key,period,value,updated_at) VALUES('tenant',?1,?2,?3,?4)",
+    )
+    .bind("gog-chat:global", `paid-model-tokens-day:${day}`, 9, new Date(now).toISOString())
+    .run();
+  const limits: ModelRequestLimits = {
+    ...DEFAULT_MODEL_REQUEST_LIMITS,
+    paidTenantDayTokens: 10,
+    paidGlobalDayTokens: 10,
+    paidTenantMinute: 100,
+    paidGlobalMinute: 100,
+    paidTenantDay: 100,
+    paidGlobalDay: 100,
+    tenantMonthCostMicroUsd: 100,
+    globalMonthCostMicroUsd: 100,
+  };
+  const request = reservation({ inputTokens: 1, outputTokens: 1, costMicroUsd: 1, paid: true });
+  expect(await reserveModelRequest(repo, tenant.id, request, limits, now)).toBe(false);
+  const usage = await readModelUsage(repo, tenant.id, now, true);
+  expect(usage.tenantTokensToday).toBe(9);
+  expect(usage.globalTokensToday).toBe(9);
+  expect(usage.tenantRequestsToday).toBeLessThan(limits.paidTenantDay);
+  expect(modelBudgetFailureReason(usage, request, limits)).toBe("tokens");
+});
 
 it("resets UTC minute, day, and tenant month windows", async () => {
   const before = Date.parse("2026-05-31T23:59:30Z");
@@ -306,12 +343,14 @@ it("reads today's tenant and shared usage with the next UTC reset (C05)", async 
     tenantRequestsToday: 2,
     tenantTokensToday: 300,
     globalRequestsToday: 3,
+    globalTokensToday: 450,
     resetsAt: "2026-11-02T00:00:00.000Z",
   });
   expect(await readModelUsage(repo, "not-a-tenant", now)).toEqual({
     tenantRequestsToday: 0,
     tenantTokensToday: 0,
     globalRequestsToday: 0,
+    globalTokensToday: 0,
     resetsAt: "2026-11-02T00:00:00.000Z",
   });
 });

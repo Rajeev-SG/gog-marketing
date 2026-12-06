@@ -18,11 +18,13 @@ export type ChatModelSettings = {
     globalRequestsPerDay: number;
     tenantRequestsPerDay: number;
     tenantTokensPerDay: number;
+    globalTokensPerDay: number;
   };
   usage?: {
     tenantRequestsToday: number;
     tenantTokensToday: number;
     globalRequestsToday: number;
+    globalTokensToday: number;
     resetsAt: string;
   };
 };
@@ -171,6 +173,18 @@ export function ModelSelector({
                     " model requests"
                 : "Up to " + settings.limits.tenantRequestsPerDay + " model requests a day",
             ),
+            createElement("dt", null, "Your token usage today"),
+            createElement(
+              "dd",
+              null,
+              settings.usage
+                ? "You've used " +
+                    settings.usage.tenantTokensToday +
+                    " of " +
+                    settings.limits.tenantTokensPerDay +
+                    " tokens"
+                : "Up to " + settings.limits.tenantTokensPerDay + " tokens a day",
+            ),
             createElement("dt", null, sharedPool),
             createElement(
               "dd",
@@ -183,6 +197,17 @@ export function ModelSelector({
                 : "Up to " +
                     settings.limits.globalRequestsPerDay +
                     " requests a day across all users",
+            ),
+            createElement("dt", null, "Shared token capacity"),
+            createElement(
+              "dd",
+              null,
+              settings.usage
+                ? settings.usage.globalTokensToday +
+                    " of " +
+                    settings.limits.globalTokensPerDay +
+                    " tokens used across all users"
+                : "Up to " + settings.limits.globalTokensPerDay + " tokens a day across all users",
             ),
             createElement("dt", null, "Resets"),
             createElement("dd", null, resetLabel(settings.usage?.resetsAt)),

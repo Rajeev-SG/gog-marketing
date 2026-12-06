@@ -6,6 +6,7 @@ import { HostedRepository } from "../../../state/src/repository.js";
 import { loadMigrationSql, splitMigrationStatements } from "../../../state/src/dev-migrations.js";
 import { budgetedModelFetch } from "./model-fetch.js";
 import { modelProviderSettings, selectChatModel, type ModelFailure } from "./models.js";
+import { DEFAULT_MODEL_REQUEST_LIMITS } from "./model-budgets.js";
 let mf: Miniflare, repo: HostedRepository, tenantId: string;
 beforeAll(async () => {
   mf = new Miniflare(
@@ -105,6 +106,40 @@ it("counts every actual SDK request across model choices and stops at the applic
   ).rejects.toThrow();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(failures).toContain("budget");
+});
+it("names the daily token cap when requests are below their limits", async () => {
+  const day = String(Math.floor(Date.now() / 86_400_000));
+  for (const scope of [`gog-chat:tenant:${tenantId}`, "gog-chat:global"])
+    await repo.db
+      .prepare(
+        "INSERT INTO hosted_rate_limit_counters(scope_kind,scope_key,period,value,updated_at) VALUES('tenant',?1,?2,?3,?4)",
+      )
+      .bind(
+        scope,
+        `model-tokens-day:${day}`,
+        DEFAULT_MODEL_REQUEST_LIMITS.tenantDayTokens - 1,
+        new Date().toISOString(),
+      )
+      .run();
+  const fetcher = vi.fn(async () => completion("openrouter/free"));
+  const failures: ModelFailure[] = [];
+  const model = selectChatModel("free-router", {}, "owner");
+  const fetch = budgetedModelFetch(
+    options({ fetcher: fetcher as typeof fetch, failed: (code) => failures.push(code) }),
+  );
+  await expect(
+    generateText({
+      model: createOpenRouter({
+        apiKey: "synthetic",
+        fetch,
+      }).chat(model.id, modelProviderSettings(model)),
+      prompt: "hello",
+      maxOutputTokens: 16,
+      maxRetries: 0,
+    }),
+  ).rejects.toThrow();
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(failures).toContain("budget_tokens");
 });
 it("rechecks session and current selection after reservation and never dispatches stale authorization", async () => {
   const fetcher = vi.fn(async () => completion("openrouter/free"));
