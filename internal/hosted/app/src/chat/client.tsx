@@ -17,7 +17,7 @@ import {
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import { ModelSelector, type ChatModelSettings } from "./model-selector.js";
 import { safeModelFailureMessage } from "./models.js";
-import { fetchedTurnState } from "./recovery.js";
+import { fetchedTurnState, RECOVERY_TIMEOUT_MS } from "./recovery.js";
 import {
   accessQueryParams,
   parseAccessDiagnosis,
@@ -302,6 +302,8 @@ function recoveryFailureMessage(code: string | undefined): string {
   if (code === "pending")
     return "A tool call or approval is still pending. Resolve it before summarising.";
   if (code === "busy") return "Gog is still finishing another response. Try again in a moment.";
+  if (code === "stale")
+    return "The conversation changed before the summary was saved, so nothing was added. Run the summary again if it is still needed.";
   if (code === "unauthorized" || code === "unavailable")
     return "Your session could not be verified. Nothing was run and no results changed. Sign in again or retry.";
   return safeModelFailureMessage(code);
@@ -314,22 +316,23 @@ function TurnFailureNotice({ failure }: { failure: NonNullable<TurnFailure> }) {
         <strong>No reply.</strong> {failure.message}
       </p>
       <div className="turn-failure-actions">
-        <button
-          type="button"
-          onClick={failure.retry}
-          disabled={!failure.canRetry || failure.summarizing}
-        >
-          Retry
-        </button>
         {failure.summarize && (
           <button
             type="button"
+            className="button-primary"
             onClick={failure.summarize}
             disabled={!failure.canSummarize || failure.summarizing}
           >
             {failure.summarizing ? "Summarizing…" : "Summarize what was fetched"}
           </button>
         )}
+        <button
+          type="button"
+          onClick={failure.retry}
+          disabled={!failure.canRetry || failure.summarizing}
+        >
+          {failure.summarize ? "Retry (reruns Google tools)" : "Retry"}
+        </button>
       </div>
     </div>
   );
@@ -345,6 +348,7 @@ function FetchedRecoveryNotice({ recovery }: { recovery: NonNullable<FetchedReco
       <div className="turn-failure-actions">
         <button
           type="button"
+          className="button-primary"
           onClick={recovery.summarize}
           disabled={!recovery.canSummarize || recovery.summarizing}
         >
@@ -516,7 +520,9 @@ function Chat({
     setTurnError("");
     chat.clearError();
     try {
-      const result = (await agent.call("summarizeFetched", [], { timeout: 100_000 })) as {
+      const result = (await agent.call("summarizeFetched", [], {
+        timeout: RECOVERY_TIMEOUT_MS + 15_000,
+      })) as {
         status?: string;
         code?: string;
       } | null;
@@ -723,7 +729,13 @@ function Chat({
                         <ThreadPrimitive.Suggestion
                           key={prompt}
                           prompt={prompt}
-                          send={modelReady && connected && !modelBusy && !modelSettingsLoading}
+                          send={
+                            modelReady &&
+                            connected &&
+                            !modelBusy &&
+                            !modelSettingsLoading &&
+                            !summarizing
+                          }
                         >
                           {prompt}
                           <span aria-hidden="true">↗</span>

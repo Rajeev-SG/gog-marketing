@@ -73,7 +73,14 @@ latter is one server-authorized, budgeted inference turn over the saved results
 with no Google tools, the same selected model and privacy filters, and no model
 fallback, so it cannot repeat a read or execute a write. It is refused while a
 tool call or approval is pending, and it never runs on a turn with no completed
-result. Tool results
+result. A normal turn and this summary claim the same instance-wide inference
+slot before authentication or budget work, so two tabs cannot run them at once
+in either direction; a completion whose original message tail changed while it
+ran is discarded instead of appended. The whole recovery request, preflight
+included, is bounded at 75 seconds inside the browser's 90-second call timeout.
+A provider that ends cleanly after completed tools without any text is recorded
+as an empty failure, not success, and the saved results keep the summary action.
+Tool results
 are capped for the model and transcript from the MCP structured value (not the
 serialized envelope), keeping sample rows, complete totals and the original
 paging cursor; older persisted tool output is trimmed to totals/sample only for

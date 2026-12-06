@@ -12,6 +12,12 @@ export type FetchedTurnState =
   | { kind: "pending" }
   | { kind: "answered" };
 
+/**
+ * Whole recovery request budget. The server aborts inside this, and the browser
+ * call timeout sits above it so a live server turn is never abandoned unseen.
+ */
+export const RECOVERY_TIMEOUT_MS = 75_000;
+
 type PartLike = { type?: unknown; text?: unknown; toolCallId?: unknown; state?: unknown };
 
 const SETTLED_STATES = new Set(["output-available", "output-error", "output-denied"]);
@@ -43,4 +49,17 @@ export function fetchedTurnState(parts: unknown): FetchedTurnState {
   if (pending) return { kind: "pending" };
   if (tools && completed) return { kind: "summarisable" };
   return { kind: "none" };
+}
+
+/**
+ * A provider that ends cleanly (`stop`) after completed tools without writing
+ * any text has produced no reply; the saved results still need a summary.
+ * Approval pauses finish as `tool-calls`, so they never match.
+ */
+export function emptySynthesis(
+  finishReason: string | undefined,
+  text: string,
+  completedTools: number,
+): boolean {
+  return finishReason === "stop" && !text.trim() && completedTools > 0;
 }

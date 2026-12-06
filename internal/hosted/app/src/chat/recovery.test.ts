@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchedTurnState } from "./recovery.js";
+import { emptySynthesis, fetchedTurnState } from "./recovery.js";
 
 const tool = (state: string, id = "call-1") => ({
   type: "dynamic-tool",
@@ -35,5 +35,19 @@ describe("fetchedTurnState", () => {
     expect(fetchedTurnState([{ type: "text", text: "" }])).toEqual({ kind: "none" });
     expect(fetchedTurnState([tool("output-error")])).toEqual({ kind: "none" });
     expect(fetchedTurnState(undefined)).toEqual({ kind: "none" });
+  });
+});
+
+describe("emptySynthesis", () => {
+  it("flags a clean stop after completed tools with no text", () => {
+    expect(emptySynthesis("stop", "", 2)).toBe(true);
+    expect(emptySynthesis("stop", "  ", 1)).toBe(true);
+  });
+
+  it("never flags text, an approval pause or a turn without tools", () => {
+    expect(emptySynthesis("stop", "Answer", 2)).toBe(false);
+    expect(emptySynthesis("tool-calls", "", 2)).toBe(false);
+    expect(emptySynthesis("stop", "", 0)).toBe(false);
+    expect(emptySynthesis(undefined, "", 2)).toBe(false);
   });
 });
