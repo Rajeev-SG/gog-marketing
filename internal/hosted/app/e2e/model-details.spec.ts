@@ -6,6 +6,7 @@ const VIEWPORTS = [
   { name: "short-wide-desktop", width: 1422, height: 772 },
   { name: "short-desktop", width: 1280, height: 720 },
   { name: "near-threshold-desktop", width: 1280, height: 821 },
+  { name: "short-840-desktop", width: 1280, height: 840 },
   { name: "desktop", width: 1440, height: 900 },
 ];
 
@@ -15,28 +16,35 @@ for (const viewport of VIEWPORTS) {
 
     test("keeps every model-detail row and the composer readable", async ({ page }, testInfo) => {
       await openChat(page);
-      await page.getByText("Model details and today's usage").click();
+      const summary = page.getByText("Model details and today's usage");
+      await summary.focus();
+      await page.keyboard.press("Enter");
 
       const details = page.locator(".model-details");
       await expect(details).toBeVisible();
       const footer = page.locator("footer").last();
       const nav = page.locator('nav[aria-label="Mobile navigation"]');
+      const thread = page.locator(".thread");
 
-      const overlaps = async (top: number, bottom: number) => {
-        if (await nav.isVisible()) {
-          const box = await nav.boundingBox();
-          if (box && bottom > box.y + 1) return true;
-        }
+      const safeBounds = async () => {
+        const threadBox = await thread.boundingBox();
         const footerBox = await footer.boundingBox();
-        return Boolean(footerBox && top < footerBox.y + 1 && bottom > footerBox.y - 1);
+        let bottom = Math.min(viewport.height, footerBox?.y ?? viewport.height);
+        if (await nav.isVisible()) {
+          const navBox = await nav.boundingBox();
+          if (navBox) bottom = Math.min(bottom, navBox.y);
+        }
+        if (threadBox) bottom = Math.min(bottom, threadBox.y + threadBox.height);
+        return { top: Math.max(0, threadBox?.y ?? 0), bottom };
       };
 
       const checkRow = async (locator: ReturnType<typeof details.locator>, name: string) => {
         await locator.scrollIntoViewIfNeeded();
         const box = await locator.boundingBox();
+        const safe = await safeBounds();
         expect(box, name).not.toBeNull();
-        expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
-        expect(await overlaps(box!.y, box!.y + box!.height), name).toBe(false);
+        expect(box!.y, `${name} top`).toBeGreaterThanOrEqual(safe.top - 0.5);
+        expect(box!.y + box!.height, `${name} bottom`).toBeLessThanOrEqual(safe.bottom + 0.5);
       };
 
       await checkRow(details.locator("dt", { hasText: "Shared token capacity" }), "shared tokens");
@@ -47,6 +55,7 @@ for (const viewport of VIEWPORTS) {
       if (viewport.width > 900) {
         await expect(nav).toBeHidden();
         await expect(page.locator(".drawer-close")).toBeHidden();
+        await expect(page.getByRole("region", { name: "Saved conversations" })).toBeVisible();
         expect(
           await page.locator(".chat-shell").evaluate((el) => getComputedStyle(el).paddingBottom),
         ).toBe("0px");
