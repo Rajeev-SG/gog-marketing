@@ -76,11 +76,15 @@ tool call or approval is pending, and it never runs on a turn with no completed
 result. A normal turn and this summary claim the same instance-wide inference
 slot before authentication or budget work, so two tabs cannot run them at once
 in either direction; a completion whose original message tail changed while it
-ran is discarded instead of appended. The whole recovery request, preflight
+ran is discarded instead of appended. Every UI send path uses one gate while a
+summary runs, and the socket refuses a new chat request before the native
+handler can persist its user message, so no tab can save a turn mid-summary. A
+summary is only saved after a `stop` finish; a length, truncated or other finish
+returns a fixed error and adds nothing. The whole recovery request, preflight
 included, is bounded at 75 seconds inside the browser's 90-second call timeout.
 A provider that ends cleanly after completed tools without any text is recorded
 as an empty failure, not success, and the saved results keep the summary action.
-Tool results
+Summary terminal logs carry `where: summary` for deployed acceptance. Tool results
 are capped for the model and transcript from the MCP structured value (not the
 serialized envelope), keeping sample rows, complete totals and the original
 paging cursor; older persisted tool output is trimmed to totals/sample only for
