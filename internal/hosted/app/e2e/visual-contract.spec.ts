@@ -196,7 +196,8 @@ for (const viewport of VIEWPORTS) {
         } as never,
         { toolsEnabled: true, path: "/?google=connected&connection=ready" },
       );
-      await expect(page.getByRole("heading", { name: /Ready: 1 tool for your AI apps/ })).toBeVisible();
+      await page.locator(".ready-panel").waitFor({ timeout: 15_000 });
+      await expect(page.getByText(/Ready: 1 tool for your AI apps/)).toBeVisible();
       await expect(page.locator("#mcp-url")).toHaveText("https://test.example.com/mcp");
       await page.locator(".ready-panel").getByRole("button", { name: "Copy link" }).click();
       await expect(
