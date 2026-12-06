@@ -207,9 +207,29 @@ current checked console state, exact scope packet, legal drafts and demo script.
 Legal drafts are not public policy/terms or owner attestations. Testing remains
 Testing until the proper production publishing/verification process is completed.
 
+### BigQuery saved reports (additive `0010`)
+
+The saved-report tool adds `0010_tool_billable_project.sql` (one defaulted text
+column on `hosted_tool_grants`) and a runner binding. Deploy in this order:
+
+1. Apply pending D1 migrations through `0010` while the current Worker is live.
+   The column is additive with a default; the old Worker and runner ignore it.
+   Applying it grants no access.
+2. Deploy the runner that admits `bigquery_saved_report` and requires the signed
+   `allow_billable` flag. An old Worker never sends that tool, so this step is
+   safe on its own.
+3. Deploy the Worker that advertises the tool and the Custom-only opt-in. The
+   tool stays unusable until an owner enables it, opts in and shares exactly one
+   project.
+
+Rollback: revert the Worker first (the tool disappears and no billed job can
+start), then move runner traffic back if needed. Do not drop
+`hosted_tool_grants.billable_project`: the old Worker ignores it and dropping it
+would erase owner consent.
+
 ## Apply D1 migrations
 
-The nine migrations are additive, but they are not all safe to re-run:
+The ten migrations are additive, but they are not all safe to re-run:
 `0002` includes unconditional `ALTER TABLE ADD COLUMN` statements. Apply each
 migration at most once to the existing `gog-marketing` database; do not create
 another database or execute migration files directly with

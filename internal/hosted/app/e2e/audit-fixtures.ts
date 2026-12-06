@@ -91,9 +91,15 @@ export async function openHome(
     connectBodies?: unknown[];
     activity?: unknown[];
     tools?: unknown[];
+    /** Serve connection mode + tools from mutable state so mode changes refresh. */
+    accessModeAware?: boolean;
+    toolsForMode?: (mode: string) => unknown[];
+    postBodies?: Array<{ path: string; body: unknown }>;
     config?: Record<string, unknown>;
   } = {},
 ) {
+  let currentMode =
+    (connections.connections?.[0] as { accessMode?: string } | undefined)?.accessMode ?? "custom";
   const shell = readFileSync(join(dist, "app.html"), "utf8").replace(
     "</head>",
     `<script>${CLERK_STUB}</script><script type="application/json" id="gog-config">${JSON.stringify(
@@ -115,7 +121,16 @@ export async function openHome(
         contentType: url.pathname.endsWith(".css") ? "text/css" : "application/javascript",
         body: readFileSync(join(dist, url.pathname.slice(1))),
       });
-    if (url.pathname === "/api/google/resources") return route.fulfill({ json: connections });
+    if (url.pathname === "/api/google/resources") {
+      if (!options.accessModeAware) return route.fulfill({ json: connections });
+      return route.fulfill({
+        json: {
+          connections: connections.connections.map((connection, index) =>
+            index === 0 ? { ...connection, accessMode: currentMode } : connection,
+          ),
+        },
+      });
+    }
     if (url.pathname === "/api/activity")
       return route.fulfill({ json: { events: options.activity ?? fixtureActivity() } });
     if (method === "POST" && url.pathname === "/api/google/connect") {
@@ -124,8 +139,19 @@ export async function openHome(
         json: { authorizationUrl: "https://accounts.google.test/o/oauth2/auth" },
       });
     }
+    if (
+      method === "POST" &&
+      options.accessModeAware &&
+      /^\/api\/google\/connections\/[^/]+\/access$/.test(url.pathname)
+    ) {
+      const body = route.request().postDataJSON() as { mode?: string };
+      options.postBodies?.push({ path: url.pathname, body });
+      if (typeof body.mode === "string") currentMode = body.mode;
+      return route.fulfill({ json: { ok: true } });
+    }
     if (method === "POST" && url.pathname.startsWith("/api/google/")) {
       options.posts?.push(url.pathname);
+      options.postBodies?.push({ path: url.pathname, body: route.request().postDataJSON() });
       if (url.pathname === "/api/google/tools" && options.failToolSave)
         return route.fulfill({
           status: 503,
@@ -136,24 +162,26 @@ export async function openHome(
     if (url.pathname === "/api/google/tools")
       return route.fulfill({
         json: {
-          tools: options.tools ?? [
-            {
-              name: "analytics_run_report",
-              service: "analytics",
-              description: "Run a report.",
-              write: false,
-              enabled: options.toolsEnabled ?? false,
-              allowDestructive: false,
-            },
-            {
-              name: "tagmanager_update_tag",
-              service: "tagmanager",
-              description: "Update a tag.",
-              write: true,
-              enabled: false,
-              allowDestructive: false,
-            },
-          ],
+          tools: options.toolsForMode
+            ? options.toolsForMode(currentMode)
+            : (options.tools ?? [
+                {
+                  name: "analytics_run_report",
+                  service: "analytics",
+                  description: "Run a report.",
+                  write: false,
+                  enabled: options.toolsEnabled ?? false,
+                  allowDestructive: false,
+                },
+                {
+                  name: "tagmanager_update_tag",
+                  service: "tagmanager",
+                  description: "Update a tag.",
+                  write: true,
+                  enabled: false,
+                  allowDestructive: false,
+                },
+              ]),
         },
       });
     return route.abort();

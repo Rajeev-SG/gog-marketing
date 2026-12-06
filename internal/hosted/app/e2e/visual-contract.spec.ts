@@ -538,14 +538,6 @@ test.describe("@deterministic billable saved-report settings", () => {
         },
       },
     });
-    console.log(
-      "DEBUG tools",
-      JSON.stringify(
-        await page.evaluate(() =>
-          fetch("/api/google/tools?connectionId=billable-conn").then((r) => r.json()),
-        ),
-      ),
-    );
     await expect(
       page.getByText("Allow paid report queries billed to Customer project"),
     ).toBeVisible();
@@ -617,4 +609,96 @@ test.describe("@deterministic billable saved-report settings", () => {
       }),
     ).toHaveCount(0);
   });
+});
+
+test("@deterministic All→Custom activates billing without reload, Custom→All clears it", async ({
+  page,
+}) => {
+  const posts: Array<{ path: string; body: unknown }> = [];
+  const reportTool = {
+    name: "bigquery_datasets_list",
+    service: "bigquery",
+    description: "List datasets.",
+    write: false,
+    billable: false,
+    billableStatus: null,
+    billableProject: "",
+    billableProjectId: "",
+    enabled: false,
+    allowDestructive: false,
+    allowBillable: false,
+  };
+  await openHome(page, billableConnection("all") as never, {
+    path: "/settings/tools",
+    accessModeAware: true,
+    postBodies: posts,
+    toolsForMode: (mode) => [
+      mode === "custom"
+        ? billableTool({ billableStatus: "needs_opt_in" })
+        : billableTool({
+            billableStatus: "needs_custom",
+            enabled: false,
+            billableProject: "",
+            billableProjectId: "",
+          }),
+      reportTool,
+    ],
+    config: {
+      focus: {
+        section: "tools",
+        account: "billable-conn",
+        service: "bigquery",
+        resource: "",
+        tool: "",
+      },
+    },
+  });
+  await page.evaluate(() => {
+    (window as unknown as { __noReload: string }).__noReload = "yes";
+  });
+
+  await page.getByRole("button", { name: "Switch to Custom to allow paid reports" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Switch this account to Custom?");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Switch to Custom", exact: true })
+    .click();
+
+  // The mode change refreshed tools in place; no document navigation happened.
+  expect(await page.evaluate(() => (window as unknown as { __noReload?: string }).__noReload)).toBe(
+    "yes",
+  );
+  await expect(
+    page.getByText("Allow paid report queries billed to Customer project"),
+  ).toBeVisible();
+  const optIn = page.getByRole("checkbox", {
+    name: "Also allow paid BigQuery queries with BigQuery",
+  });
+  await expect(optIn).toBeEnabled();
+  await page.getByText("Allow paid report queries billed to Customer project").click();
+  await expect(page.getByRole("alertdialog")).toContainText("Allow paid BigQuery queries?");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow paid queries" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect
+    .poll(() => {
+      const body = posts.find((entry) => entry.path === "/api/google/tools")?.body as
+        | { grants: Array<{ toolName: string; allowBillable?: boolean; billableProject?: string }> }
+        | undefined;
+      return body?.grants.find((grant) => grant.toolName === "bigquery_saved_report");
+    })
+    .toMatchObject({ allowBillable: true, billableProject: "customer-proj" });
+
+  // Custom -> All: the paid opt-in must not linger into an ordinary save.
+  await page.getByRole("link", { name: "Accounts" }).click();
+  const card = page.locator(".account-card").first();
+  await card.getByRole("button", { name: /Advanced/ }).click();
+  await card.getByText("Everything", { exact: true }).first().click();
+  await card.getByRole("link", { name: "Choose tools", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /Also allow paid BigQuery/ })).toHaveCount(0);
+  await page.getByText("Datasets List", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const toolPosts = posts.filter((entry) => entry.path === "/api/google/tools");
+  const last = toolPosts.at(-1)?.body as { grants: Array<{ allowBillable?: boolean }> };
+  expect(last.grants.some((grant) => grant.allowBillable === true)).toBe(false);
+  await expect(page.getByText("Could not save tool permissions.")).toHaveCount(0);
 });

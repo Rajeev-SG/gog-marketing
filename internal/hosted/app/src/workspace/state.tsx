@@ -395,6 +395,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           { mode },
         );
         if (!response.ok) throw new Error(await errorMessage(response, "Could not change access."));
+        // Tool authority depends on the access mode. Refresh this account's
+        // tools immediately so the page never shows the previous mode's
+        // controls or submits a stale paid-report opt-in. loadTools bumps the
+        // request counter, so a reply for an account the user just left is
+        // discarded.
+        const toolsRefresh =
+          connection.id === selectedId
+            ? loadTools(connection.id)
+            : fetchTools(connection.id)
+                .then((catalog) => storeCatalog(connection.id, catalog))
+                .catch(() => undefined);
         if (await reload()) {
           setNotice({
             tone: "success",
@@ -406,6 +417,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
                   : "This account uses your custom choices.",
           });
         }
+        await toolsRefresh;
         void reloadActivity();
         return true;
       } catch (error) {
@@ -416,7 +428,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [reload, reloadActivity],
+    [loadTools, reload, reloadActivity, selectedId],
   );
 
   const setAllowDestructive = useCallback(
