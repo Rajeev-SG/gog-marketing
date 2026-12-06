@@ -3,6 +3,8 @@ import { openChat } from "./audit-fixtures.js";
 
 const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
+  { name: "short-wide-desktop", width: 1422, height: 772 },
+  { name: "short-desktop", width: 1280, height: 720 },
   { name: "desktop", width: 1440, height: 900 },
 ];
 
