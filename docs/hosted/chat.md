@@ -78,9 +78,12 @@ slot before authentication or budget work, so two tabs cannot run them at once
 in either direction; a completion whose original message tail changed while it
 ran is discarded instead of appended. Every UI send path uses one gate while a
 summary runs, and the socket refuses a new chat request before the native
-handler can persist its user message, so no tab can save a turn mid-summary. A
-summary is only saved after a `stop` finish; a length, truncated or other finish
-returns a fixed error and adds nothing. The whole recovery request, preflight
+handler can persist its user message, so no tab can save a turn mid-summary. The
+refusal says the message was not sent; the tab rolls that optimistic bubble back
+locally and restores the text to the composer. A summary is only saved after a
+`stop` finish; an explicit provider/HTTP failure keeps its own code, while a
+length or other clean-but-incomplete finish returns `truncated`, and neither
+adds anything. The whole recovery request, preflight
 included, is bounded at 75 seconds inside the browser's 90-second call timeout.
 A provider that ends cleanly after completed tools without any text is recorded
 as an empty failure, not success, and the saved results keep the summary action.

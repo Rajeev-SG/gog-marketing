@@ -63,3 +63,17 @@ export function emptySynthesis(
 ): boolean {
   return finishReason === "stop" && !text.trim() && completedTools > 0;
 }
+
+/**
+ * Fixed, data-free notices for a send refused while a summary owns the turn.
+ * The socket gate has not persisted the user message, so the copy must not
+ * claim it was saved.
+ */
+export const SUMMARY_SEND_BLOCKED =
+  "Gog is finishing the saved-results summary. Your message was not sent and was not saved; it is still in this tab.";
+export const SUMMARY_RERUN_BLOCKED =
+  "Gog is finishing the saved-results summary. Nothing was re-run; the saved conversation is unchanged.";
+
+/** A normal turn was refused after its user message was already persisted. */
+export const TURN_BUSY_SAVED_MESSAGE =
+  "Gog is finishing another response. Your message is saved; send again in a moment.";

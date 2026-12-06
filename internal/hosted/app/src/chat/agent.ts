@@ -62,6 +62,9 @@ import {
   emptySynthesis,
   fetchedTurnState,
   RECOVERY_TIMEOUT_MS,
+  SUMMARY_RERUN_BLOCKED,
+  SUMMARY_SEND_BLOCKED,
+  TURN_BUSY_SAVED_MESSAGE,
   type FetchedTurnState,
 } from "./recovery.js";
 
@@ -107,8 +110,6 @@ const MAX_USER_MESSAGE_CHARS = 8_000;
 const DELIVERY_AUTH_INTERVAL_MS = 250;
 // A recovery turn is bounded below the browser call timeout so the client
 // always learns the outcome instead of abandoning a live server write.
-const TURN_BUSY_MESSAGE =
-  "Gog is finishing another response. Your message is saved; send again in a moment.";
 // A stream that never settles (for example an evicted isolate) must not wedge
 // the claim forever; every real turn is already bounded by the 90s timeout.
 const TURN_CLAIM_TTL_MS = INFERENCE_TIMEOUT_MS + 30_000;
@@ -327,6 +328,20 @@ export class Chat extends AIChatAgent<ChatEnv> {
       // (including the #159 notice/empty-state action).
       if (event?.type === "chat-request" && this.turnClaim?.owner === "summary") {
         const id = typeof event.id === "string" ? event.id : "";
+        // Distinguish a new message (never persisted) from a regenerate (no
+        // message to roll back) so the recipient tab can tell the truth.
+        let trigger = "";
+        const init = (event as { init?: { body?: unknown } }).init;
+        if (typeof init?.body === "string") {
+          try {
+            const body = JSON.parse(init.body) as { trigger?: unknown };
+            if (typeof body.trigger === "string") trigger = body.trigger;
+          } catch {
+            /* Not a JSON body; treat it as a new message. */
+          }
+        }
+        const text =
+          trigger === "regenerate-message" ? SUMMARY_RERUN_BLOCKED : SUMMARY_SEND_BLOCKED;
         chatLog("chat.turn", {
           stage: "finished",
           where: "gate",
@@ -339,7 +354,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
             type: "cf_agent_use_chat_response",
             id,
             error: true,
-            body: TURN_BUSY_MESSAGE,
+            body: text,
             done: false,
           });
           this.notifyConnection(connection, {
@@ -565,6 +580,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
       const tailParts = last!.parts.length;
       let modelId: string | undefined;
       let modelFailure: ModelFailure | undefined;
+      let streamError = false;
       try {
         const state = connection.state as ChatConnectionState;
         const repo = new HostedRepository(this.env.DB);
@@ -612,6 +628,9 @@ export class Chat extends AIChatAgent<ChatEnv> {
             failed: (code) => {
               modelFailure = code;
             },
+            succeeded: () => {
+              modelFailure = undefined;
+            },
           }),
         });
         const remaining = Math.max(1_000, deadline - Date.now());
@@ -625,15 +644,20 @@ export class Chat extends AIChatAgent<ChatEnv> {
           maxOutputTokens: MAX_INFERENCE_TOKENS,
           abortSignal: AbortSignal.timeout(remaining),
           maxRetries: INFERENCE_MAX_RETRIES,
-          onError: () => {},
+          onError: () => {
+            streamError = true;
+          },
         });
         // Drain without forwarding: the saved text is persisted as one message.
         await result.consumeStream();
         const text = (await result.text).trim();
-        // A length/truncated/other finish is not a complete answer; never save
-        // a partial summary as success.
-        if ((await result.finishReason) !== "stop") return finish("error", "truncated", modelId);
-        if (!text) return finish("error", modelFailure ?? "provider", modelId);
+        const finishReason = await result.finishReason;
+        // An explicit provider/HTTP classification wins over a non-stop finish.
+        if (modelFailure) return finish("error", modelFailure, modelId);
+        if (streamError || finishReason === "error") return finish("error", "provider", modelId);
+        // Only a clean-but-incomplete generation is "truncated".
+        if (finishReason !== "stop") return finish("error", "truncated", modelId);
+        if (!text) return finish("error", "provider", modelId);
         const current = this.messages.at(-1);
         if (!current || current.id !== tailId || current.parts.length !== tailParts)
           return finish("error", "stale", modelId);
@@ -670,7 +694,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
         code: "busy",
         ms: Date.now() - startedAt,
       });
-      return chatError(TURN_BUSY_MESSAGE);
+      return chatError(TURN_BUSY_SAVED_MESSAGE);
     }
     const fail = (code: ModelFailure | "unauthorized" | "unavailable") => {
       this.releaseTurn("chat");

@@ -9,6 +9,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { loadMigrationSql, splitMigrationStatements } from "../../../state/src/dev-migrations.js";
 import { HostedRepository } from "../../../state/src/repository.js";
 import { generateTestKey, signTestToken, type TestKeyPair } from "../test-helpers.js";
+import { SUMMARY_RERUN_BLOCKED, SUMMARY_SEND_BLOCKED } from "./recovery.js";
 
 let mf: Miniflare;
 let bundleScript = "";
@@ -472,7 +473,7 @@ async function turn(socket: Socket, id: string, messages: unknown[]) {
   expect(result, JSON.stringify(result)).not.toHaveProperty("error", true);
   return result;
 }
-function turnFrame(socket: Socket, id: string, messages: unknown[]) {
+function turnFrame(socket: Socket, id: string, messages: unknown[], trigger = "submit-message") {
   const done = frame(
     socket,
     (value) =>
@@ -484,7 +485,7 @@ function turnFrame(socket: Socket, id: string, messages: unknown[]) {
     JSON.stringify({
       type: "cf_agent_use_chat_request",
       id,
-      init: { method: "POST", body: JSON.stringify({ messages, trigger: "submit-message" }) },
+      init: { method: "POST", body: JSON.stringify({ messages, trigger }) },
     }),
   );
   return done;
@@ -1487,7 +1488,7 @@ it("refuses a normal turn while the summary runs without saving its message", as
       },
     ]);
     expect(refused).toHaveProperty("error", true);
-    expect(String(refused.body)).toContain("finishing another response");
+    expect(String(refused.body)).toBe(SUMMARY_SEND_BLOCKED);
     expect(providerCalls).toBe(callsBefore);
     expect(await tenantModelStarts(tenant.id)).toBe(startsBefore);
     // The route guard refuses before the native handler can persist the user
@@ -1606,6 +1607,96 @@ it("never saves a truncated summary as success", async () => {
   expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
   socket.close();
 }, 25000);
+
+it("tells a gated regenerate that nothing was re-run", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-gate-regenerate", "Gate regenerate");
+  const tab = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(tab, "gate-regenerate-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  const pendingSummary = modelRpc(other, "summarizeFetched");
+  try {
+    await enteredPromise;
+    const callsBefore = providerCalls;
+    const refused = await turnFrame(tab, "gate-regenerate-turn", saved, "regenerate-message");
+    expect(refused).toHaveProperty("error", true);
+    expect(String(refused.body)).toBe(SUMMARY_RERUN_BLOCKED);
+    expect(providerCalls).toBe(callsBefore);
+    expect(JSON.stringify(await history(path, sessionCookie))).not.toContain(
+      "gate-regenerate-turn",
+    );
+  } finally {
+    release();
+    holdNextText = undefined;
+  }
+  expect((await pendingSummary).result).toEqual({ status: "ok" });
+  tab.close();
+  other.close();
+}, 25000);
+
+it("keeps provider failure codes instead of mislabelling them truncated", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-summary-provider", "Summary provider");
+  const socket = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    await turnFrame(socket, "summary-provider-seed", READ_TURN);
+  } finally {
+    providerScript = [];
+  }
+  // 200 with a stream error chunk is a provider failure, not truncation.
+  providerScript = [{ kind: "error" }];
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "provider",
+    });
+  } finally {
+    providerScript = [];
+  }
+  // HTTP 429 keeps its busy classification through the one SDK retry.
+  providerFailureStatus = 429;
+  providerFailures = 2;
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "provider_busy",
+    });
+  } finally {
+    providerFailures = 0;
+  }
+  // HTTP 404 keeps its privacy classification instead of "truncated".
+  providerFailureStatus = 404;
+  providerFailures = 2;
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "privacy",
+    });
+  } finally {
+    providerFailures = 0;
+  }
+  expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({ status: "ok" });
+  socket.close();
+}, 30000);
 
 it("saves completed reads when the upstream body read terminates", async () => {
   const { sessionCookie, path } = await freshOwnerPath("sess-body-read", "Body read ends");

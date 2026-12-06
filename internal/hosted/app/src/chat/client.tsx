@@ -17,7 +17,13 @@ import {
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import { ModelSelector, type ChatModelSettings } from "./model-selector.js";
 import { safeModelFailureMessage } from "./models.js";
-import { fetchedTurnState, RECOVERY_TIMEOUT_MS } from "./recovery.js";
+import {
+  fetchedTurnState,
+  RECOVERY_TIMEOUT_MS,
+  SUMMARY_RERUN_BLOCKED,
+  SUMMARY_SEND_BLOCKED,
+  TURN_BUSY_SAVED_MESSAGE,
+} from "./recovery.js";
 import {
   accessQueryParams,
   parseAccessDiagnosis,
@@ -428,6 +434,8 @@ function Chat({
   // Synchronous mirror: a click that lands before the next render still cannot
   // start a send or regenerate while the summary owns the server turn.
   const summarizingRef = useRef(false);
+  // Public composer runtime, used only to restore a message the socket refused.
+  const composerRef = useRef<{ setText: (text: string) => void } | null>(null);
   const draftKey = draftStorageKey(session.draftKey);
   const agent = useAgent({
     agent: "Chat",
@@ -478,6 +486,9 @@ function Chat({
   }, [session]);
   const chat = useAgentChat({
     agent,
+    // Local rollback of a refused optimistic message must never rewrite the
+    // server transcript (which may be mid-summary).
+    syncMessagesToServer: false,
     onFinish: ({ message, isAbort, isError }) => {
       if (isAbort || isError) return;
       const text = message.parts
@@ -494,6 +505,33 @@ function Chat({
     },
     onTurnEnd: (event) => {
       if (event.outcome === "error") {
+        // A fixed, truthful notice from the socket gate or a busy claim. These
+        // are not model failures and must not show the generic failure card.
+        if (
+          event.error === SUMMARY_SEND_BLOCKED ||
+          event.error === SUMMARY_RERUN_BLOCKED ||
+          event.error === TURN_BUSY_SAVED_MESSAGE
+        ) {
+          chat.clearError();
+          setTurnError("");
+          setTurnNotice(event.error);
+          setAnnouncement("");
+          if (event.error === SUMMARY_SEND_BLOCKED) {
+            const messages = chat.messages;
+            const index = messages.map((message) => message.role).lastIndexOf("user");
+            const unsent = index >= 0 ? messages[index] : undefined;
+            const text = unsent?.parts
+              .filter((part) => part.type === "text")
+              .map((part) => part.text)
+              .join(" ")
+              .trim();
+            // Nothing was saved for this request; drop the optimistic bubble and
+            // put the text back in the composer, which also restores the draft.
+            if (unsent) chat.setMessages((current) => current.filter((m) => m.id !== unsent.id));
+            if (text) composerRef.current?.setText(text);
+          }
+          return;
+        }
         // Native turn outcomes also arrive on reconnect, when chat.error is unset.
         setTurnError(safeModelFailureMessage(event.error));
         setAnnouncement("");
@@ -512,6 +550,7 @@ function Chat({
     },
   });
   const runtime = useAISDKRuntime(chat);
+  composerRef.current = runtime.thread.composer;
   const running = chat.status === "streaming" || chat.status === "submitted";
   const lastMessage = chat.messages.at(-1);
   const fetched =
@@ -546,8 +585,15 @@ function Chat({
       setSummarizing(false);
     }
   };
+  const noticeOnly =
+    chat.error?.message === SUMMARY_SEND_BLOCKED ||
+    chat.error?.message === SUMMARY_RERUN_BLOCKED ||
+    chat.error?.message === TURN_BUSY_SAVED_MESSAGE ||
+    turnError === SUMMARY_SEND_BLOCKED ||
+    turnError === SUMMARY_RERUN_BLOCKED ||
+    turnError === TURN_BUSY_SAVED_MESSAGE;
   const turnFailure: TurnFailure =
-    chat.error || turnError
+    (chat.error || turnError) && !noticeOnly
       ? {
           // Error frames may carry arbitrary upstream text; show only our own notices.
           message: chat.error ? safeModelFailureMessage(chat.error.message) : turnError,
