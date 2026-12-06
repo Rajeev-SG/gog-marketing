@@ -853,10 +853,17 @@ footer {
   border-radius: var(--radius-s);
   padding: 8px;
 }
-@media (max-width: 900px), (max-height: 820px) {
+@media (max-height: 820px) {
+  /* Short desktop windows: only the thread scrolls; mobile chrome and the
+     fixed nav stay width-gated. */
+  .thread {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 900px) {
   /* The composer and model details can exceed the thread viewport. Let the
-     thread scroll so the final rows remain reachable above the fixed nav or
-     the page footer. */
+     thread scroll so the final rows remain reachable above the fixed nav. */
   .thread {
     overflow-y: auto;
     overscroll-behavior: contain;
