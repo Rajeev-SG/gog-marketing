@@ -270,7 +270,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
   }
 
   /** Fixed, data-free notices to exactly the requesting socket, bypassing the private delivery gate. */
-  private notifyConnection(connection: Connection, payload: Record<string, string>): void {
+  private notifyConnection(connection: Connection, payload: Record<string, unknown>): void {
     try {
       connection.send(JSON.stringify(payload));
     } catch {
@@ -319,6 +319,36 @@ export class Chat extends AIChatAgent<ChatEnv> {
           // frames that were already validated may be buffered through an
           // outage (see deliverPending).
           this.closeConnection(connection, 1013, "Session check temporarily unavailable");
+        }
+        return;
+      }
+      // A summary owns the inference slot. Refuse a new chat request before the
+      // native handler can persist its user message, whichever UI path sent it
+      // (including the #159 notice/empty-state action).
+      if (event?.type === "chat-request" && this.turnClaim?.owner === "summary") {
+        const id = typeof event.id === "string" ? event.id : "";
+        chatLog("chat.turn", {
+          stage: "finished",
+          where: "gate",
+          outcome: "error",
+          code: "busy",
+          ms: 0,
+        });
+        if (id) {
+          this.notifyConnection(connection, {
+            type: "cf_agent_use_chat_response",
+            id,
+            error: true,
+            body: TURN_BUSY_MESSAGE,
+            done: false,
+          });
+          this.notifyConnection(connection, {
+            type: "cf_agent_use_chat_response",
+            id,
+            body: "",
+            done: true,
+            outcome: "error",
+          });
         }
         return;
       }
@@ -505,6 +535,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
       chatLog("chat.turn", {
         turn,
         stage: "finished",
+        where: "summary",
         outcome,
         ...(code ? { code } : {}),
         ...(modelId ? { modelId } : {}),
@@ -599,6 +630,9 @@ export class Chat extends AIChatAgent<ChatEnv> {
         // Drain without forwarding: the saved text is persisted as one message.
         await result.consumeStream();
         const text = (await result.text).trim();
+        // A length/truncated/other finish is not a complete answer; never save
+        // a partial summary as success.
+        if ((await result.finishReason) !== "stop") return finish("error", "truncated", modelId);
         if (!text) return finish("error", modelFailure ?? "provider", modelId);
         const current = this.messages.at(-1);
         if (!current || current.id !== tailId || current.parts.length !== tailParts)

@@ -304,6 +304,8 @@ function recoveryFailureMessage(code: string | undefined): string {
   if (code === "busy") return "Gog is still finishing another response. Try again in a moment.";
   if (code === "stale")
     return "The conversation changed before the summary was saved, so nothing was added. Run the summary again if it is still needed.";
+  if (code === "truncated")
+    return "The summary was cut off before it finished, so nothing was added. Your saved Google results are unchanged; try again.";
   if (code === "unauthorized" || code === "unavailable")
     return "Your session could not be verified. Nothing was run and no results changed. Sign in again or retry.";
   return safeModelFailureMessage(code);
@@ -423,6 +425,9 @@ function Chat({
   const [modelBusy, setModelBusy] = useState(false);
   const [modelSettingsVersion, setModelSettingsVersion] = useState(0);
   const [summarizing, setSummarizing] = useState(false);
+  // Synchronous mirror: a click that lands before the next render still cannot
+  // start a send or regenerate while the summary owns the server turn.
+  const summarizingRef = useRef(false);
   const draftKey = draftStorageKey(session.draftKey);
   const agent = useAgent({
     agent: "Chat",
@@ -516,6 +521,8 @@ function Chat({
   const canSummarize = fetched.kind === "summarisable" && connected && !running && !summarizing;
   // Uses only the persisted tool outputs; the server runs this turn with no tools.
   const summarize = async () => {
+    if (summarizingRef.current) return;
+    summarizingRef.current = true;
     setSummarizing(true);
     setTurnError("");
     chat.clearError();
@@ -535,6 +542,7 @@ function Chat({
         "The summary could not be completed. Your saved results are unchanged. Try again.",
       );
     } finally {
+      summarizingRef.current = false;
       setSummarizing(false);
     }
   };
@@ -545,6 +553,7 @@ function Chat({
           message: chat.error ? safeModelFailureMessage(chat.error.message) : turnError,
           canRetry: connected && !summarizing,
           retry: () => {
+            if (summarizingRef.current) return;
             setTurnError("");
             chat.clearError();
             void chat.regenerate();
@@ -577,6 +586,10 @@ function Chat({
     !!modelSettings?.models.some(
       (model) => model.key === modelSettings.selectedKey && model.enabled,
     ) && modelSettings.model !== "unavailable";
+  // One UI gate for every send path: composer, suggestions (including the #159
+  // notice/empty-state actions once combined) and regenerate.
+  const sendBlocked = summarizing || summarizingRef.current;
+  const canSend = connected && modelReady && !modelBusy && !modelSettingsLoading && !sendBlocked;
   useEffect(() => {
     if (!connected) return;
     let active = true;
@@ -726,17 +739,7 @@ function Chat({
                         "Summarise my campaign results",
                         "Outline a client presentation",
                       ].map((prompt) => (
-                        <ThreadPrimitive.Suggestion
-                          key={prompt}
-                          prompt={prompt}
-                          send={
-                            modelReady &&
-                            connected &&
-                            !modelBusy &&
-                            !modelSettingsLoading &&
-                            !summarizing
-                          }
-                        >
+                        <ThreadPrimitive.Suggestion key={prompt} prompt={prompt} send={canSend}>
                           {prompt}
                           <span aria-hidden="true">↗</span>
                         </ThreadPrimitive.Suggestion>
@@ -790,13 +793,7 @@ function Chat({
                     <ComposerPrimitive.Send
                       className="send"
                       aria-label="Send message"
-                      disabled={
-                        !connected ||
-                        !modelReady ||
-                        modelBusy ||
-                        modelSettingsLoading ||
-                        summarizing
-                      }
+                      disabled={!canSend}
                     >
                       Send ↑
                     </ComposerPrimitive.Send>

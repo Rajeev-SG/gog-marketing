@@ -32,7 +32,8 @@ const providerHadTools: boolean[] = [];
 type ProviderStep =
   | { kind: "tools"; calls: { id: string }[] }
   | { kind: "error" }
-  | { kind: "body-error" };
+  | { kind: "body-error" }
+  | { kind: "length" };
 let providerScript: ProviderStep[] = [];
 let onProviderScriptStep: (() => void) | undefined;
 let holdNextText: { entered: () => void; release: Promise<void> } | undefined;
@@ -154,6 +155,32 @@ beforeAll(async () => {
                     'data: {"error":{"message":"synthetic provider stream failure"}}\n\n',
                     { headers: { "Content-Type": "text/event-stream" } },
                   );
+                if (step.kind === "length") {
+                  const chunk = {
+                    id: "fixture-length",
+                    object: "chat.completion.chunk",
+                    created: 1,
+                    model: payload.model,
+                  };
+                  const frames = [
+                    {
+                      ...chunk,
+                      choices: [
+                        {
+                          index: 0,
+                          delta: { role: "assistant", content: "Cut off" },
+                          finish_reason: null,
+                        },
+                      ],
+                    },
+                    { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "length" }] },
+                  ];
+                  return new Response(
+                    frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join("") +
+                      "data: [DONE]\n\n",
+                    { headers: { "Content-Type": "text/event-stream" } },
+                  );
+                }
                 if (step.kind === "body-error")
                   // A truncated SSE frame: the body ends mid-JSON, so the
                   // provider stream fails while reading the response body.
@@ -1416,7 +1443,7 @@ it("refuses a second-tab summary while a normal chat turn is in flight", async (
   other.close();
 }, 25000);
 
-it("refuses a normal turn while the summary runs and discards a stale completion", async () => {
+it("refuses a normal turn while the summary runs without saving its message", async () => {
   const db = await mf.getD1Database("DB");
   const tenant = await new HostedRepository(db as unknown as D1Database).bootstrapTenant(owner);
   const { sessionCookie, path } = await freshOwnerPath("sess-race-chat-late", "Race chat late");
@@ -1435,6 +1462,7 @@ it("refuses a normal turn while the summary runs and discards a stale completion
     parts: SavedPart[];
   }[];
   expect(savedToolParts(saved)).toHaveLength(4);
+  const tailBefore = saved.at(-1)!.id;
 
   let entered!: () => void;
   let release!: () => void;
@@ -1462,20 +1490,23 @@ it("refuses a normal turn while the summary runs and discards a stale completion
     expect(String(refused.body)).toContain("finishing another response");
     expect(providerCalls).toBe(callsBefore);
     expect(await tenantModelStarts(tenant.id)).toBe(startsBefore);
+    // The route guard refuses before the native handler can persist the user
+    // message, whichever UI path sent it.
+    const refusedHistory = (await history(path, sessionCookie)) as { id: string }[];
+    expect(refusedHistory.at(-1)?.id).toBe(tailBefore);
+    expect(JSON.stringify(refusedHistory)).not.toContain("Another tab asks");
   } finally {
     release();
     holdNextText = undefined;
   }
-  // The refused user message is saved and becomes the new tail; the held
-  // summary must discard its completion rather than append stale text.
+  // The transcript tail did not change, so the held summary still lands.
   const summary = await pendingSummary;
-  expect(summary.result).toEqual({ status: "error", code: "stale" });
+  expect(summary.result).toEqual({ status: "ok" });
   const afterSummary = (await history(path, sessionCookie)) as {
     id: string;
     parts: SavedPart[];
   }[];
-  expect(afterSummary.at(-1)?.id).toBe("race-chat-late-user");
-  expect(JSON.stringify(afterSummary)).not.toContain("Native fixture reply.");
+  expect(JSON.stringify(afterSummary)).toContain("Native fixture reply.");
   // The queue is free again: the next ordinary turn succeeds.
   await turn(tab, "race-chat-late-next", [
     ...afterSummary,
@@ -1489,6 +1520,92 @@ it("refuses a normal turn while the summary runs and discards a stale completion
   tab.close();
   other.close();
 }, 30000);
+
+it("discards a held summary when another tab changes the transcript", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-stale-tail", "Stale tail");
+  const socket = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "stale-tail-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  const pendingSummary = modelRpc(other, "summarizeFetched");
+  try {
+    await enteredPromise;
+    // A direct save is allowed mid-summary; it changes the tail without a
+    // second inference, so the completion must be discarded.
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_chat_messages",
+        messages: [
+          ...saved,
+          {
+            id: "stale-tail-user",
+            role: "user",
+            parts: [{ type: "text", text: "Changed while the summary ran" }],
+          },
+        ],
+      }),
+    );
+    await expect
+      .poll(async () => (await history(path, sessionCookie)).at(-1)?.id, { timeout: 5000 })
+      .toBe("stale-tail-user");
+  } finally {
+    release();
+    holdNextText = undefined;
+  }
+  const summary = await pendingSummary;
+  expect(summary.result).toEqual({ status: "error", code: "stale" });
+  const after = (await history(path, sessionCookie)) as { id: string; parts: SavedPart[] }[];
+  expect(after.at(-1)?.id).toBe("stale-tail-user");
+  expect(JSON.stringify(after)).not.toContain("Native fixture reply.");
+  socket.close();
+  other.close();
+}, 25000);
+
+it("never saves a truncated summary as success", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-summary-cut", "Summary cut off");
+  const socket = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "summary-cut-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const before = await history(path, sessionCookie);
+  providerScript = [{ kind: "length" }];
+  try {
+    const summary = await modelRpc(socket, "summarizeFetched");
+    expect(summary.result).toEqual({ status: "error", code: "truncated" });
+  } finally {
+    providerScript = [];
+  }
+  const after = await history(path, sessionCookie);
+  expect(after).toHaveLength(before.length);
+  expect(JSON.stringify(after)).not.toContain("Cut off");
+  const complete = await modelRpc(socket, "summarizeFetched");
+  expect(complete.result).toEqual({ status: "ok" });
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 25000);
 
 it("saves completed reads when the upstream body read terminates", async () => {
   const { sessionCookie, path } = await freshOwnerPath("sess-body-read", "Body read ends");
