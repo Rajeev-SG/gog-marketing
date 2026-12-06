@@ -149,6 +149,8 @@ export interface ToolGrant {
   enabled: boolean;
   allowDestructive: boolean;
   allowBillable: boolean;
+  /** Exact project the owner confirmed for a billable tool, or "". */
+  billableProject: string;
   updatedAt: string;
 }
 

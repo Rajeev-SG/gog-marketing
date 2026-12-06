@@ -18,6 +18,7 @@ gog bigquery (bq) <command> [flags]
 
 - [gog bigquery datasets](gog-bigquery-datasets.md) - Inspect BigQuery datasets
 - [gog bigquery query](gog-bigquery-query.md) - Run Standard SQL with explicit execution project
+- [gog bigquery reports](gog-bigquery-reports.md) - Run fixed, read-only saved reports
 - [gog bigquery tables](gog-bigquery-tables.md) - Inspect BigQuery tables
 
 ## Flags

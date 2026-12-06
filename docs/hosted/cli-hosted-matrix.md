@@ -5,14 +5,14 @@ live Kong command schema and executable hosted tool catalog. Regenerate it after
 catalog changes and check it with `go run ./cmd/hosted-parity --check
 docs/hosted/cli-hosted-matrix.json`.
 
-The current baseline covers 470 visible native leaves in the 11 active services
-and 403 active hosted tools (441 total). It maps 403 hosted tools across 413
+The current baseline covers 471 visible native leaves in the 11 active services
+and 404 active hosted tools (442 total). It maps 404 hosted tools across 414
 native leaves because Search Console exposes `query` and the equivalent
 `searchanalytics query` leaf, and Docs has equivalent `list-tabs` / `tabs list`
 leaves plus the reviewed `named-range list` hyphen bridge to
 `docs_named_range_list`. Forms question add/move/delete each have equivalent
 direct and grouped command leaves mapped to one tool. Docs tab add/rename/delete
-also map direct and grouped aliases. Counts are: 413 implemented/unverified hosted
+also map direct and grouped aliases. Counts are: 414 implemented/unverified hosted
 leaves, zero reviewed eligible missing, 41 requiring resource/transport/billing
 implementation design, 21 explicitly excluded, 1 outside the current scope
 boundary, and 5 deferred. Analytics target 130 hosted tools (138 native leaves, 8 CLI-only) after the method

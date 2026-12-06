@@ -2,7 +2,7 @@
 
 Every `gog` command has a generated docs page. The source of truth is the live CLI schema; run `make docs-commands` after changing command names, flags, help text, aliases, or arguments.
 
-Generated pages: 1061.
+Generated pages: 1063.
 
 ## Top-level Commands
 
@@ -380,6 +380,8 @@ Generated pages: 1061.
       - [gog bigquery datasets get](gog-bigquery-datasets-get.md) - Get dataset metadata
       - [gog bigquery datasets list](gog-bigquery-datasets-list.md) - List datasets
     - [gog bigquery query](gog-bigquery-query.md) - Run Standard SQL with explicit execution project
+    - [gog bigquery reports](gog-bigquery-reports.md) - Run fixed, read-only saved reports
+      - [gog bigquery reports run](gog-bigquery-reports-run.md) - Run a fixed saved report (google_ads_campaign_daily)
     - [gog bigquery tables](gog-bigquery-tables.md) - Inspect BigQuery tables
       - [gog bigquery tables get](gog-bigquery-tables-get.md) - Get table metadata
       - [gog bigquery tables list](gog-bigquery-tables-list.md) - List tables in a dataset

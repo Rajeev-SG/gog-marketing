@@ -12,6 +12,7 @@ import { googleTools, GoogleApprovals } from "./tools.js";
 const EMPTY_QUERY = { service: "", account: "", resource: "", tool: "" };
 
 function snapshot(account: Partial<AccessSnapshot["accounts"][number]> = {}): AccessSnapshot {
+  const { tools, ...rest } = account;
   return {
     accounts: [
       {
@@ -24,8 +25,8 @@ function snapshot(account: Partial<AccessSnapshot["accounts"][number]> = {}): Ac
         discoveryDetail: "",
         services: ["analytics"],
         resources: [],
-        tools: [],
-        ...account,
+        tools: tools ?? [],
+        ...rest,
         accessMode: account.accessMode ?? "custom",
         allowDestructive: account.allowDestructive ?? false,
       },
@@ -615,6 +616,7 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
     applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
     repo = new HostedRepository(db);
   });
 
@@ -1115,5 +1117,158 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     });
     expect(result.reason).toBe("no_assets");
     expect(result.action?.section).not.toBe("connect");
+  });
+});
+
+describe("billable saved report diagnosis", () => {
+  let db: ReturnType<typeof createTestDatabase>;
+  let repo: HostedRepository;
+
+  beforeEach(() => {
+    db = createTestDatabase();
+    applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
+    applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
+    applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
+    applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
+    repo = new HostedRepository(db);
+  });
+
+  afterEach(() => db.close());
+
+  async function seed(
+    user: string,
+    mode: "all" | "read-only" | "custom",
+    options: { optIn?: boolean; projects?: string[] } = {},
+  ) {
+    const tenant = await repo.bootstrapTenant(user);
+    const connection = await repo.createConnection(
+      tenant.id,
+      "sub-" + user,
+      user + "@example.com",
+      user,
+      JSON.stringify(scopesForServices(["bigquery"])),
+    );
+    await repo.updateConnectionAccessMode(tenant.id, connection.id, mode);
+    for (const project of options.projects ?? []) {
+      await repo.upsertResourceGrant(
+        tenant.id,
+        connection.id,
+        "bigquery",
+        project,
+        "project",
+        project,
+        true,
+        "{}",
+      );
+    }
+    if (mode === "custom") {
+      await repo.saveToolGrants(tenant.id, connection.id, [
+        {
+          service: "bigquery",
+          toolName: "bigquery_saved_report",
+          enabled: true,
+          allowDestructive: false,
+          allowBillable: options.optIn ?? false,
+          billableProject: options.optIn ? (options.projects?.[0] ?? "") : "",
+        },
+      ]);
+    }
+    return { tenant, connection };
+  }
+
+  const query = {
+    service: "bigquery",
+    account: "",
+    resource: "",
+    tool: "bigquery_saved_report",
+  };
+
+  for (const mode of ["all", "read-only"] as const) {
+    it(`explains that paid reports need Custom access in ${mode} mode`, async () => {
+      const { tenant } = await seed(`bq_${mode.replace("-", "_")}`, mode);
+      const result = await diagnoseAccess(repo, tenant.id, query);
+      expect(result.reason).toBe("tool_unavailable");
+      expect(result.summary).toContain("Custom");
+      expect(result.action).toMatchObject({
+        section: "accounts",
+        reason: "tool_unavailable",
+        account: expect.any(String),
+      });
+    });
+  }
+
+  it("points at the paid-report opt-in in Custom", async () => {
+    const { tenant } = await seed("bq_optin", "custom", { projects: ["customer-proj"] });
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action).toMatchObject({
+      section: "tools",
+      reason: "tool_disabled",
+      tool: "bigquery_saved_report",
+    });
+  });
+
+  it("points at sharing exactly one project when none is enabled", async () => {
+    const { tenant } = await seed("bq_project", "custom", { optIn: true });
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("asset_disabled");
+    expect(result.summary).toContain("exactly one");
+    expect(result.action).toMatchObject({ section: "assets", reason: "asset_disabled" });
+  });
+
+  it("treats two enabled projects as ambiguous rather than billable", async () => {
+    const { tenant } = await seed("bq_two", "custom", {
+      optIn: true,
+      projects: ["customer-proj", "other-proj"],
+    });
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("asset_disabled");
+    expect(result.action?.section).toBe("assets");
+  });
+
+  it("asks for fresh consent when the confirmed project is replaced", async () => {
+    const { tenant, connection } = await seed("bq_swap", "custom", {
+      optIn: true,
+      projects: ["customer-proj"],
+    });
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "bigquery",
+      "other-proj",
+      "project",
+      "other-proj",
+      true,
+      "{}",
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "bigquery",
+      "customer-proj",
+      "project",
+      "customer-proj",
+      false,
+      "{}",
+    );
+
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action).toMatchObject({
+      section: "tools",
+      tool: "bigquery_saved_report",
+    });
+  });
+
+  it("is ready only when consent, opt-in and one project align", async () => {
+    const { tenant } = await seed("bq_ready", "custom", {
+      optIn: true,
+      projects: ["customer-proj"],
+    });
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("ready");
+    expect(result.status).toBe("ready");
+    expect(result.action).toBeNull();
   });
 });

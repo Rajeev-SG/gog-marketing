@@ -110,7 +110,7 @@ func (s *Server) execute(parent context.Context, req *Request) outcome {
 	}
 
 	if result.err == nil {
-		payload, limitErr := boundedJSON(result.result, s.Engine.MaxResponseBytes)
+		payload, limitErr := boundedJSON(result.result, s.responseBudget(req))
 		if limitErr != nil {
 			return outcome{status: 422, err: &apiError{Code: "output_limit", Message: "result exceeded output limit"}}
 		}

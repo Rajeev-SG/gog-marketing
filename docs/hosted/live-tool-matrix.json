@@ -21,8 +21,8 @@
     ],
     "expected_evidence_state": "representative_variant_verified_existing_deployment"
   },
-  "total_catalog_count": 441,
-  "active_tool_count": 403,
+  "total_catalog_count": 442,
+  "active_tool_count": 404,
   "historical_evidence_rows": 2,
   "rows": [
     {
@@ -2398,6 +2398,23 @@
       ],
       "http_methods": [
         "GET"
+      ],
+      "http_methods_known": true,
+      "candidate_live_state": "implemented_unverified_live"
+    },
+    {
+      "service": "bigquery",
+      "tool": "bigquery_saved_report",
+      "write": false,
+      "destructive_binding_flag": false,
+      "resource_model": "project",
+      "resource_argument": "project",
+      "accepted_scopes": [
+        "bigquery"
+      ],
+      "http_methods": [
+        "GET",
+        "POST"
       ],
       "http_methods_known": true,
       "candidate_live_state": "implemented_unverified_live"

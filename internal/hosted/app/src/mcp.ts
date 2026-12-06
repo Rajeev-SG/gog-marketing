@@ -28,7 +28,8 @@ import {
   type ConnectSession,
 } from "./connect.js";
 import { EXECUTABLE_TOOLS } from "./tool-permissions.js";
-import { directToolPermission, effectiveDirectGrant } from "./access.js";
+import { BILLABLE_TOOL_NAMES } from "./billable-tools.js";
+import { billableToolEligibility, directToolPermission, effectiveDirectGrant } from "./access.js";
 import { HostedRepository } from "../../state/src/repository.js";
 import type {
   GoogleConnection,
@@ -456,6 +457,7 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
       // agent can call. File tools still need a selected/app-created grant,
       // and destructive tools need the explicit Advanced permission.
       for (const definition of EXECUTABLE_TOOLS) {
+        if (BILLABLE_TOOL_NAMES.has(definition.name)) continue;
         if (!directToolPermission(connection, definition, resources)) continue;
         add(definition.name, connection.id);
       }
@@ -465,6 +467,11 @@ export async function policyTools(repo: HostedRepository, tenant: Tenant): Promi
       const definition = EXECUTABLE_TOOLS.find(
         (entry) => entry.name === grant.toolName && entry.service === grant.service,
       );
+      if (
+        BILLABLE_TOOL_NAMES.has(grant.toolName) &&
+        billableToolEligibility(connection, resources, grant).status !== "ready"
+      )
+        continue;
       if (
         grant.enabled &&
         definition &&
@@ -664,6 +671,7 @@ async function resolveGrantedResource(
     (entry) => entry.name === toolName && entry.service === mapping.service,
   );
   const write = definition?.write === true;
+  const billable = BILLABLE_TOOL_NAMES.has(toolName);
   const storedGrant = async (connection: GoogleConnection) => {
     const definitionInfo = {
       write,
@@ -709,6 +717,17 @@ async function resolveGrantedResource(
     }
     const toolGrant = await storedGrant(connection);
     if (!toolGrant) return { kind: "deny", reason: "grant_denied" };
+    // A billable job is never authorized by consent alone: it needs Custom
+    // access, the owner's opt-in and one explicitly shared project.
+    if (billable) {
+      const connectionResources = await repo.listResourceGrants(tenantId, connection.id);
+      const eligibility = billableToolEligibility(connection, connectionResources, toolGrant);
+      if (eligibility.status !== "ready" || eligibility.projectId !== resourceId)
+        return { kind: "deny", reason: "grant_denied" };
+      const projectGrant = connectionResources.find(matches);
+      if (!projectGrant?.enabled) return { kind: "deny", reason: "grant_denied" };
+      return { kind: "ok", connection, grant: projectGrant, toolGrant };
+    }
     // Direct modes hand the caller's resource ID to Google, which enforces the
     // account's own access. Custom keeps the explicit asset grant.
     if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
@@ -729,6 +748,13 @@ async function resolveGrantedResource(
     const toolGrant = await storedGrant(connection);
     if (!toolGrant) continue;
     const connectionResources = await repo.listResourceGrants(tenantId, connection.id);
+    if (billable) {
+      const eligibility = billableToolEligibility(connection, connectionResources, toolGrant);
+      if (eligibility.status !== "ready" || eligibility.projectId !== resourceId) continue;
+      const projectGrant = connectionResources.find((grant) => grant.enabled && matches(grant));
+      if (projectGrant) candidates.push({ connection, grant: projectGrant, toolGrant });
+      continue;
+    }
     if (connection.accessMode !== "custom" && mapping.resourceType !== "file") {
       candidates.push({ connection, grant: null, toolGrant });
       continue;
@@ -1368,6 +1394,7 @@ export async function handleToolCall(
               allowedTools: [resolved.toolGrant.toolName],
               allowWrite: EXECUTABLE_TOOLS.find((entry) => entry.name === name)!.write,
               allowDestructive: resolved.toolGrant.allowDestructive,
+              allowBillable: resolved.toolGrant.allowBillable,
             },
           }
         : {}),

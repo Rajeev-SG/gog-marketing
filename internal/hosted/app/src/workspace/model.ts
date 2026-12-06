@@ -30,13 +30,20 @@ export interface Tool {
   service: string;
   description: string;
   write: boolean;
+  billable: boolean;
+  billableStatus: "ready" | "needs_custom" | "needs_opt_in" | "needs_project" | null;
+  billableProject: string;
+  billableProjectId: string;
   enabled: boolean;
   allowDestructive: boolean;
+  allowBillable: boolean;
 }
 export interface ToolChoice {
   toolName: string;
   enabled: boolean;
   allowDestructive: boolean;
+  allowBillable: boolean;
+  billableProject: string;
 }
 export type ToolFilter = "all" | "reads" | "changes";
 export type StatusKind = "ok" | "needs_attention" | "unavailable" | "disconnected";
@@ -423,13 +430,17 @@ export function toolGroups(tools: readonly Tool[]): Array<{ service: string; too
         serviceLabel(a.service).localeCompare(serviceLabel(b.service)),
     );
 }
-/** The exact save payload: toolName, enabled and allowDestructive only. */
+/** The exact save payload: toolName, enabled, destructive and billable consent. */
 export function toolGrantPayload(choices: ReadonlyMap<string, ToolChoice>): ToolChoice[] {
-  return [...choices.values()].map(({ toolName, enabled, allowDestructive }) => ({
-    toolName,
-    enabled,
-    allowDestructive,
-  }));
+  return [...choices.values()].map(
+    ({ toolName, enabled, allowDestructive, allowBillable, billableProject }) => ({
+      toolName,
+      enabled,
+      allowDestructive,
+      allowBillable,
+      billableProject,
+    }),
+  );
 }
 
 const CONNECT_OUTCOMES: Readonly<Record<string, readonly [string, "info" | "error" | ""]>> = {

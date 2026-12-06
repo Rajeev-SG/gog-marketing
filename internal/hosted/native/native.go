@@ -22,6 +22,10 @@ var (
 	// account does not have a Google Workspace customer. Runners map it to a
 	// fixed consumer-facing instruction, never raw provider text.
 	ErrWorkspaceRequired = errors.New("google workspace required")
+
+	// ErrReportTooLarge marks a fixed report that returned more rows than its
+	// bound, so the report fails instead of silently truncating.
+	ErrReportTooLarge = errors.New("saved report exceeded its row bound")
 )
 
 type Tool struct {

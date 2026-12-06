@@ -14,6 +14,7 @@ import (
 
 	"github.com/openclaw/gogcli/internal/app"
 	"github.com/openclaw/gogcli/internal/authclient"
+	"github.com/openclaw/gogcli/internal/bigqueryreport"
 	"github.com/openclaw/gogcli/internal/config"
 	"github.com/openclaw/gogcli/internal/errfmt"
 	"github.com/openclaw/gogcli/internal/googleapi"
@@ -26,6 +27,7 @@ var (
 	ErrHostedToolDenied      = native.ErrDenied
 	ErrHostedToolInput       = native.ErrInput
 	ErrHostedToolExecution   = native.ErrExecution
+	ErrHostedReportTooLarge  = native.ErrReportTooLarge
 	ErrHostedToolOutputLimit = native.ErrOutputLimit
 )
 
@@ -44,6 +46,7 @@ func hostedExistingTools() []mcpToolSpec {
 	}
 	tools = append(tools, hostedTagManagerTools()...)
 	tools = append(tools, hostedBigQueryDatasetGetTool())
+	tools = append(tools, hostedBigQuerySavedReportTool())
 	tools = append(tools, hostedSlidesTools()...)
 	tools = append(tools, hostedTasksTools()...)
 	tools = append(tools, hostedTasksLifecycleTools()...)
@@ -259,6 +262,9 @@ func executeHostedCommand(ctx context.Context, args []string, spec mcpToolSpec, 
 	if err := command.Run(); err != nil {
 		if errors.Is(err, ErrHostedToolDenied) {
 			return nil, ErrHostedToolDenied
+		}
+		if errors.Is(err, bigqueryreport.ErrTooManyRows) {
+			return nil, ErrHostedReportTooLarge
 		}
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("%w: %w", ErrHostedToolExecution, ctx.Err())

@@ -9,6 +9,7 @@ function database(): SQLiteD1Adapter {
   applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
   applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
   applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+  applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
   return db;
 }
 

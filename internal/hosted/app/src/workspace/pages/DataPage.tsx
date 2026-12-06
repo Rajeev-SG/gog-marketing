@@ -335,17 +335,20 @@ function ToolPanel({ connection }: { connection: Connection }) {
     setFilter("all");
     setShowUnshared(false);
   }, [connection.id]);
-  const hidden = hiddenToolCount(connection, ws.tools);
+  // Render only the toolkit owned by this account. A toolkit still loading for
+  // the previously selected account must never appear editable here.
+  const ownedTools = ws.toolsOwner === connection.id ? ws.tools : [];
+  const hidden = hiddenToolCount(connection, ownedTools);
   const who = accountName(connection);
   const groups = visibleToolGroups(
     connection,
-    filteredToolCatalog(ws.tools, search, filter),
+    filteredToolCatalog(ownedTools, search, filter),
     ws.toolChoices,
     showUnshared,
   );
   const visible = groups.flatMap((group) => group.tools);
   const enabledVisible = visible.filter((tool) => ws.toolChoices.get(tool.name)?.enabled).length;
-  const ready = ws.toolState === "ready";
+  const ready = ws.toolState === "ready" && ws.toolsOwner === connection.id;
   useFocusHighlight(ready);
   const canEnableReads = groups.some(
     (group) =>
@@ -372,8 +375,43 @@ function ToolPanel({ connection }: { connection: Connection }) {
     }
     ws.setToolChoice(
       tool.name,
-      on ? { enabled: true } : { enabled: false, allowDestructive: false },
+      on ? { enabled: true } : { enabled: false, allowDestructive: false, allowBillable: false },
     );
+  };
+  const directMode = (connection.accessMode ?? "custom") !== "custom";
+  const switchBillableToCustom = async () => {
+    const ok = await confirm({
+      title: "Switch this account to Custom?",
+      body: (
+        <p>
+          You will choose each Google tool for this account. Nothing is billed until you share one
+          BigQuery project and allow paid report queries.
+        </p>
+      ),
+      confirmLabel: "Switch to Custom",
+    });
+    if (!ok) return;
+    await ws.setAccessMode(connection, "custom");
+  };
+  const toggleBillable = async (tool: Tool, on: boolean) => {
+    if (on) {
+      const ok = await confirm({
+        title: "Allow paid BigQuery queries?",
+        body: (
+          <p>
+            <strong>{readableToolLabel(tool)}</strong> runs one fixed report query billed to{" "}
+            {tool.billableProject || "the single BigQuery project you shared"}, capped at 1 GiB for
+            each job. It never accepts your own SQL, and results are limited to 1000 rows.
+          </p>
+        ),
+        confirmLabel: "Allow paid queries",
+      });
+      if (!ok) return;
+    }
+    ws.setToolChoice(tool.name, {
+      allowBillable: on,
+      billableProject: on ? tool.billableProjectId : "",
+    });
   };
   const toggleDestructive = async (tool: Tool, on: boolean) => {
     if (on) {
@@ -543,41 +581,79 @@ function ToolPanel({ connection }: { connection: Connection }) {
                             className="tool-choice"
                             data-settings-tool={tool.name}
                           >
-                            <Checkbox
-                              isSelected={choice.enabled}
-                              onChange={(on) => void toggleTool(tool, on)}
-                              description={
-                                <>
-                                  <span className="tool-machine-id">{tool.name}</span>
-                                  <span
-                                    className={"tool-kind " + (tool.write ? "changes" : "reads")}
+                            {tool.billable && directMode ? (
+                              <>
+                                <p>
+                                  <strong>Paid BigQuery reports need Custom access.</strong> Switch
+                                  this account to Custom, share exactly one BigQuery project, then
+                                  allow paid reports. Nothing is billed until all three are on.
+                                </p>
+                                <Button
+                                  variant="secondary"
+                                  onPress={() => void switchBillableToCustom()}
+                                >
+                                  Switch to Custom to allow paid reports
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Checkbox
+                                  isSelected={choice.enabled}
+                                  onChange={(on) => void toggleTool(tool, on)}
+                                  description={
+                                    <>
+                                      <span className="tool-machine-id">{tool.name}</span>
+                                      <span
+                                        className={
+                                          "tool-kind " + (tool.write ? "changes" : "reads")
+                                        }
+                                      >
+                                        {tool.write ? "Changes Google data" : "Read only"}
+                                      </span>
+                                    </>
+                                  }
+                                >
+                                  {toolActionLabel(tool)}
+                                </Checkbox>
+                                {tool.billable && !directMode && (
+                                  <Checkbox
+                                    className="tool-destructive"
+                                    aria-label={`Also allow paid BigQuery queries with ${readableToolLabel(tool)}`}
+                                    isSelected={choice.allowBillable}
+                                    isDisabled={
+                                      !choice.enabled ||
+                                      (tool.billableStatus !== "ready" &&
+                                        (tool.billableStatus !== "needs_opt_in" ||
+                                          !tool.billableProjectId))
+                                    }
+                                    onChange={(on) => void toggleBillable(tool, on)}
                                   >
-                                    {tool.write ? "Changes Google data" : "Read only"}
-                                  </span>
-                                </>
-                              }
-                            >
-                              {toolActionLabel(tool)}
-                            </Checkbox>
-                            {tool.write && (
-                              <Checkbox
-                                className="tool-destructive"
-                                aria-label={`Also allow deleting or replacing data with ${readableToolLabel(tool)}`}
-                                isSelected={choice.allowDestructive}
-                                isDisabled={!choice.enabled}
-                                onChange={(on) => void toggleDestructive(tool, on)}
-                              >
-                                Also allow deleting or replacing data
-                              </Checkbox>
+                                    {tool.billableProjectId
+                                      ? `Allow paid report queries billed to ${tool.billableProject}`
+                                      : "Share exactly one BigQuery project in Assets, then allow paid reports"}
+                                  </Checkbox>
+                                )}
+                                {tool.write && (
+                                  <Checkbox
+                                    className="tool-destructive"
+                                    aria-label={`Also allow deleting or replacing data with ${readableToolLabel(tool)}`}
+                                    isSelected={choice.allowDestructive}
+                                    isDisabled={!choice.enabled}
+                                    onChange={(on) => void toggleDestructive(tool, on)}
+                                  >
+                                    Also allow deleting or replacing data
+                                  </Checkbox>
+                                )}
+                                <AriaDisclosure className="tool-details">
+                                  <AriaButton slot="trigger" className="tool-details-trigger">
+                                    Technical description
+                                  </AriaButton>
+                                  <DisclosurePanel>
+                                    <p>{tool.description}</p>
+                                  </DisclosurePanel>
+                                </AriaDisclosure>
+                              </>
                             )}
-                            <AriaDisclosure className="tool-details">
-                              <AriaButton slot="trigger" className="tool-details-trigger">
-                                Technical description
-                              </AriaButton>
-                              <DisclosurePanel>
-                                <p>{tool.description}</p>
-                              </DisclosurePanel>
-                            </AriaDisclosure>
                           </li>
                         );
                       })}

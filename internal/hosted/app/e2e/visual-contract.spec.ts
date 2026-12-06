@@ -488,3 +488,314 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+// Billable saved-report settings activation (6 Dec 2026). Synthetic fixtures only.
+function billableConnection(accessMode: "all" | "custom") {
+  return {
+    connections: [
+      {
+        id: "billable-conn",
+        email: "billable@example.com",
+        status: "active",
+        accessMode,
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+    ],
+  };
+}
+
+function billableTool(over: Record<string, unknown> = {}) {
+  return {
+    name: "bigquery_saved_report",
+    service: "bigquery",
+    description: "Run a fixed BigQuery saved report.",
+    write: false,
+    billable: true,
+    billableStatus: "ready",
+    billableProject: "Customer project",
+    billableProjectId: "customer-proj",
+    enabled: true,
+    allowDestructive: false,
+    allowBillable: false,
+    ...over,
+  };
+}
+
+test.describe("@deterministic billable saved-report settings", () => {
+  test("Custom with one project names it and offers the opt-in", async ({ page }) => {
+    await openHome(page, billableConnection("custom") as never, {
+      path: "/settings/tools",
+      tools: [billableTool({ billableStatus: "needs_opt_in" })],
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+    });
+    await expect(
+      page.getByText("Allow paid report queries billed to Customer project"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toBeEnabled();
+  });
+
+  test("Custom without a project asks for exactly one", async ({ page }) => {
+    await openHome(page, billableConnection("custom") as never, {
+      path: "/settings/tools",
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+      tools: [
+        billableTool({
+          billableStatus: "needs_project",
+          billableProject: "",
+          billableProjectId: "",
+        }),
+      ],
+    });
+    await expect(
+      page.getByText("Share exactly one BigQuery project in Assets, then allow paid reports"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toBeDisabled();
+  });
+
+  test("All mode points at Custom and cannot opt in there", async ({ page }) => {
+    await openHome(page, billableConnection("all") as never, {
+      path: "/settings/tools",
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+      tools: [
+        billableTool({
+          billableStatus: "needs_custom",
+          enabled: false,
+          billableProject: "",
+          billableProjectId: "",
+        }),
+      ],
+    });
+    await expect(page.getByText("Paid BigQuery reports need Custom access.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Switch to Custom to allow paid reports" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toHaveCount(0);
+  });
+});
+
+test("@deterministic All→Custom activates billing without reload, Custom→All clears it", async ({
+  page,
+}) => {
+  const posts: Array<{ path: string; body: unknown }> = [];
+  const reportTool = {
+    name: "bigquery_datasets_list",
+    service: "bigquery",
+    description: "List datasets.",
+    write: false,
+    billable: false,
+    billableStatus: null,
+    billableProject: "",
+    billableProjectId: "",
+    enabled: false,
+    allowDestructive: false,
+    allowBillable: false,
+  };
+  await openHome(page, billableConnection("all") as never, {
+    path: "/settings/tools",
+    accessModeAware: true,
+    postBodies: posts,
+    toolsForMode: (mode) => [
+      mode === "custom"
+        ? billableTool({ billableStatus: "needs_opt_in" })
+        : billableTool({
+            billableStatus: "needs_custom",
+            enabled: false,
+            billableProject: "",
+            billableProjectId: "",
+          }),
+      reportTool,
+    ],
+    config: {
+      focus: {
+        section: "tools",
+        account: "billable-conn",
+        service: "bigquery",
+        resource: "",
+        tool: "",
+      },
+    },
+  });
+  await page.evaluate(() => {
+    (window as unknown as { __noReload: string }).__noReload = "yes";
+  });
+
+  await page.getByRole("button", { name: "Switch to Custom to allow paid reports" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Switch this account to Custom?");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Switch to Custom", exact: true })
+    .click();
+
+  // The mode change refreshed tools in place; no document navigation happened.
+  expect(await page.evaluate(() => (window as unknown as { __noReload?: string }).__noReload)).toBe(
+    "yes",
+  );
+  await expect(
+    page.getByText("Allow paid report queries billed to Customer project"),
+  ).toBeVisible();
+  const optIn = page.getByRole("checkbox", {
+    name: "Also allow paid BigQuery queries with BigQuery",
+  });
+  await expect(optIn).toBeEnabled();
+  await page.getByText("Allow paid report queries billed to Customer project").click();
+  await expect(page.getByRole("alertdialog")).toContainText("Allow paid BigQuery queries?");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow paid queries" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect
+    .poll(() => {
+      const body = posts.find((entry) => entry.path === "/api/google/tools")?.body as
+        | { grants: Array<{ toolName: string; allowBillable?: boolean; billableProject?: string }> }
+        | undefined;
+      return body?.grants.find((grant) => grant.toolName === "bigquery_saved_report");
+    })
+    .toMatchObject({ allowBillable: true, billableProject: "customer-proj" });
+
+  // Custom -> All: the paid opt-in must not linger into an ordinary save.
+  await page.getByRole("link", { name: "Accounts" }).click();
+  const card = page.locator(".account-card").first();
+  await card.getByRole("button", { name: /Advanced/ }).click();
+  await card.getByText("Everything", { exact: true }).first().click();
+  await card.getByRole("link", { name: "Choose tools", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /Also allow paid BigQuery/ })).toHaveCount(0);
+  await page.getByText("Datasets List", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const toolPosts = posts.filter((entry) => entry.path === "/api/google/tools");
+  const last = toolPosts.at(-1)?.body as { grants: Array<{ allowBillable?: boolean }> };
+  expect(last.grants.some((grant) => grant.allowBillable === true)).toBe(false);
+  await expect(page.getByText("Could not save tool permissions.")).toHaveCount(0);
+});
+
+test("@deterministic a delayed A mode reply never replaces B's toolkit", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const posts: Array<{ path: string; body: unknown }> = [];
+  const conns = {
+    connections: [
+      {
+        id: "a-conn",
+        email: "a@example.com",
+        status: "active",
+        accessMode: "all",
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+      {
+        id: "b-conn",
+        email: "b@example.com",
+        status: "active",
+        accessMode: "custom",
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+    ],
+  };
+  const readTool = (name: string) => ({
+    name,
+    service: "bigquery",
+    description: "Read.",
+    write: false,
+    billable: false,
+    billableStatus: null,
+    billableProject: "",
+    billableProjectId: "",
+    enabled: false,
+    allowDestructive: false,
+    allowBillable: false,
+  });
+  await openHome(page, conns as never, {
+    path: "/settings/tools?account=a-conn",
+    postBodies: posts,
+    holdAccessFor: { connectionId: "a-conn", gate },
+    toolsByConnection: {
+      "a-conn": [
+        billableTool({
+          billableStatus: "needs_custom",
+          enabled: false,
+          billableProject: "",
+          billableProjectId: "",
+        }),
+        readTool("bigquery_datasets_list"),
+      ],
+      "b-conn": [readTool("bigquery_tables_list")],
+    },
+    config: {
+      focus: {
+        section: "tools",
+        account: "a-conn",
+        service: "bigquery",
+        resource: "",
+        tool: "",
+      },
+    },
+  });
+
+  await page.getByRole("button", { name: "Switch to Custom to allow paid reports" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Switch to Custom", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Google account/ }).click();
+  await page.getByRole("option", { name: /b@example.com/ }).click();
+  await expect(page.getByText("bigquery_tables_list")).toBeVisible();
+
+  // A's delayed mode response lands only after B's toolkit is on screen.
+  release();
+  await expect.poll(() => posts.some((entry) => entry.path.endsWith("/access"))).toBe(true);
+  await page.waitForTimeout(400);
+
+  await expect(page.getByText("bigquery_tables_list")).toBeVisible();
+  await expect(page.getByText("bigquery_saved_report")).toHaveCount(0);
+  await expect(page.getByText("bigquery_datasets_list")).toHaveCount(0);
+
+  await page.getByText("Tables List", { exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const saved = () =>
+    posts.find((entry) => entry.path === "/api/google/tools")?.body as
+      | { grants: Array<{ toolName: string }> }
+      | undefined;
+  await expect
+    .poll(() => saved()?.grants.map((grant) => grant.toolName))
+    .toEqual(["bigquery_tables_list"]);
+});

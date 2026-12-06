@@ -471,6 +471,7 @@ export class HostedRepository {
       enabled: Number(row.enabled) === 1,
       allowDestructive: Number(row.allow_destructive) === 1,
       allowBillable: Number(row.allow_billable) === 1,
+      billableProject: String(row.billable_project ?? ""),
       updatedAt: String(row.updated_at),
     }));
   }
@@ -484,6 +485,7 @@ export class HostedRepository {
       enabled: boolean;
       allowDestructive: boolean;
       allowBillable: boolean;
+      billableProject?: string;
     }>,
   ): Promise<void> {
     if (!(await this.getConnection(tenantId, connectionId)))
@@ -493,12 +495,13 @@ export class HostedRepository {
       this.db
         .prepare(
           `INSERT INTO hosted_tool_grants
-        (tenant_id, connection_id, service, tool_name, enabled, allow_destructive, allow_billable, updated_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+        (tenant_id, connection_id, service, tool_name, enabled, allow_destructive, allow_billable, billable_project, updated_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
        FROM hosted_google_connections WHERE tenant_id = ?1 AND id = ?2
        ON CONFLICT (tenant_id, connection_id, tool_name) DO UPDATE SET
          service = excluded.service, enabled = excluded.enabled,
          allow_destructive = excluded.allow_destructive, allow_billable = excluded.allow_billable,
+         billable_project = excluded.billable_project,
          updated_at = excluded.updated_at
        RETURNING tool_name`,
         )
@@ -510,6 +513,7 @@ export class HostedRepository {
           grant.enabled ? 1 : 0,
           grant.allowDestructive ? 1 : 0,
           grant.allowBillable ? 1 : 0,
+          grant.allowBillable ? (grant.billableProject ?? "") : "",
           now,
         ),
     );

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/openclaw/gogcli/internal/bigqueryreport"
 	"github.com/openclaw/gogcli/internal/googleapi"
 	"github.com/openclaw/gogcli/internal/outfmt"
 	"github.com/openclaw/gogcli/internal/ui"
@@ -16,6 +17,79 @@ type BigQueryCmd struct {
 	Datasets BigQueryDatasetsCmd `cmd:"" help:"Inspect BigQuery datasets"`
 	Tables   BigQueryTablesCmd   `cmd:"" help:"Inspect BigQuery tables"`
 	Query    BigQueryQueryCmd    `cmd:"" help:"Run Standard SQL with explicit execution project"`
+	Reports  BigQueryReportsCmd  `cmd:"" help:"Run fixed, read-only saved reports"`
+}
+
+type BigQueryReportsCmd struct {
+	Run BigQueryReportsRunCmd `cmd:"" default:"withargs" help:"Run a fixed saved report (google_ads_campaign_daily)"`
+}
+
+type BigQueryReportsRunCmd struct {
+	BigQueryProjectFlags `embed:""`
+	Report               string `name:"report" required:"" help:"Saved report key (google_ads_campaign_daily)"`
+	StartDate            string `name:"start-date" required:"" help:"Inclusive report_date start (YYYY-MM-DD)"`
+	EndDate              string `name:"end-date" required:"" help:"Inclusive report_date end (YYYY-MM-DD)"`
+	MaxBytesBilled       int64  `name:"max-bytes-billed" help:"Hard byte-billing cap for this report" default:"1073741824"`
+	FailEmpty            bool   `name:"fail-empty" aliases:"non-empty,require-results" help:"Exit with code 3 if no rows"`
+}
+
+func (c *BigQueryReportsRunCmd) Run(ctx context.Context, flags *RootFlags) error {
+	if c.MaxBytesBilled <= 0 || c.MaxBytesBilled > bigqueryreport.MaxBytesBilled {
+		return usage(fmt.Sprintf("--max-bytes-billed must be between 1 and %d", bigqueryreport.MaxBytesBilled))
+	}
+	project, err := resolveBigQueryProject(c.Project, flags)
+	if err != nil {
+		return err
+	}
+	sql, parameters, err := bigqueryreport.Build(strings.TrimSpace(c.Report), project, strings.TrimSpace(c.StartDate), strings.TrimSpace(c.EndDate))
+	if err != nil {
+		return usage(err.Error())
+	}
+	client, err := openBigQuery(ctx, flags, project)
+	if err != nil {
+		return err
+	}
+	defer closeBigQuery(client)
+	bound := make([]googleapi.BigQueryQueryParameter, 0, len(parameters))
+	for _, parameter := range parameters {
+		bound = append(bound, googleapi.BigQueryQueryParameter{Name: parameter.Name, Type: parameter.Type, Value: parameter.Value})
+	}
+	estimate, err := client.QueryWithParameters(ctx, sql, bound, true, c.MaxBytesBilled)
+	if err != nil {
+		return err
+	}
+	if estimate == nil || estimate.TotalBytesProcessed > c.MaxBytesBilled {
+		return fmt.Errorf("estimated %d bytes exceeds the %d byte cap; narrow the date range", estimatedBytes(estimate), c.MaxBytesBilled)
+	}
+	result, err := client.QueryWithParameters(ctx, sql, bound, false, c.MaxBytesBilled)
+	if err != nil {
+		return err
+	}
+	if result != nil && len(result.Rows) > bigqueryreport.MaxRows {
+		return fmt.Errorf("%w: narrow the date range", bigqueryreport.ErrTooManyRows)
+	}
+	if outfmt.IsJSON(ctx) {
+		if err := outfmt.WriteJSON(ctx, stdoutWriter(ctx), map[string]any{
+			"report": c.Report, "project": project, "start_date": c.StartDate, "end_date": c.EndDate,
+			"estimated_bytes_processed": estimate.TotalBytesProcessed, "result": result,
+		}); err != nil {
+			return err
+		}
+		return failEmptyExitIf(c.FailEmpty, result != nil && len(result.Rows) == 0)
+	}
+	if result == nil || len(result.Rows) == 0 {
+		ui.FromContext(ctx).Err().Println("No BigQuery rows")
+		return failEmptyExitIf(c.FailEmpty, true)
+	}
+	writeBigQueryRows(ctx, result.Rows)
+	return nil
+}
+
+func estimatedBytes(result *googleapi.BigQueryQueryResult) int64 {
+	if result == nil {
+		return 0
+	}
+	return result.TotalBytesProcessed
 }
 
 type BigQueryProjectFlags struct {

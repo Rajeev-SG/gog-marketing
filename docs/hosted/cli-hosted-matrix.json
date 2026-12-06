@@ -21,17 +21,17 @@
     ],
     "prior_deferred_excluded": true
   },
-  "native_leaf_count": 481,
-  "hosted_tool_count": 403,
-  "total_hosted_catalog_count": 441,
+  "native_leaf_count": 482,
+  "hosted_tool_count": 404,
+  "total_hosted_catalog_count": 442,
   "excluded_hosted_tool_count": 38,
-  "mapped_native_leaf_count": 413,
-  "mapped_hosted_tool_count": 403,
+  "mapped_native_leaf_count": 414,
+  "mapped_hosted_tool_count": 404,
   "classifications": {
     "deferred": 5,
     "excluded": 21,
     "implementation_design_required": 41,
-    "implemented_hosted_unverified": 413,
+    "implemented_hosted_unverified": 414,
     "scope_boundary_blocked": 1
   },
   "by_service": [
@@ -57,12 +57,12 @@
     },
     {
       "service": "bigquery",
-      "native_leaves": 7,
-      "hosted_tools": 6,
-      "mapped_native_leaves": 6,
+      "native_leaves": 8,
+      "hosted_tools": 7,
+      "mapped_native_leaves": 7,
       "classifications": {
         "implementation_design_required": 1,
-        "implemented_hosted_unverified": 6
+        "implemented_hosted_unverified": 7
       }
     },
     {
@@ -4131,6 +4131,30 @@
       "status": "implementation_design_required",
       "live_verified": false,
       "classification_reason": "Native bounded dry-run uses fixed POST /queries with dryRun=true and maximumBytesBilled; a useful audit-free dry-run tool is feasible. Actual Query.Read execution needs full SDK RPC admission, explicit billable approval, all referenced-project authority, no side-effecting/remote SQL and genuinely bounded row collection; CLI currently truncates only after collecting rows."
+    },
+    {
+      "service": "bigquery",
+      "command": "reports run",
+      "native_command": "gog bigquery reports run",
+      "hosted_tool": "bigquery_saved_report",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "project",
+      "resource_argument": "project",
+      "policy_binding": {
+        "accepted_scopes": [
+          "bigquery"
+        ],
+        "http_methods": [
+          "GET",
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
     },
     {
       "service": "bigquery",

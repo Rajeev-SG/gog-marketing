@@ -92,6 +92,47 @@ export function effectiveDirectGrant(
     enabled: true,
     allowDestructive: connection.allowDestructive && definition.destructive,
     allowBillable: false,
+    billableProject: "",
     updatedAt: connection.updatedAt,
   };
+}
+
+export type BillableStatus = "ready" | "needs_custom" | "needs_opt_in" | "needs_project";
+
+export interface BillableEligibility {
+  status: BillableStatus;
+  /** The single confirmed project, or "" when none/ambiguous. */
+  projectId: string;
+  projectName: string;
+}
+
+/**
+ * The only eligibility rule for a billable tool. Consent alone never qualifies:
+ * it needs Custom access, the owner's persisted opt-in, and exactly one enabled
+ * project grant so the billed project is unambiguous and explicitly shared.
+ */
+export function billableToolEligibility(
+  connection: GoogleConnection,
+  resources: readonly Pick<
+    ResourceGrant,
+    "service" | "resourceType" | "enabled" | "resourceId" | "displayName"
+  >[],
+  grant?: Pick<ToolGrant, "enabled" | "allowBillable" | "billableProject"> | null,
+): BillableEligibility {
+  const projects = resources.filter(
+    (resource) =>
+      resource.enabled && resource.service === "bigquery" && resource.resourceType === "project",
+  );
+  const project = projects.length === 1 ? projects[0]! : null;
+  const projectId = project?.resourceId ?? "";
+  const projectName = project ? project.displayName || project.resourceId : "";
+  if (connection.accessMode !== "custom") return { status: "needs_custom", projectId, projectName };
+  if (!grant?.enabled || !grant.allowBillable)
+    return { status: "needs_opt_in", projectId, projectName };
+  if (!project) return { status: "needs_project", projectId, projectName };
+  // Consent names one project. A different or replaced project does not inherit
+  // it, so the owner must confirm the new project explicitly.
+  if (grant.billableProject !== projectId)
+    return { status: "needs_opt_in", projectId, projectName };
+  return { status: "ready", projectId, projectName };
 }

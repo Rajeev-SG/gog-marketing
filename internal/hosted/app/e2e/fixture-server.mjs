@@ -80,6 +80,7 @@ for (const migration of [
   "0007_chat_threads.sql",
   "0008_mcp_action_approvals.sql",
   "0009_access_mode.sql",
+  "0010_tool_billable_project.sql",
 ]) {
   const sql = await readFile(join(migrationRoot, migration), "utf8");
   for (const statement of migrationStatements(sql)) {

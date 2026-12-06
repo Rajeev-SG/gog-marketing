@@ -19,6 +19,9 @@ describe("explicit executable tool permissions", () => {
     db = createTestDatabase();
     applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
+    applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
+    applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
     repo = new HostedRepository(db);
     const tenant = await repo.bootstrapTenant("owner");
     session = { tenantId: tenant.id, userId: "owner", sessionId: "session" };
@@ -70,10 +73,10 @@ describe("explicit executable tool permissions", () => {
 
   it("does not turn enabled assets/consent into write authority; saves exact choices", async () => {
     const view = await toolPermissionView(repo, session, connectionId);
-    expect(view.tools).toHaveLength(441);
+    expect(view.tools).toHaveLength(442);
     expect(
       view.tools.filter((tool) => !(slidesLifecycleTools as readonly string[]).includes(tool.name)),
-    ).toHaveLength(437);
+    ).toHaveLength(438);
     expect(view.tools.every((tool) => !tool.enabled)).toBe(true);
     const tenant = (await repo.getTenant(session.tenantId))!;
     expect(await policyTools(repo, tenant)).toEqual([]);
@@ -213,5 +216,197 @@ describe("explicit executable tool permissions", () => {
     await expect(
       saveToolPermissions(repo, { ...session, tenantId: foreign.id }, connectionId, []),
     ).rejects.toMatchObject({ code: "connection_not_found" });
+  });
+});
+
+describe("billable saved report opt-in", () => {
+  let db: SQLiteD1Adapter;
+  let repo: HostedRepository;
+  let session: ConnectSession;
+  let connectionId: string;
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
+    applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
+    applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
+    applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
+    repo = new HostedRepository(db);
+    const tenant = await repo.bootstrapTenant("bq-owner");
+    session = { tenantId: tenant.id, userId: "bq-owner", sessionId: "session" };
+    const connection = await repo.createConnection(
+      tenant.id,
+      "google-bq",
+      "bq-owner@example.com",
+      "",
+      "[]",
+    );
+    connectionId = connection.id;
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "bigquery",
+      "customer-proj",
+      "project",
+      "Customer project",
+      true,
+      "{}",
+    );
+  });
+  afterEach(() => db.close());
+
+  const grant = (allowBillable: boolean, enabled = true) => [
+    {
+      toolName: "bigquery_saved_report",
+      enabled,
+      allowDestructive: false,
+      allowBillable,
+      billableProject: allowBillable ? "customer-proj" : "",
+    },
+  ];
+
+  it("persists the explicit billable opt-in and lists the tool only with it", async () => {
+    await saveToolPermissions(repo, session, connectionId, grant(true));
+    const view = await toolPermissionView(repo, session, connectionId);
+    expect(view.tools.find((tool) => tool.name === "bigquery_saved_report")).toMatchObject({
+      enabled: true,
+      billable: true,
+      allowBillable: true,
+    });
+    expect(
+      (await policyTools(repo, (await repo.getTenant(session.tenantId))!)).map((tool) => tool.name),
+    ).toContain("bigquery_saved_report");
+
+    await saveToolPermissions(repo, session, connectionId, grant(false));
+    const revoked = await toolPermissionView(repo, session, connectionId);
+    expect(revoked.tools.find((tool) => tool.name === "bigquery_saved_report")).toMatchObject({
+      enabled: true,
+      allowBillable: false,
+    });
+    expect(
+      (await policyTools(repo, (await repo.getTenant(session.tenantId))!)).map((tool) => tool.name),
+    ).not.toContain("bigquery_saved_report");
+  });
+
+  it("rejects enabling outside Custom but always allows revocation", async () => {
+    const tenant = await repo.getTenant(session.tenantId);
+    await repo.updateConnectionAccessMode(tenant!.id, connectionId, "all");
+    await expect(
+      saveToolPermissions(repo, session, connectionId, grant(true)),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+
+    await expect(
+      saveToolPermissions(repo, session, connectionId, grant(false)),
+    ).resolves.toBeTruthy();
+  });
+
+  it("does not transfer consent when the confirmed project is replaced", async () => {
+    await saveToolPermissions(repo, session, connectionId, grant(true));
+    let view = await toolPermissionView(repo, session, connectionId);
+    expect(view.tools.find((tool) => tool.name === "bigquery_saved_report")).toMatchObject({
+      billableStatus: "ready",
+      allowBillable: true,
+    });
+
+    await repo.upsertResourceGrant(
+      session.tenantId,
+      connectionId,
+      "bigquery",
+      "other-proj",
+      "project",
+      "Other project",
+      true,
+      "{}",
+    );
+    await repo.upsertResourceGrant(
+      session.tenantId,
+      connectionId,
+      "bigquery",
+      "customer-proj",
+      "project",
+      "Customer project",
+      false,
+      "{}",
+    );
+
+    view = await toolPermissionView(repo, session, connectionId);
+    expect(view.tools.find((tool) => tool.name === "bigquery_saved_report")).toMatchObject({
+      billableStatus: "needs_opt_in",
+      allowBillable: false,
+      billableProject: "Other project",
+    });
+  });
+
+  it("rejects a stale or ambiguous project at save time", async () => {
+    await expect(
+      saveToolPermissions(repo, session, connectionId, [
+        {
+          toolName: "bigquery_saved_report",
+          enabled: true,
+          allowDestructive: false,
+          allowBillable: true,
+          billableProject: "other-proj",
+        },
+      ]),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+
+    await repo.upsertResourceGrant(
+      session.tenantId,
+      connectionId,
+      "bigquery",
+      "other-proj",
+      "project",
+      "Other project",
+      true,
+      "{}",
+    );
+    await expect(
+      saveToolPermissions(repo, session, connectionId, grant(true)),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+  });
+
+  it("only accepts a project grant on the same connection", async () => {
+    const tenant = (await repo.getTenant(session.tenantId))!;
+    const sibling = await repo.createConnection(
+      tenant.id,
+      "google-bq-sibling",
+      "sibling@example.com",
+      "",
+      "[]",
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      sibling.id,
+      "bigquery",
+      "sibling-proj",
+      "project",
+      "Sibling project",
+      true,
+      "{}",
+    );
+    await expect(
+      saveToolPermissions(repo, session, connectionId, [
+        {
+          toolName: "bigquery_saved_report",
+          enabled: true,
+          allowDestructive: false,
+          allowBillable: true,
+          billableProject: "sibling-proj",
+        },
+      ]),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+  });
+
+  it("rejects billable consent for a non-billable tool or a disabled tool", async () => {
+    await expect(
+      saveToolPermissions(repo, session, connectionId, [
+        { toolName: "docs_write", enabled: true, allowDestructive: false, allowBillable: true },
+      ]),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+
+    await expect(
+      saveToolPermissions(repo, session, connectionId, grant(true, false)),
+    ).rejects.toMatchObject({ code: "invalid_request" });
   });
 });

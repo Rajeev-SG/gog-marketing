@@ -319,6 +319,8 @@ Generated from `gog schema --json`.
       - [`gog bigquery (bq) datasets get (info,show) <dataset> [flags]`](commands/gog-bigquery-datasets-get.md) - Get dataset metadata
       - [`gog bigquery (bq) datasets list (ls) [flags]`](commands/gog-bigquery-datasets-list.md) - List datasets
     - [`gog bigquery (bq) query [flags]`](commands/gog-bigquery-query.md) - Run Standard SQL with explicit execution project
+    - [`gog bigquery (bq) reports <command>`](commands/gog-bigquery-reports.md) - Run fixed, read-only saved reports
+      - [`gog bigquery (bq) reports run --report=STRING --start-date=STRING --end-date=STRING [flags]`](commands/gog-bigquery-reports-run.md) - Run a fixed saved report (google_ads_campaign_daily)
     - [`gog bigquery (bq) tables <command>`](commands/gog-bigquery-tables.md) - Inspect BigQuery tables
       - [`gog bigquery (bq) tables get (info,show) <dataset> <table> [flags]`](commands/gog-bigquery-tables-get.md) - Get table metadata
       - [`gog bigquery (bq) tables list (ls) <dataset> [flags]`](commands/gog-bigquery-tables-list.md) - List tables in a dataset

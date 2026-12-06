@@ -29,6 +29,8 @@ func admitInvocationSpecificRequest(invocation *ToolInvocation, request *http.Re
 		return admitAnalyticsSKAdCreate(invocation, request)
 	case "analytics_skadnetwork-schema_update":
 		return admitAnalyticsSKAdUpdate(invocation, request)
+	case "bigquery_saved_report":
+		return admitBigQuerySavedReport(invocation, request)
 	case "searchconsole_verification_token":
 		return admitSiteVerificationRequest(invocation, request, false)
 	case "searchconsole_verification_verify":

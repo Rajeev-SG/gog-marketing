@@ -44,6 +44,8 @@ interface WorkspaceValue {
   assetChanges: number;
   // Tools
   tools: Tool[];
+  /** Connection the editable toolkit belongs to; never mixed across accounts. */
+  toolsOwner: string | null;
   toolChoices: ReadonlyMap<string, ToolChoice>;
   toolState: ToolState;
   toolsDirty: boolean;
@@ -95,15 +97,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<PageNotice | null>(null);
   const [drafts, setDrafts] = useState<Map<string, Map<string, boolean>>>(new Map());
   const [tools, setTools] = useState<Tool[]>([]);
+  const [toolsOwner, setToolsOwner] = useState<string | null>(null);
   const [toolChoices, setToolChoices] = useState<Map<string, ToolChoice>>(new Map());
   const [toolState, setToolState] = useState<ToolState>("idle");
   const [toolsDirty, setToolsDirty] = useState(false);
   const [toolStatus, setToolStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const toolRequest = useRef(0);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
   const [toolCatalogs, setToolCatalogs] = useState<Map<string, Tool[]>>(new Map());
   // The attention list waits for every account's tools, so its count never jumps while loading.
   const [catalogsSettled, setCatalogsSettled] = useState(false);
@@ -163,9 +170,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }));
       setConnections(next);
       void loadCatalogs(next);
-      setSelectedId((current) =>
-        current && next.some((item) => item.id === current) ? current : (next[0]?.id ?? null),
-      );
+      const current = selectedIdRef.current;
+      const nextSelected =
+        current && next.some((item) => item.id === current) ? current : (next[0]?.id ?? null);
+      selectedIdRef.current = nextSelected;
+      setSelectedId(nextSelected);
       setLoadState("ready");
       return true;
     } catch {
@@ -178,6 +187,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const loadTools = useCallback(async (connectionId: string) => {
+    // Only the selected account owns the editable toolkit. A late mode-change
+    // refresh for another account must never clear or replace it.
+    if (selectedIdRef.current !== connectionId) return;
     const request = ++toolRequest.current;
     setToolState("loading");
     setTools([]);
@@ -185,20 +197,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setToolsDirty(false);
     try {
       const catalog = await fetchTools(connectionId);
-      if (request !== toolRequest.current) return;
+      if (request !== toolRequest.current || selectedIdRef.current !== connectionId) return;
       storeCatalog(connectionId, catalog);
+      setToolsOwner(connectionId);
       setTools(catalog);
       setToolChoices(
         new Map(
           catalog.map((tool) => [
             tool.name,
-            { toolName: tool.name, enabled: tool.enabled, allowDestructive: tool.allowDestructive },
+            {
+              toolName: tool.name,
+              enabled: tool.enabled,
+              allowDestructive: tool.allowDestructive,
+              allowBillable: tool.allowBillable,
+              billableProject: tool.billableProjectId,
+            },
           ]),
         ),
       );
       setToolState("ready");
     } catch (error) {
-      if (request !== toolRequest.current) return;
+      if (request !== toolRequest.current || selectedIdRef.current !== connectionId) return;
       setToolState("error");
       setToolStatus(
         error instanceof Error
@@ -228,6 +247,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         });
         if (!discard) return false;
       }
+      selectedIdRef.current = id;
       setSelectedId(id);
       return true;
     },
@@ -289,6 +309,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const saveAll = useCallback(async () => {
     if (!selected) return;
     const connectionId = selected.id;
+    // Generic invariant: never submit a toolkit that belongs to another
+    // account. Reload this account and ask the owner to review again.
+    if (toolsDirty && toolsOwner !== connectionId) {
+      setToolStatus("Reloading this account's tools…");
+      await loadTools(connectionId);
+      setNotice({
+        tone: "info",
+        text: "This account's tools were reloaded. Review them and save again.",
+      });
+      return;
+    }
     const grants = changedGrants(selected, draft);
     if (!grants.length && !toolsDirty) {
       setNotice({ tone: "info", text: "No changes to save." });
@@ -389,6 +420,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           { mode },
         );
         if (!response.ok) throw new Error(await errorMessage(response, "Could not change access."));
+        // Tool authority depends on the access mode. Refresh only if this
+        // account is still selected *now*, and let loadTools re-check on apply.
+        // A delayed reply for an account the owner left updates only that
+        // account's catalogue and never the selected account's toolkit.
+        const toolsRefresh =
+          selectedIdRef.current === connection.id
+            ? loadTools(connection.id)
+            : fetchTools(connection.id)
+                .then((catalog) => storeCatalog(connection.id, catalog))
+                .catch(() => undefined);
         if (await reload()) {
           setNotice({
             tone: "success",
@@ -400,6 +441,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
                   : "This account uses your custom choices.",
           });
         }
+        await toolsRefresh;
         void reloadActivity();
         return true;
       } catch (error) {
@@ -410,7 +452,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [reload, reloadActivity],
+    [loadTools, reload, reloadActivity],
   );
 
   const setAllowDestructive = useCallback(
@@ -462,6 +504,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setAssetEnabled,
     assetChanges,
     tools,
+    toolsOwner,
     toolChoices,
     toolState,
     toolsDirty,

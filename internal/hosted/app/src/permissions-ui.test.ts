@@ -15,8 +15,13 @@ const tool = (name: string, service: string, write: boolean, description: string
   service,
   description,
   write,
+  billable: false,
+  billableStatus: null,
+  billableProject: "",
+  billableProjectId: "",
   enabled: false,
   allowDestructive: false,
+  allowBillable: false,
 });
 const toolCatalog = [
   tool("docs_read", "docs", false, "Read a Google Doc."),
@@ -42,23 +47,51 @@ describe("exact-tool permissions rules (#107)", () => {
 
   it("bulk-enables only visible read-only tools and preserves every write choice", () => {
     const choices = new Map<string, ToolChoice>([
-      ["docs_read", { toolName: "docs_read", enabled: false, allowDestructive: false }],
+      [
+        "docs_read",
+        {
+          toolName: "docs_read",
+          enabled: false,
+          allowDestructive: false,
+          allowBillable: false,
+          billableProject: "",
+        },
+      ],
       [
         "sheets_read_range",
-        { toolName: "sheets_read_range", enabled: true, allowDestructive: false },
+        {
+          toolName: "sheets_read_range",
+          enabled: true,
+          allowDestructive: false,
+          allowBillable: false,
+          billableProject: "",
+        },
       ],
-      ["docs_write", { toolName: "docs_write", enabled: true, allowDestructive: true }],
+      [
+        "docs_write",
+        {
+          toolName: "docs_write",
+          enabled: true,
+          allowDestructive: true,
+          allowBillable: false,
+          billableProject: "",
+        },
+      ],
     ]);
     expect(enableVisibleReadTools(choices, toolCatalog, "", "all")).toBe(1);
     expect(choices.get("docs_read")).toEqual({
       toolName: "docs_read",
       enabled: true,
       allowDestructive: false,
+      allowBillable: false,
+      billableProject: "",
     });
     expect(choices.get("docs_write")).toEqual({
       toolName: "docs_write",
       enabled: true,
       allowDestructive: true,
+      allowBillable: false,
+      billableProject: "",
     });
   });
 
@@ -66,7 +99,13 @@ describe("exact-tool permissions rules (#107)", () => {
     const choices = new Map<string, ToolChoice>(
       toolCatalog.map((item) => [
         item.name,
-        { toolName: item.name, enabled: false, allowDestructive: false },
+        {
+          toolName: item.name,
+          enabled: false,
+          allowDestructive: false,
+          allowBillable: false,
+          billableProject: "",
+        },
       ]),
     );
     expect(enableVisibleReadTools(choices, toolCatalog, "sheets", "all")).toBe(1);
@@ -74,7 +113,7 @@ describe("exact-tool permissions rules (#107)", () => {
     expect(choices.get("docs_write")!.enabled).toBe(false);
   });
 
-  it("keeps the save payload exactly toolName, enabled and allowDestructive", () => {
+  it("keeps the save payload to the explicit consent fields", () => {
     const choices = new Map<string, ToolChoice>([
       [
         "docs_write",
@@ -82,12 +121,20 @@ describe("exact-tool permissions rules (#107)", () => {
           toolName: "docs_write",
           enabled: true,
           allowDestructive: false,
+          allowBillable: false,
+          billableProject: "",
           extra: true,
-        } as ToolChoice,
+        } as unknown as ToolChoice,
       ],
     ]);
     expect(toolGrantPayload(choices)).toEqual([
-      { toolName: "docs_write", enabled: true, allowDestructive: false },
+      {
+        toolName: "docs_write",
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+        billableProject: "",
+      },
     ]);
   });
 

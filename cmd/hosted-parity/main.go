@@ -36,6 +36,7 @@ var activeServices = []string{
 // by the exact-name rule below. The canonical catalog remains authoritative.
 var commandToHosted = map[string]string{
 	"analytics batch-pivot":           "analytics_batch_pivot",
+	"bigquery reports run":            "bigquery_saved_report",
 	"drive bulk remove-public":        "drive_bulk_remove_public",
 	"drive bulk update-role":          "drive_bulk_update_role",
 	"docs cell-style":                 "docs_cell_style",
@@ -543,6 +544,8 @@ func classifyMissing(service, command string) (string, string) {
 		return "product_limited", "the native command writes a local filesystem tree, which the hosted boundary does not expose"
 	case "bigquery query":
 		return "product_limited", "SQL jobs require a customer billing project, max-bytes-billed and explicit billable approval before hosting"
+	case "bigquery reports list":
+		return "product_limited", "the hosted saved-report tool advertises fixed report keys in its schema; a separate hosted list call is not exposed"
 	}
 	return "unreviewed_mapping", "Engineering method/scope/resource mapping is not yet reviewed; this is not evidence of a paid Google security-assessment requirement."
 }
