@@ -1105,6 +1105,80 @@ describe("MCP Streamable HTTP and bearer authority (#65)", () => {
     },
   );
 
+  it("blocks known Analytics demo reports before the runner or token and audits the denial", async () => {
+    const requests: ToolExecutionRequest[] = [];
+    const env = await createEnv({
+      __testToolRunner: {
+        async execute(request) {
+          requests.push(request);
+          return { status: "ok", result: { name: request.resourceId } };
+        },
+      },
+    });
+    const demo = await createToolFixture(env, "user_demo_report", true, "properties/153293282");
+    const demoToken = await tokenFor("user_demo_report");
+    // No stored Google credential: the guard must decide before any token fetch.
+    await env.DB.prepare(
+      "DELETE FROM hosted_connection_credentials WHERE tenant_id = ? AND connection_id = ?",
+    )
+      .bind(demo.tenantId, demo.connectionId)
+      .run();
+    for (const property of ["properties/153293282", " properties/153293282 "]) {
+      const response = await rpcJson(
+        await rpc(
+          env,
+          "tools/call",
+          {
+            name: "analytics_report",
+            arguments: { property, connectionId: demo.connectionId },
+          },
+          { token: demoToken },
+        ),
+      );
+      expect(response.error.data.reason).toBe("demo_account_unsupported");
+      expect(response.error.data.message).toContain("Metadata remains available");
+    }
+    expect(requests).toHaveLength(0);
+    const demoAudit = await demo.repo.listAudit(demo.tenantId, 10);
+    expect(demoAudit).toHaveLength(2);
+    expect(demoAudit.every((event) => event.result === "deny")).toBe(true);
+    expect(
+      demoAudit.every((event) => JSON.parse(event.detailJson).error === "demo_account_unsupported"),
+    ).toBe(true);
+
+    const owned = await createToolFixture(env, "user_demo_owned", true, "properties/498363924");
+    const ownedToken = await tokenFor("user_demo_owned");
+    const allowed = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        {
+          name: "analytics_report",
+          arguments: { property: owned.resourceId, connectionId: owned.connectionId },
+        },
+        { token: ownedToken },
+      ),
+    );
+    expect(allowed.error).toBeUndefined();
+    expect(requests).toHaveLength(1);
+
+    const ungranted = await createToolFixture(env, "user_demo_ungranted", true, "properties/123");
+    const ungrantedToken = await tokenFor("user_demo_ungranted");
+    const denied = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        {
+          name: "analytics_report",
+          arguments: { property: "properties/999", connectionId: ungranted.connectionId },
+        },
+        { token: ungrantedToken },
+      ),
+    );
+    expect(denied.error.data.detail).toBe("grant_denied");
+    expect(requests).toHaveLength(1);
+  });
+
   it("routes Calendar event creation only for an enabled calendar and tool", async () => {
     const requests: ToolExecutionRequest[] = [];
     const env = await createEnv({

@@ -119,6 +119,27 @@ const TOOL_RESOURCE_MAPPINGS: Record<string, ToolResourceMapping> = Object.fromE
 );
 const MAX_RESOURCE_IDENTIFIER_LENGTH = 256;
 
+/**
+ * Google's public Analytics demo properties cannot use the Data API
+ * (support.google.com/analytics/answer/6367342): attempts end in a permissions
+ * error. Google's permission check takes ~10s, which the runner maps to a 502
+ * before the app can surface the reason, so fail fast with the documented limit.
+ */
+const ANALYTICS_DEMO_PROPERTIES = new Set(["properties/153293282", "properties/213025502"]);
+const ANALYTICS_DEMO_BLOCKED_TOOLS = new Set([
+  "analytics_report",
+  "analytics_pivot",
+  "analytics_realtime",
+  "analytics_batch",
+  "analytics_batch_pivot",
+  "analytics_funnel",
+  "analytics_compatibility",
+]);
+
+export function analyticsDemoReportBlocked(toolName: string, resourceId: string): boolean {
+  return ANALYTICS_DEMO_BLOCKED_TOOLS.has(toolName) && ANALYTICS_DEMO_PROPERTIES.has(resourceId);
+}
+
 // These setup tools require the existing durable, per-action approval in Chat.
 // The public MCP transport cannot present or consume that approval.
 const CHAT_APPROVAL_ONLY_TOOLS = new Set([
@@ -1243,6 +1264,22 @@ export async function handleToolCall(
       "provider_unavailable",
     );
     return toolExecutionError(id, "execution_unavailable");
+  }
+
+  if (analyticsDemoReportBlocked(name, resourceId)) {
+    await writeToolAudit(
+      repo,
+      session,
+      resolved.connection.id,
+      "deny",
+      resolvedIdentifiers,
+      latencyMs(),
+      "demo_account_unsupported",
+    );
+    return toolExecutionError(id, "demo_account_unsupported", {
+      message:
+        "Data API reports are unavailable for these known Analytics demo properties. Metadata remains available; use a property you own for reports.",
+    });
   }
 
   let accessToken: string;
