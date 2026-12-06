@@ -16,8 +16,10 @@ gog analytics (ga) event-rules <command>
 
 ## Subcommands
 
+- [gog analytics event-rules create](gog-analytics-event-rules-create.md)
 - [gog analytics event-rules get](gog-analytics-event-rules-get.md)
 - [gog analytics event-rules list](gog-analytics-event-rules-list.md)
+- [gog analytics event-rules update](gog-analytics-event-rules-update.md)
 
 ## Flags
 

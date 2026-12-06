@@ -1252,6 +1252,552 @@
     }
   },
   {
+    "name": "analytics_audience-exports_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "List GA4 audience exports for one explicitly enabled property. Requires analytics.readonly or the full analytics scope and an exact tool/property grant; no account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_audience-exports_list"
+    }
+  },
+  {
+    "name": "analytics_audience-exports_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 audience export snapshot for one audience on one explicitly enabled property. Starts a long-running user-level export and consumes Data API quota; no data is deleted. Requires an exact property write grant and one-use exact-argument approval, and honours --read-only/--dry-run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "description": "Canonical properties/\u003csame property\u003e/audiences/\u003cid\u003e",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Comma-separated audience dimension names, e.g. deviceId,userId",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "audience", "dimensions"],
+        "type": "object"
+      },
+      "name": "analytics_audience-exports_create"
+    }
+  },
+  {
+    "name": "analytics_audience-exports_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one GA4 audience export. Requires analytics.readonly or the full analytics scope and an exact tool/property grant; the export must belong to the selected property.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "audience_export": {
+            "description": "Canonical properties/\u003csame property\u003e/audienceExports/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "audience_export"],
+        "type": "object"
+      },
+      "name": "analytics_audience-exports_get"
+    }
+  },
+  {
+    "name": "analytics_quotas_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read the GA4 property quota snapshot. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_quotas_get"
+    }
+  },
+  {
+    "name": "analytics_report-tasks_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "List GA4 report tasks for one explicitly enabled property. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_report-tasks_list"
+    }
+  },
+  {
+    "name": "analytics_report-tasks_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one GA4 report task. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_report-tasks_get"
+    }
+  },
+  {
+    "name": "analytics_report-tasks_query",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Query one GA4 report task. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_report-tasks_query"
+    }
+  },
+  {
+    "name": "analytics_report-tasks_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create an asynchronous GA4 report task. Consumes Data API quota; no data is deleted. Requires an exact property write grant, one-use exact-argument approval, and honours --read-only/--dry-run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dimensions": {
+            "description": "Comma-separated dimensions",
+            "type": "string"
+          },
+          "from": {
+            "default": "28daysAgo",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10000,
+            "maximum": 250000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "metrics": {
+            "description": "Comma-separated metrics",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "to": {
+            "default": "today",
+            "type": "string"
+          }
+        },
+        "required": ["property", "dimensions", "metrics"],
+        "type": "object"
+      },
+      "name": "analytics_report-tasks_create"
+    }
+  },
+  {
+    "name": "analytics_audience-lists_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "List GA4 audience lists for one explicitly enabled property. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_audience-lists_list"
+    }
+  },
+  {
+    "name": "analytics_audience-lists_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one GA4 audience list. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_audience-lists_get"
+    }
+  },
+  {
+    "name": "analytics_audience-lists_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 audience list snapshot. Consumes Data API quota; no data is deleted. Requires an exact property write grant and one-use exact-argument approval, and honours --read-only/--dry-run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "description": "Canonical properties/\u003csame property\u003e/audiences/\u003cid\u003e",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Comma-separated audience dimension names",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "audience", "dimensions"],
+        "type": "object"
+      },
+      "name": "analytics_audience-lists_create"
+    }
+  },
+  {
+    "name": "analytics_recurring-audience-lists_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "List GA4 recurring audience lists for one explicitly enabled property. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_recurring-audience-lists_list"
+    }
+  },
+  {
+    "name": "analytics_recurring-audience-lists_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one GA4 recurring audience list. Requires analytics.readonly or the full analytics scope and an exact property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_recurring-audience-lists_get"
+    }
+  },
+  {
+    "name": "analytics_recurring-audience-lists_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 recurring audience list snapshot schedule. Consumes Data API quota; no data is deleted. Requires an exact property write grant and one-use exact-argument approval, and honours --read-only/--dry-run. Webhook notifications are not exposed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "description": "Canonical properties/\u003csame property\u003e/audiences/\u003cid\u003e",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Comma-separated audience dimension names",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "audience", "dimensions"],
+        "type": "object"
+      },
+      "name": "analytics_recurring-audience-lists_create"
+    }
+  },
+  {
     "name": "analytics_properties_update",
     "service": "analytics",
     "resource_type": "property",
@@ -1716,6 +2262,2549 @@
         "type": "object"
       },
       "name": "analytics_event-rules_get"
+    }
+  },
+  {
+    "name": "analytics_adsense-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 AdSense link definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_adsense-links_list"
+    }
+  },
+  {
+    "name": "analytics_adsense-links_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 AdSense link definitions within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_adsense-links_get"
+    }
+  },
+  {
+    "name": "analytics_annotations_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 reporting data annotations within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_annotations_list"
+    }
+  },
+  {
+    "name": "analytics_annotations_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 reporting data annotations within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_annotations_get"
+    }
+  },
+  {
+    "name": "analytics_attribution_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 attribution settings within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_attribution_get"
+    }
+  },
+  {
+    "name": "analytics_calculated-metrics_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 calculated metric definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_calculated-metrics_list"
+    }
+  },
+  {
+    "name": "analytics_calculated-metrics_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 calculated metric definitions within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_calculated-metrics_get"
+    }
+  },
+  {
+    "name": "analytics_conversion-events_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 conversion event definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_conversion-events_list"
+    }
+  },
+  {
+    "name": "analytics_conversion-events_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 conversion event definitions within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_conversion-events_get"
+    }
+  },
+  {
+    "name": "analytics_data-sharing_get",
+    "service": "analytics",
+    "resource_type": "account",
+    "resource_argument": "account",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 account data-sharing settings within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Canonical accounts/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["account"],
+        "type": "object"
+      },
+      "name": "analytics_data-sharing_get"
+    }
+  },
+  {
+    "name": "analytics_datastreams_data-redaction_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 data redaction settings for a data stream within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_datastreams_data-redaction_get"
+    }
+  },
+  {
+    "name": "analytics_datastreams_enhanced-measurement_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 enhanced measurement settings for a data stream within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_datastreams_enhanced-measurement_get"
+    }
+  },
+  {
+    "name": "analytics_datastreams_global-site-tag_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read the GA4 global site tag for a data stream within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_datastreams_global-site-tag_get"
+    }
+  },
+  {
+    "name": "analytics_dv360-link-proposals_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Display \u0026 Video 360 link proposals within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_dv360-link-proposals_list"
+    }
+  },
+  {
+    "name": "analytics_dv360-link-proposals_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Display \u0026 Video 360 link proposals within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_dv360-link-proposals_get"
+    }
+  },
+  {
+    "name": "analytics_dv360-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Display \u0026 Video 360 advertiser links within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_dv360-links_list"
+    }
+  },
+  {
+    "name": "analytics_dv360-links_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Display \u0026 Video 360 advertiser links within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_dv360-links_get"
+    }
+  },
+  {
+    "name": "analytics_event-edit-rules_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 event edit rules for a data stream within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_event-edit-rules_list"
+    }
+  },
+  {
+    "name": "analytics_event-edit-rules_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 event edit rules for a data stream within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_event-edit-rules_get"
+    }
+  },
+  {
+    "name": "analytics_expanded-datasets_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 expanded data set definitions within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_expanded-datasets_list"
+    }
+  },
+  {
+    "name": "analytics_expanded-datasets_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 expanded data set definitions within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_expanded-datasets_get"
+    }
+  },
+  {
+    "name": "analytics_firebase-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Firebase links within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_firebase-links_list"
+    }
+  },
+  {
+    "name": "analytics_google-signals_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Google Signals settings within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_google-signals_get"
+    }
+  },
+  {
+    "name": "analytics_measurement-protocol-secrets_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Measurement Protocol secrets for a data stream within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_measurement-protocol-secrets_list"
+    }
+  },
+  {
+    "name": "analytics_measurement-protocol-secrets_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Measurement Protocol secrets for a data stream within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_measurement-protocol-secrets_get"
+    }
+  },
+  {
+    "name": "analytics_reporting-identity_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 reporting identity settings within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_reporting-identity_get"
+    }
+  },
+  {
+    "name": "analytics_rollup-source-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 rollup property source links within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_rollup-source-links_list"
+    }
+  },
+  {
+    "name": "analytics_rollup-source-links_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 rollup property source links within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_rollup-source-links_get"
+    }
+  },
+  {
+    "name": "analytics_searchads-links_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Search Ads 360 links within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_searchads-links_list"
+    }
+  },
+  {
+    "name": "analytics_searchads-links_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 Search Ads 360 links within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_searchads-links_get"
+    }
+  },
+  {
+    "name": "analytics_skadnetwork-schema_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 SKAdNetwork conversion value schemas for a data stream within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream"],
+        "type": "object"
+      },
+      "name": "analytics_skadnetwork-schema_list"
+    }
+  },
+  {
+    "name": "analytics_skadnetwork-schema_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 SKAdNetwork conversion value schemas for a data stream within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data_stream": {
+            "description": "Canonical properties/\u003cgranted property\u003e/dataStreams/\u003cid\u003e",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "data_stream", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_skadnetwork-schema_get"
+    }
+  },
+  {
+    "name": "analytics_subproperty-filters_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 subproperty event filters within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_subproperty-filters_list"
+    }
+  },
+  {
+    "name": "analytics_subproperty-filters_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 subproperty event filters within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_subproperty-filters_get"
+    }
+  },
+  {
+    "name": "analytics_subproperty-sync_list",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 subproperty sync configurations within one explicitly enabled property. Reads are bounded and require analytics.readonly or analytics.edit; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_subproperty-sync_list"
+    }
+  },
+  {
+    "name": "analytics_subproperty-sync_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 subproperty sync configurations within one explicitly enabled property. Requires analytics.readonly or analytics.edit and an exact tool/property grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_subproperty-sync_get"
+    }
+  },
+  {
+    "name": "analytics_user-data-settings_get",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run native GA4 Admin read GA4 user-provided data collection settings within one explicitly authorized resource. Requires analytics.readonly or analytics.edit and an exact tool/resource grant; no arbitrary Admin path, filter or account-wide access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_user-data-settings_get"
+    }
+  },
+  {
+    "name": "analytics_account-resources_list",
+    "service": "analytics",
+    "resource_type": "",
+    "resource_argument": "",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "List full GA4 account resources. Requires analytics.readonly or analytics.edit; no asset grant is used, matching the existing account-summary inventory.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fail_empty": {
+            "type": "boolean"
+          },
+          "max": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "analytics_account-resources_list"
+    }
+  },
+  {
+    "name": "analytics_account-resources_get",
+    "service": "analytics",
+    "resource_type": "account",
+    "resource_argument": "account",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Read one full GA4 account resource. Requires analytics.readonly or analytics.edit and an exact account grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Canonical accounts/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["account"],
+        "type": "object"
+      },
+      "name": "analytics_account-resources_get"
+    }
+  },
+  {
+    "name": "analytics_attribution_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update GA4 attribution settings on one explicitly enabled property. Only the documented lookback, ads-scope and attribution-model fields can change and only supplied fields are sent. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "acquisition_lookback": {
+            "type": "string"
+          },
+          "ads_scope": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "other_lookback": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property"],
+        "type": "object"
+      },
+      "name": "analytics_attribution_update"
+    }
+  },
+  {
+    "name": "analytics_google-signals_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update GA4 Google Signals state on one explicitly enabled property. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "state": {
+            "description": "GOOGLE_SIGNALS_ENABLED or GOOGLE_SIGNALS_DISABLED",
+            "type": "string"
+          }
+        },
+        "required": ["property", "state"],
+        "type": "object"
+      },
+      "name": "analytics_google-signals_update"
+    }
+  },
+  {
+    "name": "analytics_reporting-identity_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update GA4 reporting identity strategy on one explicitly enabled property. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "identity": {
+            "description": "BLENDED, OBSERVED or DEVICE_BASED",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "identity"],
+        "type": "object"
+      },
+      "name": "analytics_reporting-identity_update"
+    }
+  },
+  {
+    "name": "analytics_account-resources_update",
+    "service": "analytics",
+    "resource_type": "account",
+    "resource_argument": "account",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 account display name. Requires analytics.edit, an exact account write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Canonical accounts/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": ["account", "display_name"],
+        "type": "object"
+      },
+      "name": "analytics_account-resources_update"
+    }
+  },
+  {
+    "name": "analytics_expanded-datasets_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 expanded data set with dimension and metric names. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "Comma-separated dimension names",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "metrics": {
+            "description": "Comma-separated metric names",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "display_name", "dimensions", "metrics"],
+        "type": "object"
+      },
+      "name": "analytics_expanded-datasets_create"
+    }
+  },
+  {
+    "name": "analytics_expanded-datasets_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 expanded data set. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "metrics": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_expanded-datasets_update"
+    }
+  },
+  {
+    "name": "analytics_calculated-metrics_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 calculated metric with a documented unit. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_metric_id": {
+            "description": "lowercase letters, digits and underscores",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "metric_unit": {
+            "description": "STANDARD, CURRENCY, FEET, MILES, METERS, KILOMETERS, MILLISECONDS, SECONDS, MINUTES or HOURS",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "calculated_metric_id", "display_name", "formula", "metric_unit"],
+        "type": "object"
+      },
+      "name": "analytics_calculated-metrics_create"
+    }
+  },
+  {
+    "name": "analytics_calculated-metrics_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 calculated metric. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "metric_unit": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_calculated-metrics_update"
+    }
+  },
+  {
+    "name": "analytics_conversion-events_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 conversion event with an optional documented counting method. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "counting_method": {
+            "description": "ONCE_PER_EVENT or ONCE_PER_SESSION",
+            "type": "string"
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "event_name"],
+        "type": "object"
+      },
+      "name": "analytics_conversion-events_create"
+    }
+  },
+  {
+    "name": "analytics_conversion-events_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 conversion event counting method. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "counting_method": {
+            "description": "ONCE_PER_EVENT or ONCE_PER_SESSION",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "counting_method"],
+        "type": "object"
+      },
+      "name": "analytics_conversion-events_update"
+    }
+  },
+  {
+    "name": "analytics_subproperty-sync_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 subproperty sync mode to NONE or ALL. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "sync_mode": {
+            "description": "NONE or ALL",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "sync_mode"],
+        "type": "object"
+      },
+      "name": "analytics_subproperty-sync_update"
+    }
+  },
+  {
+    "name": "analytics_datastreams_enhanced-measurement_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update GA4 enhanced measurement booleans and query parameters for one data stream. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_downloads_enabled": {
+            "type": "string"
+          },
+          "form_interactions_enabled": {
+            "type": "string"
+          },
+          "outbound_clicks_enabled": {
+            "type": "string"
+          },
+          "page_changes_enabled": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "scrolls_enabled": {
+            "type": "string"
+          },
+          "search_query_parameter": {
+            "type": "string"
+          },
+          "site_search_enabled": {
+            "type": "string"
+          },
+          "stream_enabled": {
+            "type": "string"
+          },
+          "uri_query_parameter": {
+            "type": "string"
+          },
+          "video_engagement_enabled": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_datastreams_enhanced-measurement_update"
+    }
+  },
+  {
+    "name": "analytics_datastreams_data-redaction_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update GA4 data redaction booleans and query parameter keys for one data stream. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "email_redaction_enabled": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "query_parameter_keys": {
+            "description": "Comma-separated query parameter keys",
+            "type": "string"
+          },
+          "query_parameter_redaction_enabled": {
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_datastreams_data-redaction_update"
+    }
+  },
+  {
+    "name": "analytics_channel-groups_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 channel group definition. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "grouping_rule_json": {
+            "description": "Inline JSON array of grouping rules",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          }
+        },
+        "required": ["property", "display_name", "grouping_rule_json"],
+        "type": "object"
+      },
+      "name": "analytics_channel-groups_create"
+    }
+  },
+  {
+    "name": "analytics_channel-groups_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 channel group. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "grouping_rule_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_channel-groups_update"
+    }
+  },
+  {
+    "name": "analytics_event-rules_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 event create rule for one data stream. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_event": {
+            "type": "string"
+          },
+          "event_conditions_json": {
+            "type": "string"
+          },
+          "parameter_mutations_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "source_copy_parameters": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "destination_event", "event_conditions_json"],
+        "type": "object"
+      },
+      "name": "analytics_event-rules_create"
+    }
+  },
+  {
+    "name": "analytics_event-rules_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 event create rule. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_event": {
+            "type": "string"
+          },
+          "event_conditions_json": {
+            "type": "string"
+          },
+          "parameter_mutations_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Numeric rule ID",
+            "type": "string"
+          },
+          "source_copy_parameters": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "rule_id"],
+        "type": "object"
+      },
+      "name": "analytics_event-rules_update"
+    }
+  },
+  {
+    "name": "analytics_event-edit-rules_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 event edit rule for one data stream. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "event_conditions_json": {
+            "type": "string"
+          },
+          "parameter_mutations_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property",
+          "resource_id",
+          "display_name",
+          "event_conditions_json",
+          "parameter_mutations_json"
+        ],
+        "type": "object"
+      },
+      "name": "analytics_event-edit-rules_create"
+    }
+  },
+  {
+    "name": "analytics_event-edit-rules_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 event edit rule. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "event_conditions_json": {
+            "type": "string"
+          },
+          "parameter_mutations_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Numeric rule ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "rule_id"],
+        "type": "object"
+      },
+      "name": "analytics_event-edit-rules_update"
+    }
+  },
+  {
+    "name": "analytics_event-edit-rules_reorder",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Reorder all GA4 event edit rules for one data stream. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "rule_ids": {
+            "description": "Comma-separated rule IDs in processing order",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "rule_ids"],
+        "type": "object"
+      },
+      "name": "analytics_event-edit-rules_reorder"
+    }
+  },
+  {
+    "name": "analytics_measurement-protocol-secrets_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 Measurement Protocol secret. The response returns only metadata and a presence marker, never the secret value. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "display_name"],
+        "type": "object"
+      },
+      "name": "analytics_measurement-protocol-secrets_create"
+    }
+  },
+  {
+    "name": "analytics_measurement-protocol-secrets_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 measurement protocol secret. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "item_id": {
+            "description": "Child resource ID",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "item_id"],
+        "type": "object"
+      },
+      "name": "analytics_measurement-protocol-secrets_update"
+    }
+  },
+  {
+    "name": "analytics_annotations_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create a GA4 reporting data annotation. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "Annotation color enum",
+            "enum": ["PURPLE", "BROWN", "BLUE", "GREEN", "RED", "CYAN"],
+            "type": "string"
+          },
+          "date": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "date_range_json": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "title", "color"],
+        "type": "object"
+      },
+      "name": "analytics_annotations_create"
+    }
+  },
+  {
+    "name": "analytics_annotations_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update one GA4 annotation. Only supplied fields change. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "date_range_json": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id"],
+        "type": "object"
+      },
+      "name": "analytics_annotations_update"
+    }
+  },
+  {
+    "name": "analytics_skadnetwork-schema_create",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Create the GA4 SKAdNetwork conversion value schema for one data stream. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "apply_conversion_values": {
+            "type": "string"
+          },
+          "postback_windows_json": {
+            "description": "Inline JSON postback windows object",
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "postback_windows_json"],
+        "type": "object"
+      },
+      "name": "analytics_skadnetwork-schema_create"
+    }
+  },
+  {
+    "name": "analytics_skadnetwork-schema_update",
+    "service": "analytics",
+    "resource_type": "property",
+    "resource_argument": "property",
+    "write": true,
+    "destructive": true,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "description": "Update the GA4 SKAdNetwork conversion value schema for one data stream. Requires analytics.edit, an exact property write grant and one-use exact-argument approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "apply_conversion_values": {
+            "type": "string"
+          },
+          "postback_windows_json": {
+            "type": "string"
+          },
+          "property": {
+            "description": "Canonical properties/\u003cnumeric id\u003e",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Data stream ID",
+            "type": "string"
+          },
+          "schema_id": {
+            "type": "string"
+          }
+        },
+        "required": ["property", "resource_id", "schema_id"],
+        "type": "object"
+      },
+      "name": "analytics_skadnetwork-schema_update"
     }
   },
   {

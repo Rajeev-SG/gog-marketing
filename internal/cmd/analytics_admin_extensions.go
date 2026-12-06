@@ -139,8 +139,10 @@ func (c *AnalyticsAudiencesArchiveCmd) Run(ctx context.Context, flags *RootFlags
 }
 
 type AnalyticsChannelGroupsCmd struct {
-	List AnalyticsChannelGroupsListCmd `cmd:"" default:"withargs" aliases:"ls"`
-	Get  AnalyticsChannelGroupsGetCmd  `cmd:"" name:"get" aliases:"info,show"`
+	List   AnalyticsChannelGroupsListCmd   `cmd:"" default:"withargs" aliases:"ls"`
+	Get    AnalyticsChannelGroupsGetCmd    `cmd:"" name:"get" aliases:"info,show"`
+	Create AnalyticsChannelGroupsCreateCmd `cmd:"" name:"create"`
+	Update AnalyticsChannelGroupsUpdateCmd `cmd:"" name:"update"`
 }
 
 type AnalyticsChannelGroupsListCmd struct {
@@ -176,8 +178,10 @@ func (c *AnalyticsChannelGroupsGetCmd) Run(ctx context.Context, flags *RootFlags
 }
 
 type AnalyticsBigQueryLinksCmd struct {
-	List AnalyticsBigQueryLinksListCmd `cmd:"" default:"withargs" aliases:"ls"`
-	Get  AnalyticsBigQueryLinksGetCmd  `cmd:"" name:"get" aliases:"info,show"`
+	List   AnalyticsBigQueryLinksListCmd   `cmd:"" default:"withargs" aliases:"ls"`
+	Get    AnalyticsBigQueryLinksGetCmd    `cmd:"" name:"get" aliases:"info,show"`
+	Create AnalyticsBigQueryLinksCreateCmd `cmd:"" name:"create"`
+	Update AnalyticsBigQueryLinksUpdateCmd `cmd:"" name:"update"`
 }
 
 type AnalyticsBigQueryLinksListCmd struct {
@@ -224,8 +228,10 @@ func (c *AnalyticsBigQueryLinksGetCmd) Run(ctx context.Context, flags *RootFlags
 }
 
 type AnalyticsEventRulesCmd struct {
-	List AnalyticsEventRulesListCmd `cmd:"" default:"withargs" aliases:"ls"`
-	Get  AnalyticsEventRulesGetCmd  `cmd:"" name:"get" aliases:"info,show"`
+	List   AnalyticsEventRulesListCmd         `cmd:"" default:"withargs" aliases:"ls"`
+	Get    AnalyticsEventRulesGetCmd          `cmd:"" name:"get" aliases:"info,show"`
+	Create AnalyticsEventCreateRulesCreateCmd `cmd:"" name:"create"`
+	Update AnalyticsEventCreateRulesUpdateCmd `cmd:"" name:"update"`
 }
 
 type AnalyticsEventRulesListCmd struct {

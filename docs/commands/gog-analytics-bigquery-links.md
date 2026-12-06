@@ -16,8 +16,10 @@ gog analytics (ga) bigquery-links <command>
 
 ## Subcommands
 
+- [gog analytics bigquery-links create](gog-analytics-bigquery-links-create.md)
 - [gog analytics bigquery-links get](gog-analytics-bigquery-links-get.md)
 - [gog analytics bigquery-links list](gog-analytics-bigquery-links-list.md)
+- [gog analytics bigquery-links update](gog-analytics-bigquery-links-update.md)
 
 ## Flags
 

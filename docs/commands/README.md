@@ -2,7 +2,7 @@
 
 Every `gog` command has a generated docs page. The source of truth is the live CLI schema; run `make docs-commands` after changing command names, flags, help text, aliases, or arguments.
 
-Generated pages: 933.
+Generated pages: 1061.
 
 ## Top-level Commands
 
@@ -121,7 +121,36 @@ Generated pages: 933.
       - [gog adsense urlchannels get](gog-adsense-urlchannels-get.md) - Get a specific URL channel
       - [gog adsense urlchannels list](gog-adsense-urlchannels-list.md) - List URL channels for an ad client
   - [gog analytics](gog-analytics.md) - Google Analytics
+    - [gog analytics access-report](gog-analytics-access-report.md) - Read GA4 data-access reports
+      - [gog analytics access-report account](gog-analytics-access-report-account.md) - Account-level access report
+      - [gog analytics access-report property](gog-analytics-access-report-property.md) - Property-level access report
+    - [gog analytics account-resources](gog-analytics-account-resources.md) - Read full GA4 account resources
+      - [gog analytics account-resources get](gog-analytics-account-resources-get.md)
+      - [gog analytics account-resources list](gog-analytics-account-resources-list.md)
+      - [gog analytics account-resources update](gog-analytics-account-resources-update.md)
     - [gog analytics accounts](gog-analytics-accounts.md) - List GA4 account summaries
+    - [gog analytics adsense-links](gog-analytics-adsense-links.md) - Read GA4 AdSense links
+      - [gog analytics adsense-links create](gog-analytics-adsense-links-create.md)
+      - [gog analytics adsense-links get](gog-analytics-adsense-links-get.md)
+      - [gog analytics adsense-links list](gog-analytics-adsense-links-list.md)
+    - [gog analytics annotations](gog-analytics-annotations.md) - Read GA4 reporting data annotations
+      - [gog analytics annotations create](gog-analytics-annotations-create.md)
+      - [gog analytics annotations get](gog-analytics-annotations-get.md)
+      - [gog analytics annotations list](gog-analytics-annotations-list.md)
+      - [gog analytics annotations update](gog-analytics-annotations-update.md)
+    - [gog analytics attribution](gog-analytics-attribution.md) - Read GA4 attribution settings
+      - [gog analytics attribution get](gog-analytics-attribution-get.md)
+      - [gog analytics attribution update](gog-analytics-attribution-update.md)
+    - [gog analytics audience-exports](gog-analytics-audience-exports.md) - GA4 audience exports (Analytics Data API)
+      - [gog analytics audience-exports create](gog-analytics-audience-exports-create.md)
+      - [gog analytics audience-exports get](gog-analytics-audience-exports-get.md)
+      - [gog analytics audience-exports list](gog-analytics-audience-exports-list.md)
+      - [gog analytics audience-exports query](gog-analytics-audience-exports-query.md)
+    - [gog analytics audience-lists](gog-analytics-audience-lists.md) - GA4 audience lists (Data API alpha)
+      - [gog analytics audience-lists create](gog-analytics-audience-lists-create.md)
+      - [gog analytics audience-lists get](gog-analytics-audience-lists-get.md)
+      - [gog analytics audience-lists list](gog-analytics-audience-lists-list.md)
+      - [gog analytics audience-lists query](gog-analytics-audience-lists-query.md)
     - [gog analytics audiences](gog-analytics-audiences.md) - GA4 audience definitions
       - [gog analytics audiences archive](gog-analytics-audiences-archive.md)
       - [gog analytics audiences create](gog-analytics-audiences-create.md)
@@ -131,12 +160,27 @@ Generated pages: 933.
     - [gog analytics batch](gog-analytics-batch.md) - Run up to five GA4 reports in one batch
     - [gog analytics batch-pivot](gog-analytics-batch-pivot.md) - Run up to five GA4 pivot reports in one batch
     - [gog analytics bigquery-links](gog-analytics-bigquery-links.md) - Read GA4 BigQuery links
+      - [gog analytics bigquery-links create](gog-analytics-bigquery-links-create.md)
       - [gog analytics bigquery-links get](gog-analytics-bigquery-links-get.md)
       - [gog analytics bigquery-links list](gog-analytics-bigquery-links-list.md)
+      - [gog analytics bigquery-links update](gog-analytics-bigquery-links-update.md)
+    - [gog analytics calculated-metrics](gog-analytics-calculated-metrics.md) - Read GA4 calculated metrics
+      - [gog analytics calculated-metrics create](gog-analytics-calculated-metrics-create.md)
+      - [gog analytics calculated-metrics get](gog-analytics-calculated-metrics-get.md)
+      - [gog analytics calculated-metrics list](gog-analytics-calculated-metrics-list.md)
+      - [gog analytics calculated-metrics update](gog-analytics-calculated-metrics-update.md)
+    - [gog analytics change-history](gog-analytics-change-history.md) - Read GA4 account change history
     - [gog analytics channel-groups](gog-analytics-channel-groups.md) - Read GA4 channel group definitions
+      - [gog analytics channel-groups create](gog-analytics-channel-groups-create.md)
       - [gog analytics channel-groups get](gog-analytics-channel-groups-get.md)
       - [gog analytics channel-groups list](gog-analytics-channel-groups-list.md)
+      - [gog analytics channel-groups update](gog-analytics-channel-groups-update.md)
     - [gog analytics compatibility](gog-analytics-compatibility.md) - Check GA4 dimension and metric compatibility
+    - [gog analytics conversion-events](gog-analytics-conversion-events.md) - Read GA4 conversion events
+      - [gog analytics conversion-events create](gog-analytics-conversion-events-create.md)
+      - [gog analytics conversion-events get](gog-analytics-conversion-events-get.md)
+      - [gog analytics conversion-events list](gog-analytics-conversion-events-list.md)
+      - [gog analytics conversion-events update](gog-analytics-conversion-events-update.md)
     - [gog analytics custom-dimensions](gog-analytics-custom-dimensions.md) - GA4 custom dimensions
       - [gog analytics custom-dimensions archive](gog-analytics-custom-dimensions-archive.md)
       - [gog analytics custom-dimensions create](gog-analytics-custom-dimensions-create.md)
@@ -149,16 +193,56 @@ Generated pages: 933.
       - [gog analytics custom-metrics get](gog-analytics-custom-metrics-get.md)
       - [gog analytics custom-metrics list](gog-analytics-custom-metrics-list.md)
       - [gog analytics custom-metrics update](gog-analytics-custom-metrics-update.md)
+    - [gog analytics data-sharing](gog-analytics-data-sharing.md) - Read GA4 account data-sharing settings
+      - [gog analytics data-sharing get](gog-analytics-data-sharing-get.md)
     - [gog analytics datastreams](gog-analytics-datastreams.md) - GA4 data streams
       - [gog analytics datastreams create](gog-analytics-datastreams-create.md)
+      - [gog analytics datastreams data-redaction](gog-analytics-datastreams-data-redaction.md) - Read GA4 data redaction settings
+        - [gog analytics datastreams data-redaction get](gog-analytics-datastreams-data-redaction-get.md)
+        - [gog analytics datastreams data-redaction update](gog-analytics-datastreams-data-redaction-update.md)
       - [gog analytics datastreams delete](gog-analytics-datastreams-delete.md)
+      - [gog analytics datastreams enhanced-measurement](gog-analytics-datastreams-enhanced-measurement.md) - Read GA4 enhanced measurement settings
+        - [gog analytics datastreams enhanced-measurement get](gog-analytics-datastreams-enhanced-measurement-get.md)
+        - [gog analytics datastreams enhanced-measurement update](gog-analytics-datastreams-enhanced-measurement-update.md)
       - [gog analytics datastreams get](gog-analytics-datastreams-get.md)
+      - [gog analytics datastreams global-site-tag](gog-analytics-datastreams-global-site-tag.md) - Read the GA4 global site tag
+        - [gog analytics datastreams global-site-tag get](gog-analytics-datastreams-global-site-tag-get.md)
       - [gog analytics datastreams list](gog-analytics-datastreams-list.md)
       - [gog analytics datastreams update](gog-analytics-datastreams-update.md)
+    - [gog analytics dv360-link-proposals](gog-analytics-dv360-link-proposals.md) - Read GA4 Display & Video 360 link proposals
+      - [gog analytics dv360-link-proposals approve](gog-analytics-dv360-link-proposals-approve.md)
+      - [gog analytics dv360-link-proposals cancel](gog-analytics-dv360-link-proposals-cancel.md)
+      - [gog analytics dv360-link-proposals create](gog-analytics-dv360-link-proposals-create.md)
+      - [gog analytics dv360-link-proposals get](gog-analytics-dv360-link-proposals-get.md)
+      - [gog analytics dv360-link-proposals list](gog-analytics-dv360-link-proposals-list.md)
+    - [gog analytics dv360-links](gog-analytics-dv360-links.md) - Read GA4 Display & Video 360 advertiser links
+      - [gog analytics dv360-links create](gog-analytics-dv360-links-create.md)
+      - [gog analytics dv360-links get](gog-analytics-dv360-links-get.md)
+      - [gog analytics dv360-links list](gog-analytics-dv360-links-list.md)
+      - [gog analytics dv360-links update](gog-analytics-dv360-links-update.md)
+    - [gog analytics event-edit-rules](gog-analytics-event-edit-rules.md) - Read GA4 event edit rules
+      - [gog analytics event-edit-rules create](gog-analytics-event-edit-rules-create.md)
+      - [gog analytics event-edit-rules get](gog-analytics-event-edit-rules-get.md)
+      - [gog analytics event-edit-rules list](gog-analytics-event-edit-rules-list.md)
+      - [gog analytics event-edit-rules reorder](gog-analytics-event-edit-rules-reorder.md)
+      - [gog analytics event-edit-rules update](gog-analytics-event-edit-rules-update.md)
     - [gog analytics event-rules](gog-analytics-event-rules.md) - Read GA4 event creation rules
+      - [gog analytics event-rules create](gog-analytics-event-rules-create.md)
       - [gog analytics event-rules get](gog-analytics-event-rules-get.md)
       - [gog analytics event-rules list](gog-analytics-event-rules-list.md)
+      - [gog analytics event-rules update](gog-analytics-event-rules-update.md)
+    - [gog analytics expanded-datasets](gog-analytics-expanded-datasets.md) - Read GA4 expanded data sets
+      - [gog analytics expanded-datasets create](gog-analytics-expanded-datasets-create.md)
+      - [gog analytics expanded-datasets get](gog-analytics-expanded-datasets-get.md)
+      - [gog analytics expanded-datasets list](gog-analytics-expanded-datasets-list.md)
+      - [gog analytics expanded-datasets update](gog-analytics-expanded-datasets-update.md)
+    - [gog analytics firebase-links](gog-analytics-firebase-links.md) - Read GA4 Firebase links
+      - [gog analytics firebase-links create](gog-analytics-firebase-links-create.md)
+      - [gog analytics firebase-links list](gog-analytics-firebase-links-list.md)
     - [gog analytics funnel](gog-analytics-funnel.md) - Run a GA4 alpha funnel report
+    - [gog analytics google-signals](gog-analytics-google-signals.md) - Read GA4 Google Signals settings
+      - [gog analytics google-signals get](gog-analytics-google-signals-get.md)
+      - [gog analytics google-signals update](gog-analytics-google-signals-update.md)
     - [gog analytics googleads-links](gog-analytics-googleads-links.md) - GA4 Google Ads links
       - [gog analytics googleads-links create](gog-analytics-googleads-links-create.md)
       - [gog analytics googleads-links delete](gog-analytics-googleads-links-delete.md)
@@ -171,6 +255,11 @@ Generated pages: 933.
       - [gog analytics keyevents get](gog-analytics-keyevents-get.md)
       - [gog analytics keyevents list](gog-analytics-keyevents-list.md)
       - [gog analytics keyevents update](gog-analytics-keyevents-update.md)
+    - [gog analytics measurement-protocol-secrets](gog-analytics-measurement-protocol-secrets.md) - Read GA4 Measurement Protocol secrets
+      - [gog analytics measurement-protocol-secrets create](gog-analytics-measurement-protocol-secrets-create.md)
+      - [gog analytics measurement-protocol-secrets get](gog-analytics-measurement-protocol-secrets-get.md)
+      - [gog analytics measurement-protocol-secrets list](gog-analytics-measurement-protocol-secrets-list.md)
+      - [gog analytics measurement-protocol-secrets update](gog-analytics-measurement-protocol-secrets-update.md)
     - [gog analytics metadata](gog-analytics-metadata.md) - GA4 Analytics Data API metadata
       - [gog analytics metadata get](gog-analytics-metadata-get.md) - Read GA4 Analytics Data API metadata for one property
     - [gog analytics pivot](gog-analytics-pivot.md) - Run a GA4 pivot report (Analytics Data API)
@@ -179,11 +268,50 @@ Generated pages: 933.
       - [gog analytics properties get](gog-analytics-properties-get.md)
       - [gog analytics properties list](gog-analytics-properties-list.md)
       - [gog analytics properties update](gog-analytics-properties-update.md) - Update GA4 property metadata fields
+    - [gog analytics quotas](gog-analytics-quotas.md) - GA4 property quota snapshot (Data API alpha)
+      - [gog analytics quotas get](gog-analytics-quotas-get.md)
     - [gog analytics realtime](gog-analytics-realtime.md) - Run a GA4 realtime report (e.g. eventName/eventCount)
+    - [gog analytics recurring-audience-lists](gog-analytics-recurring-audience-lists.md) - GA4 recurring audience lists (Data API alpha)
+      - [gog analytics recurring-audience-lists create](gog-analytics-recurring-audience-lists-create.md)
+      - [gog analytics recurring-audience-lists get](gog-analytics-recurring-audience-lists-get.md)
+      - [gog analytics recurring-audience-lists list](gog-analytics-recurring-audience-lists-list.md)
     - [gog analytics report](gog-analytics-report.md) - Run a GA4 report (Analytics Data API)
+    - [gog analytics report-tasks](gog-analytics-report-tasks.md) - GA4 asynchronous report tasks (Data API alpha)
+      - [gog analytics report-tasks create](gog-analytics-report-tasks-create.md)
+      - [gog analytics report-tasks get](gog-analytics-report-tasks-get.md)
+      - [gog analytics report-tasks list](gog-analytics-report-tasks-list.md)
+      - [gog analytics report-tasks query](gog-analytics-report-tasks-query.md)
+    - [gog analytics reporting-identity](gog-analytics-reporting-identity.md) - Read GA4 reporting identity settings
+      - [gog analytics reporting-identity get](gog-analytics-reporting-identity-get.md)
+      - [gog analytics reporting-identity update](gog-analytics-reporting-identity-update.md)
     - [gog analytics retention](gog-analytics-retention.md) - GA4 retention settings
       - [gog analytics retention get](gog-analytics-retention-get.md) - Read GA4 retention settings for one property
       - [gog analytics retention update](gog-analytics-retention-update.md) - Change GA4 retention settings; shortening retention can irreversibly delete historical data
+    - [gog analytics rollup-source-links](gog-analytics-rollup-source-links.md) - Read GA4 rollup property source links
+      - [gog analytics rollup-source-links create](gog-analytics-rollup-source-links-create.md)
+      - [gog analytics rollup-source-links get](gog-analytics-rollup-source-links-get.md)
+      - [gog analytics rollup-source-links list](gog-analytics-rollup-source-links-list.md)
+    - [gog analytics searchads-links](gog-analytics-searchads-links.md) - Read GA4 Search Ads 360 links
+      - [gog analytics searchads-links create](gog-analytics-searchads-links-create.md)
+      - [gog analytics searchads-links get](gog-analytics-searchads-links-get.md)
+      - [gog analytics searchads-links list](gog-analytics-searchads-links-list.md)
+      - [gog analytics searchads-links update](gog-analytics-searchads-links-update.md)
+    - [gog analytics skadnetwork-schema](gog-analytics-skadnetwork-schema.md) - Read GA4 SKAdNetwork conversion value schemas
+      - [gog analytics skadnetwork-schema create](gog-analytics-skadnetwork-schema-create.md)
+      - [gog analytics skadnetwork-schema get](gog-analytics-skadnetwork-schema-get.md)
+      - [gog analytics skadnetwork-schema list](gog-analytics-skadnetwork-schema-list.md)
+      - [gog analytics skadnetwork-schema update](gog-analytics-skadnetwork-schema-update.md)
+    - [gog analytics subproperty-filters](gog-analytics-subproperty-filters.md) - Read GA4 subproperty event filters
+      - [gog analytics subproperty-filters create](gog-analytics-subproperty-filters-create.md)
+      - [gog analytics subproperty-filters get](gog-analytics-subproperty-filters-get.md)
+      - [gog analytics subproperty-filters list](gog-analytics-subproperty-filters-list.md)
+      - [gog analytics subproperty-filters update](gog-analytics-subproperty-filters-update.md)
+    - [gog analytics subproperty-sync](gog-analytics-subproperty-sync.md) - Read GA4 subproperty sync configurations
+      - [gog analytics subproperty-sync get](gog-analytics-subproperty-sync-get.md)
+      - [gog analytics subproperty-sync list](gog-analytics-subproperty-sync-list.md)
+      - [gog analytics subproperty-sync update](gog-analytics-subproperty-sync-update.md)
+    - [gog analytics user-data-settings](gog-analytics-user-data-settings.md) - Read GA4 user-provided data settings
+      - [gog analytics user-data-settings get](gog-analytics-user-data-settings-get.md)
   - [gog api](gog-api.md) - Google Discovery APIs and generic method calls
     - [gog api call](gog-api-call.md) - Call a Discovery-described API method
     - [gog api describe](gog-api-describe.md) - Describe a Discovery API or method

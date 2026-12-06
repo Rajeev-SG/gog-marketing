@@ -63,6 +63,39 @@ func TestReadOnlyTransport(t *testing.T) {
 	}
 }
 
+func TestReadOnlyTransportAllowsOnlyAudienceExportQuery(t *testing.T) {
+	base := &readOnlyTestTransport{}
+	client := &http.Client{Transport: readOnlyTransportFromContext(WithReadOnly(context.Background(), true), base)}
+
+	query, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports/abc:query", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := client.Do(query)
+	if err != nil {
+		t.Fatalf("audience export query blocked: %v", err)
+	}
+	_ = response.Body.Close()
+
+	create, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if response, err := client.Do(create); !errors.Is(err, ErrReadOnly) {
+		if response != nil {
+			_ = response.Body.Close()
+		}
+
+		t.Fatalf("audience export create error = %v, want read-only block", err)
+	}
+
+	if base.calls != 1 {
+		t.Fatalf("base calls = %d, want only the query", base.calls)
+	}
+}
+
 func TestReadOnlyPOSTAllowlist(t *testing.T) {
 	allowed := []string{
 		"https://www.googleapis.com/calendar/v3/freeBusy",
@@ -77,6 +110,10 @@ func TestReadOnlyPOSTAllowlist(t *testing.T) {
 		"https://analyticsdata.googleapis.com/v1beta/properties/1:batchRunPivotReports",
 		"https://analyticsdata.googleapis.com/v1alpha/properties/1:runFunnelReport",
 		"https://analyticsdata.googleapis.com/v1beta/properties/1:checkCompatibility",
+		"https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports/AbC_1:query",
+		"https://analyticsdata.mtls.googleapis.com/v1beta/properties/123/audienceExports/9:query",
+		"https://analyticsdata.googleapis.com/v1alpha/properties/123/reportTasks/7:query",
+		"https://analyticsdata.googleapis.com/v1alpha/properties/123/audienceLists/abc:query",
 	}
 	for _, requestURL := range allowed {
 		request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, requestURL, nil)
@@ -100,6 +137,12 @@ func TestReadOnlyPOSTAllowlist(t *testing.T) {
 		"https://chat.googleapis.com/v1/spaces/abc/messages:search",
 		"https://chat.googleapis.com/v1/spaces/abc/messages",
 		"https://sheets.googleapis.com/v4/spreadsheets/id:batchUpdate",
+		"https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports:create",
+		"https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports/9",
+		"https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports/../9:query",
+		"https://analyticsdata.googleapis.com/v1beta/properties/123/audienceExports/9:query/extra",
+		"https://analyticsdata.googleapis.com/v1alpha/properties/123/reportTasks:create",
+		"https://analyticsdata.googleapis.com/v1alpha/properties/123/audienceLists",
 	}
 	for _, requestURL := range blocked {
 		request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, requestURL, nil)

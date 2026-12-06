@@ -29,6 +29,35 @@ type AnalyticsCmd struct {
 	CustomDimensions AnalyticsCustomDimensionsCmd `cmd:"" name:"custom-dimensions" help:"GA4 custom dimensions"`
 	CustomMetrics    AnalyticsCustomMetricsCmd    `cmd:"" name:"custom-metrics" help:"GA4 custom metrics"`
 	GoogleAdsLinks   AnalyticsGoogleAdsLinksCmd   `cmd:"" name:"googleads-links" aliases:"google-ads-links" help:"GA4 Google Ads links"`
+
+	AdSenseLinks               AnalyticsAdSenseLinksCmd               `cmd:"" name:"adsense-links" help:"Read GA4 AdSense links"`
+	CalculatedMetrics          AnalyticsCalculatedMetricsCmd          `cmd:"" name:"calculated-metrics" help:"Read GA4 calculated metrics"`
+	ConversionEvents           AnalyticsConversionEventsCmd           `cmd:"" name:"conversion-events" help:"Read GA4 conversion events"`
+	DV360Links                 AnalyticsDV360LinksCmd                 `cmd:"" name:"dv360-links" help:"Read GA4 Display & Video 360 advertiser links"`
+	DV360LinkProposals         AnalyticsDV360LinkProposalsCmd         `cmd:"" name:"dv360-link-proposals" help:"Read GA4 Display & Video 360 link proposals"`
+	ExpandedDataSets           AnalyticsExpandedDataSetsCmd           `cmd:"" name:"expanded-datasets" help:"Read GA4 expanded data sets"`
+	Annotations                AnalyticsAnnotationsCmd                `cmd:"" name:"annotations" help:"Read GA4 reporting data annotations"`
+	RollupSourceLinks          AnalyticsRollupSourceLinksCmd          `cmd:"" name:"rollup-source-links" help:"Read GA4 rollup property source links"`
+	SearchAdsLinks             AnalyticsSearchAdsLinksCmd             `cmd:"" name:"searchads-links" help:"Read GA4 Search Ads 360 links"`
+	SubpropertyFilters         AnalyticsSubpropertyFiltersCmd         `cmd:"" name:"subproperty-filters" help:"Read GA4 subproperty event filters"`
+	SubpropertySync            AnalyticsSubpropertySyncCmd            `cmd:"" name:"subproperty-sync" help:"Read GA4 subproperty sync configurations"`
+	FirebaseLinks              AnalyticsFirebaseLinksCmd              `cmd:"" name:"firebase-links" help:"Read GA4 Firebase links"`
+	EventEditRules             AnalyticsEventEditRulesCmd             `cmd:"" name:"event-edit-rules" help:"Read GA4 event edit rules"`
+	MeasurementProtocolSecrets AnalyticsMeasurementProtocolSecretsCmd `cmd:"" name:"measurement-protocol-secrets" help:"Read GA4 Measurement Protocol secrets"`
+	SKAdNetworkSchema          AnalyticsSKAdNetworkSchemaCmd          `cmd:"" name:"skadnetwork-schema" help:"Read GA4 SKAdNetwork conversion value schemas"`
+	Attribution                AnalyticsAttributionCmd                `cmd:"" name:"attribution" help:"Read GA4 attribution settings"`
+	GoogleSignals              AnalyticsGoogleSignalsCmd              `cmd:"" name:"google-signals" help:"Read GA4 Google Signals settings"`
+	ReportingIdentity          AnalyticsReportingIdentityCmd          `cmd:"" name:"reporting-identity" help:"Read GA4 reporting identity settings"`
+	UserDataSettings           AnalyticsUserDataSettingsCmd           `cmd:"" name:"user-data-settings" help:"Read GA4 user-provided data settings"`
+	DataSharing                AnalyticsDataSharingCmd                `cmd:"" name:"data-sharing" help:"Read GA4 account data-sharing settings"`
+	AudienceExports            AnalyticsAudienceExportsCmd            `cmd:"" name:"audience-exports" help:"GA4 audience exports (Analytics Data API)"`
+	ChangeHistory              AnalyticsChangeHistoryCmd              `cmd:"" name:"change-history" help:"Read GA4 account change history"`
+	AccessReport               AnalyticsAccessReportCmd               `cmd:"" name:"access-report" help:"Read GA4 data-access reports"`
+	Quotas                     AnalyticsQuotasCmd                     `cmd:"" name:"quotas" help:"GA4 property quota snapshot (Data API alpha)"`
+	ReportTasks                AnalyticsReportTasksCmd                `cmd:"" name:"report-tasks" help:"GA4 asynchronous report tasks (Data API alpha)"`
+	AudienceLists              AnalyticsAudienceListsCmd              `cmd:"" name:"audience-lists" help:"GA4 audience lists (Data API alpha)"`
+	RecurringAudienceLists     AnalyticsRecurringAudienceListsCmd     `cmd:"" name:"recurring-audience-lists" help:"GA4 recurring audience lists (Data API alpha)"`
+	AccountResources           AnalyticsAccountResourcesCmd           `cmd:"" name:"account-resources" help:"Read full GA4 account resources"`
 }
 
 type AnalyticsAccountsCmd struct {

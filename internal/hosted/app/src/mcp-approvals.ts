@@ -42,16 +42,19 @@ type CatalogueEntry = (typeof EXECUTABLE_TOOLS)[number];
 function actionApprovalTool(toolName: string): CatalogueEntry | null {
   const entry = executableTool(toolName);
   if (!entry || !entry.write) return null;
-  if (entry.service === "analytics" && entry.resource_type === "property") {
-    if (toolName === "analytics_properties_update") return entry;
-    if (/^analytics_audiences?_(?:create|update|archive|delete)$/.test(toolName)) return entry;
-  }
+  // Every Analytics write requires the owner's exact one-use approval,
+  // regardless of account/property/stream resource type or legacy status.
+  if (entry.service === "analytics" && entry.write) return entry;
   if (
     entry.service === "searchconsole" &&
     /^searchconsole_sites_(?:add|remove|delete)$/.test(toolName)
   )
     return entry;
   return null;
+}
+
+export function approvalScopedTool(toolName: string): boolean {
+  return actionApprovalTool(toolName) !== null;
 }
 
 export function actionApprovalId(path: string): string | null {
