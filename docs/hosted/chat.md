@@ -65,7 +65,15 @@ account-wide in D1, separate from the legacy standalone app.
 Provider failures are redacted. Native streaming, stop, reconnect and saved
 messages are retained, including after a failure that arrives after visible text.
 A retryable start failure (429/5xx/network) gets one SDK retry of the same model
-before any output; a failure after the first delta is never retried. Tool results
+before any output; a failure after the first delta is never retried. A failure
+that arrives after completed tool calls but before any reply text keeps those
+saved results, and native auto-continuation is declined so the reads are not
+replayed. The failed turn offers Retry and "Summarize what was fetched": the
+latter is one server-authorized, budgeted inference turn over the saved results
+with no Google tools, the same selected model and privacy filters, and no model
+fallback, so it cannot repeat a read or execute a write. It is refused while a
+tool call or approval is pending, and it never runs on a turn with no completed
+result. Tool results
 are capped for the model and transcript from the MCP structured value (not the
 serialized envelope), keeping sample rows, complete totals and the original
 paging cursor; older persisted tool output is trimmed to totals/sample only for

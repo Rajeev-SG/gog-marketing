@@ -1,0 +1,46 @@
+/**
+ * A turn can fail after Google reads have completed but before the model wrote
+ * any text. The completed tool outputs are persisted with the assistant
+ * message, so recovery may summarise them; it must never replay them.
+ *
+ * Shared by the Durable Object (server guard) and the chat UI (button state) so
+ * both agree on the same message shape. No DOM or provider dependency.
+ */
+export type FetchedTurnState =
+  | { kind: "summarisable" }
+  | { kind: "none" }
+  | { kind: "pending" }
+  | { kind: "answered" };
+
+type PartLike = { type?: unknown; text?: unknown; toolCallId?: unknown; state?: unknown };
+
+const SETTLED_STATES = new Set(["output-available", "output-error", "output-denied"]);
+
+function isToolPart(part: PartLike): boolean {
+  return (
+    typeof part.toolCallId === "string" ||
+    part.type === "dynamic-tool" ||
+    (typeof part.type === "string" && part.type.startsWith("tool-"))
+  );
+}
+
+/** Inspect one assistant message's parts for a pre-text failure after completed tools. */
+export function fetchedTurnState(parts: unknown): FetchedTurnState {
+  if (!Array.isArray(parts)) return { kind: "none" };
+  let tools = 0;
+  let completed = 0;
+  let pending = false;
+  let answered = false;
+  for (const raw of parts as PartLike[]) {
+    if (!raw || typeof raw !== "object") continue;
+    if (raw.type === "text" && typeof raw.text === "string" && raw.text.trim()) answered = true;
+    if (!isToolPart(raw)) continue;
+    tools++;
+    if (raw.state === "output-available") completed++;
+    else if (!SETTLED_STATES.has(String(raw.state))) pending = true;
+  }
+  if (answered) return { kind: "answered" };
+  if (pending) return { kind: "pending" };
+  if (tools && completed) return { kind: "summarisable" };
+  return { kind: "none" };
+}

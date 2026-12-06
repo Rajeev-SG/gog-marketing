@@ -28,6 +28,10 @@ let failAfterDeltas = 0;
 let lastProviderBodyBytes = 0;
 let lastProviderBody = "";
 const providerModels: string[] = [];
+const providerHadTools: boolean[] = [];
+type ProviderStep = { kind: "tools"; calls: { id: string }[] } | { kind: "error" };
+let providerScript: ProviderStep[] = [];
+let onProviderScriptStep: (() => void) | undefined;
 let sessionChecks = 0;
 let heldSessionCheck:
   | { sessionId: string; entered: () => void; release: Promise<void> }
@@ -114,8 +118,10 @@ beforeAll(async () => {
                 provider: unknown;
                 model: string;
                 models?: unknown;
+                tools?: unknown;
               };
               providerModels.push(payload.model);
+              providerHadTools.push(Array.isArray(payload.tools) && payload.tools.length > 0);
               if (networkFailures > 0) {
                 networkFailures--;
                 throw new Error("synthetic network failure");
@@ -136,6 +142,47 @@ beforeAll(async () => {
                 "openrouter/free",
                 "xingchen-agi/xing4.0-29b-a4b:free",
               ]).toContain(payload.model);
+              if (providerScript.length) {
+                const step = providerScript.shift()!;
+                onProviderScriptStep?.();
+                if (step.kind === "error")
+                  return new Response(
+                    'data: {"error":{"message":"synthetic provider stream failure"}}\n\n',
+                    { headers: { "Content-Type": "text/event-stream" } },
+                  );
+                const chunk = {
+                  id: "fixture-script",
+                  object: "chat.completion.chunk",
+                  created: 1,
+                  model: payload.model,
+                };
+                const frames = [
+                  {
+                    ...chunk,
+                    choices: [
+                      {
+                        index: 0,
+                        delta: {
+                          role: "assistant",
+                          tool_calls: step.calls.map((call, index) => ({
+                            index,
+                            id: call.id,
+                            type: "function",
+                            function: { name: "google_access", arguments: "{}" },
+                          })),
+                        },
+                        finish_reason: null,
+                      },
+                    ],
+                  },
+                  { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+                ];
+                return new Response(
+                  frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join("") +
+                    "data: [DONE]\n\n",
+                  { headers: { "Content-Type": "text/event-stream" } },
+                );
+              }
               if (providerFailures > 0) {
                 providerFailures--;
                 return new Response(
@@ -1126,6 +1173,178 @@ it("does not retry or duplicate after deltas and keeps the thread usable", async
     },
   ]);
   expect(JSON.stringify(await history(path, sessionCookie))).toContain("Continue please");
+  socket.close();
+}, 15000);
+
+type SavedPart = { type: string; text?: string; toolCallId?: string; state?: string };
+const READ_CALLS = ["read-1", "read-2", "read-3", "read-4"].map((id) => ({ id }));
+const READ_TURN = [
+  {
+    id: "recovery-read-user",
+    role: "user",
+    parts: [
+      { type: "text", text: "Read the four enabled reports, then summarise what they contain." },
+    ],
+  },
+];
+
+function savedToolParts(messages: { parts: SavedPart[] }[]): SavedPart[] {
+  return messages.flatMap((message) => message.parts.filter((part) => "toolCallId" in part));
+}
+
+it("summarises saved reads after a provider error chunk without running a tool again", async () => {
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-recovery-error-chunk",
+    "Recover error chunk",
+  );
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "recovery-error-chunk-turn", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  // Four reads completed and their outputs are persisted, with no text yet.
+  expect(providerCalls - callsBefore).toBe(2);
+  const saved = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(saved).toHaveLength(2);
+  expect(savedToolParts(saved)).toHaveLength(4);
+  expect(savedToolParts(saved).every((part) => part.state === "output-available")).toBe(true);
+  expect(saved[1].parts.some((part) => part.type === "text" && part.text?.trim())).toBe(false);
+
+  // The continuation offers no tools and reuses the saved outputs.
+  const beforeSummary = providerCalls;
+  const surfaceBefore = providerHadTools.length;
+  const summary = await modelRpc(socket, "summarizeFetched");
+  expect(summary.success, JSON.stringify(summary)).toBe(true);
+  expect(summary.result).toEqual({ status: "ok" });
+  expect(providerCalls - beforeSummary).toBe(1);
+  expect(providerHadTools.slice(surfaceBefore)).toEqual([false]);
+  expect(lastProviderBody).toContain("read-1");
+
+  const after = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(after).toHaveLength(3);
+  expect(
+    after[2].parts
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim(),
+  ).toBe("Native fixture reply.");
+  expect(after[2].parts.some((part) => "toolCallId" in part)).toBe(false);
+  expect(savedToolParts(after)).toHaveLength(4);
+  socket.close();
+}, 20000);
+
+it("keeps saved reads across a client transport drop and summarises them without replay", async () => {
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-recovery-disconnect",
+    "Recover disconnect",
+  );
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  let dropped!: () => void;
+  const transportDropped = new Promise<void>((resolve) => {
+    dropped = resolve;
+  });
+  try {
+    // Drop the tab's transport exactly when the final synthesis request starts,
+    // after all four reads completed.
+    onProviderScriptStep = () => {
+      onProviderScriptStep = undefined;
+      socket.close();
+      dropped();
+    };
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_use_chat_request",
+        id: "recovery-disconnect-turn",
+        init: {
+          method: "POST",
+          body: JSON.stringify({ messages: READ_TURN, trigger: "submit-message" }),
+        },
+      }),
+    );
+    await transportDropped;
+    await expect.poll(async () => providerCalls - callsBefore, { timeout: 5000 }).toBe(2);
+  } finally {
+    onProviderScriptStep = undefined;
+    providerScript = [];
+  }
+  // A fresh connection sees the persisted reads and no reply. It may be asked
+  // to resume the interrupted stream, so do not block on the resume probe.
+  const resumed = await mf.dispatchFetch(path + "?_pk=" + crypto.randomUUID(), {
+    headers: { Cookie: sessionCookie, Origin: origin, Upgrade: "websocket" },
+  });
+  expect(resumed.status).toBe(101);
+  const reopened = resumed.webSocket!;
+  reopened.accept();
+  const saved = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(saved).toHaveLength(2);
+  expect(savedToolParts(saved)).toHaveLength(4);
+  expect(saved[1].parts.some((part) => part.type === "text" && part.text?.trim())).toBe(false);
+
+  const beforeSummary = providerCalls;
+  const surfaceBefore = providerHadTools.length;
+  const summary = await modelRpc(reopened, "summarizeFetched");
+  expect(summary.success, JSON.stringify(summary)).toBe(true);
+  expect(summary.result).toEqual({ status: "ok" });
+  expect(providerCalls - beforeSummary).toBe(1);
+  expect(providerHadTools.slice(surfaceBefore)).toEqual([false]);
+  const after = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(after).toHaveLength(3);
+  expect(
+    after[2].parts
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim(),
+  ).toBe("Native fixture reply.");
+  expect(savedToolParts(after)).toHaveLength(4);
+  reopened.close();
+}, 20000);
+
+it("refuses the summary while an approval is still pending", async () => {
+  const db = await mf.getD1Database("DB");
+  const repo = new HostedRepository(db as unknown as D1Database);
+  const tenant = await repo.bootstrapTenant(owner);
+  const existing = (await repo.listConnections(tenant.id))[0];
+  const connection =
+    existing ??
+    (await repo.createConnection(
+      tenant.id,
+      "fixture-google",
+      "fixture@example.test",
+      "Fixture",
+      "[]",
+    ));
+  await repo.saveToolGrants(tenant.id, connection.id, [
+    {
+      service: "tasks",
+      toolName: "tasks_lists_create",
+      enabled: true,
+      allowDestructive: false,
+      allowBillable: false,
+    },
+  ]);
+  const { sessionCookie, path } = await freshOwnerPath("sess-recovery-pending", "Pending approval");
+  const socket = await open(path, sessionCookie);
+  nextToolCall = { id: "recovery-pending-approval", connectionId: connection.id };
+  await turn(socket, "recovery-pending-turn", [
+    {
+      id: "recovery-pending-user",
+      role: "user",
+      parts: [{ type: "text", text: "Propose the fixture write." }],
+    },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("approval-requested");
+  const callsAfterTurn = providerCalls;
+  const summary = await modelRpc(socket, "summarizeFetched");
+  expect(summary.success).toBe(true);
+  expect(summary.result).toEqual({ status: "error", code: "pending" });
+  expect(providerCalls).toBe(callsAfterTurn);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("approval-requested");
   socket.close();
 }, 15000);
 

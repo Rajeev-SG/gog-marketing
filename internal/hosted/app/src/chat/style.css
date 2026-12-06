@@ -246,7 +246,8 @@ h2 {
   flex: 1 1 240px;
   min-width: 0;
 }
-.turn-failure button {
+.turn-failure button,
+.turn-recovery button {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--border-strong);
@@ -254,6 +255,31 @@ h2 {
   background: var(--surface-card);
   color: var(--text);
   font-weight: 600;
+}
+.turn-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  color: var(--text);
+  font-size: var(--text-s);
+}
+.turn-recovery p {
+  margin: 0;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.turn-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 .message.assistant.is-empty .turn-note {
   border: 0;

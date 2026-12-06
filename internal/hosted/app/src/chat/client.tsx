@@ -17,6 +17,7 @@ import {
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import { ModelSelector, type ChatModelSettings } from "./model-selector.js";
 import { safeModelFailureMessage } from "./models.js";
+import { fetchedTurnState } from "./recovery.js";
 import {
   accessQueryParams,
   parseAccessDiagnosis,
@@ -275,8 +276,36 @@ function StandardGoogleToolCard({
 }
 
 /** Latest turn failure, rendered on the assistant turn it belongs to (one place, one style). */
-type TurnFailure = { message: string; retry: () => void; canRetry: boolean } | null;
-const TurnFailureContext = createContext<TurnFailure>(null);
+type TurnFailure = {
+  message: string;
+  retry: () => void;
+  canRetry: boolean;
+  summarize?: () => void;
+  canSummarize: boolean;
+  summarizing: boolean;
+} | null;
+type FetchedRecovery = {
+  summarize: () => void;
+  canSummarize: boolean;
+  summarizing: boolean;
+} | null;
+/** Failure and recovery state for the latest turn, read by the last assistant message. */
+const TurnFailureContext = createContext<{ failure: TurnFailure; recovery: FetchedRecovery }>({
+  failure: null,
+  recovery: null,
+});
+
+/** Fixed copy for the recovery action; never surface provider or tool text. */
+function recoveryFailureMessage(code: string | undefined): string {
+  if (code === "no_results")
+    return "No completed Google results were saved for this turn. Retry the request or ask again.";
+  if (code === "pending")
+    return "A tool call or approval is still pending. Resolve it before summarising.";
+  if (code === "busy") return "Gog is still finishing another response. Try again in a moment.";
+  if (code === "unauthorized" || code === "unavailable")
+    return "Your session could not be verified. Nothing was run and no results changed. Sign in again or retry.";
+  return safeModelFailureMessage(code);
+}
 
 function TurnFailureNotice({ failure }: { failure: NonNullable<TurnFailure> }) {
   return (
@@ -284,15 +313,50 @@ function TurnFailureNotice({ failure }: { failure: NonNullable<TurnFailure> }) {
       <p>
         <strong>No reply.</strong> {failure.message}
       </p>
-      <button type="button" onClick={failure.retry} disabled={!failure.canRetry}>
-        Retry
-      </button>
+      <div className="turn-failure-actions">
+        <button
+          type="button"
+          onClick={failure.retry}
+          disabled={!failure.canRetry || failure.summarizing}
+        >
+          Retry
+        </button>
+        {failure.summarize && (
+          <button
+            type="button"
+            onClick={failure.summarize}
+            disabled={!failure.canSummarize || failure.summarizing}
+          >
+            {failure.summarizing ? "Summarizing…" : "Summarize what was fetched"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FetchedRecoveryNotice({ recovery }: { recovery: NonNullable<FetchedRecovery> }) {
+  return (
+    <div className="turn-recovery" role="status">
+      <p>
+        <strong>No reply was saved.</strong> The Google results above are saved. Summarise them
+        without running another tool.
+      </p>
+      <div className="turn-failure-actions">
+        <button
+          type="button"
+          onClick={recovery.summarize}
+          disabled={!recovery.canSummarize || recovery.summarizing}
+        >
+          {recovery.summarizing ? "Summarizing…" : "Summarize what was fetched"}
+        </button>
+      </div>
     </div>
   );
 }
 
 function AssistantMessage() {
-  const failure = useContext(TurnFailureContext);
+  const { failure, recovery } = useContext(TurnFailureContext);
   const isLast = useAuiState((s) => s.message.isLast);
   const running = useAuiState((s) => s.message.status?.type === "running");
   // Persisted turns can be empty shells (a failed start). Never show a blank bubble.
@@ -314,7 +378,11 @@ function AssistantMessage() {
       <MessagePrimitive.Parts
         components={{ Text: Markdown, tools: { Fallback: GoogleToolCard } }}
       />
-      {failed && <TurnFailureNotice failure={failure} />}
+      {failed ? (
+        <TurnFailureNotice failure={failure} />
+      ) : (
+        isLast && !running && recovery && <FetchedRecoveryNotice recovery={recovery} />
+      )}
     </MessagePrimitive.Root>
   );
 }
@@ -350,6 +418,7 @@ function Chat({
   const [modelSettingsError, setModelSettingsError] = useState("");
   const [modelBusy, setModelBusy] = useState(false);
   const [modelSettingsVersion, setModelSettingsVersion] = useState(0);
+  const [summarizing, setSummarizing] = useState(false);
   const draftKey = draftStorageKey(session.draftKey);
   const agent = useAgent({
     agent: "Chat",
@@ -434,20 +503,55 @@ function Chat({
     },
   });
   const runtime = useAISDKRuntime(chat);
+  const running = chat.status === "streaming" || chat.status === "submitted";
+  const lastMessage = chat.messages.at(-1);
+  const fetched =
+    lastMessage?.role === "assistant"
+      ? fetchedTurnState(lastMessage.parts)
+      : ({ kind: "none" } as const);
+  const canSummarize = fetched.kind === "summarisable" && connected && !running && !summarizing;
+  // Uses only the persisted tool outputs; the server runs this turn with no tools.
+  const summarize = async () => {
+    setSummarizing(true);
+    setTurnError("");
+    chat.clearError();
+    try {
+      const result = (await agent.call("summarizeFetched", [], { timeout: 100_000 })) as {
+        status?: string;
+        code?: string;
+      } | null;
+      if (result?.status === "ok") {
+        setTurnNotice("Summarised the Google results already fetched. No tool was run again.");
+        setAnnouncement("Gog summarised the saved Google results.");
+      } else setTurnError(recoveryFailureMessage(result?.code));
+    } catch {
+      setTurnError(
+        "The summary could not be completed. Your saved results are unchanged. Try again.",
+      );
+    } finally {
+      setSummarizing(false);
+    }
+  };
   const turnFailure: TurnFailure =
     chat.error || turnError
       ? {
           // Error frames may carry arbitrary upstream text; show only our own notices.
           message: chat.error ? safeModelFailureMessage(chat.error.message) : turnError,
-          canRetry: connected,
+          canRetry: connected && !summarizing,
           retry: () => {
             setTurnError("");
             chat.clearError();
             void chat.regenerate();
           },
+          canSummarize,
+          summarizing,
+          ...(fetched.kind === "summarisable" ? { summarize: () => void summarize() } : {}),
         }
       : null;
-  const running = chat.status === "streaming" || chat.status === "submitted";
+  const recovery: FetchedRecovery =
+    fetched.kind === "summarisable"
+      ? { summarize: () => void summarize(), canSummarize, summarizing }
+      : null;
   const messageCount = chat.messages.length;
   useEffect(() => onEmptyChange(messageCount === 0), [messageCount, onEmptyChange]);
   const named = useRef(false);
@@ -566,7 +670,7 @@ function Chat({
   }, [running]);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <TurnFailureContext.Provider value={turnFailure}>
+      <TurnFailureContext.Provider value={{ failure: turnFailure, recovery }}>
         <div className="app">
           <header className="chat-thread-bar">
             <div className="thread-heading">
@@ -634,11 +738,13 @@ function Chat({
                 <div role="status" className="composer-status">
                   {!connected
                     ? "Reconnecting… Your draft is kept in this tab."
-                    : running
-                      ? "Gog is responding…"
-                      : turnFailure
-                        ? "Connected · Your message is saved"
-                        : turnNotice || "Connected · Sent messages saved"}
+                    : summarizing
+                      ? "Summarising the Google results already fetched. No tool is being run."
+                      : running
+                        ? "Gog is responding…"
+                        : turnFailure
+                          ? "Connected · Your message is saved"
+                          : turnNotice || "Connected · Sent messages saved"}
                 </div>
                 <div
                   className="sr-only"
@@ -655,8 +761,12 @@ function Chat({
                 <ComposerPrimitive.Root className="composer" data-keyboard-focus={keyboardFocus}>
                   <ComposerPrimitive.Input
                     aria-label="Message"
-                    placeholder="Ask about a campaign, brief or report…"
-                    disabled={!connected}
+                    placeholder={
+                      summarizing
+                        ? "Summarising saved results…"
+                        : "Ask about a campaign, brief or report…"
+                    }
+                    disabled={!connected || summarizing}
                     maxLength={8000}
                     rows={2}
                   />
@@ -668,7 +778,13 @@ function Chat({
                     <ComposerPrimitive.Send
                       className="send"
                       aria-label="Send message"
-                      disabled={!connected || !modelReady || modelBusy || modelSettingsLoading}
+                      disabled={
+                        !connected ||
+                        !modelReady ||
+                        modelBusy ||
+                        modelSettingsLoading ||
+                        summarizing
+                      }
                     >
                       Send ↑
                     </ComposerPrimitive.Send>
