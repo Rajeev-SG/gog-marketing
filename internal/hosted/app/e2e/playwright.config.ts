@@ -12,6 +12,7 @@ export default defineConfig({
     "owner-journey.spec.ts",
     "chat-threads.spec.ts",
     "chat-multiuser.spec.ts",
+    "chat-recovery.spec.ts",
     "audit-regressions.spec.ts",
     "onboarding-ready.spec.ts",
     "visual-capture.spec.ts",

@@ -9,6 +9,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { loadMigrationSql, splitMigrationStatements } from "../../../state/src/dev-migrations.js";
 import { HostedRepository } from "../../../state/src/repository.js";
 import { generateTestKey, signTestToken, type TestKeyPair } from "../test-helpers.js";
+import { SUMMARY_RERUN_BLOCKED, SUMMARY_SEND_BLOCKED } from "./recovery.js";
 
 let mf: Miniflare;
 let bundleScript = "";
@@ -28,6 +29,15 @@ let failAfterDeltas = 0;
 let lastProviderBodyBytes = 0;
 let lastProviderBody = "";
 const providerModels: string[] = [];
+const providerHadTools: boolean[] = [];
+type ProviderStep =
+  | { kind: "tools"; calls: { id: string }[] }
+  | { kind: "error" }
+  | { kind: "body-error" }
+  | { kind: "length" };
+let providerScript: ProviderStep[] = [];
+let onProviderScriptStep: (() => void) | undefined;
+let holdNextText: { entered: () => void; release: Promise<void> } | undefined;
 let sessionChecks = 0;
 let heldSessionCheck:
   | { sessionId: string; entered: () => void; release: Promise<void> }
@@ -114,8 +124,10 @@ beforeAll(async () => {
                 provider: unknown;
                 model: string;
                 models?: unknown;
+                tools?: unknown;
               };
               providerModels.push(payload.model);
+              providerHadTools.push(Array.isArray(payload.tools) && payload.tools.length > 0);
               if (networkFailures > 0) {
                 networkFailures--;
                 throw new Error("synthetic network failure");
@@ -136,6 +148,79 @@ beforeAll(async () => {
                 "openrouter/free",
                 "xingchen-agi/xing4.0-29b-a4b:free",
               ]).toContain(payload.model);
+              if (providerScript.length) {
+                const step = providerScript.shift()!;
+                onProviderScriptStep?.();
+                if (step.kind === "error")
+                  return new Response(
+                    'data: {"error":{"message":"synthetic provider stream failure"}}\n\n',
+                    { headers: { "Content-Type": "text/event-stream" } },
+                  );
+                if (step.kind === "length") {
+                  const chunk = {
+                    id: "fixture-length",
+                    object: "chat.completion.chunk",
+                    created: 1,
+                    model: payload.model,
+                  };
+                  const frames = [
+                    {
+                      ...chunk,
+                      choices: [
+                        {
+                          index: 0,
+                          delta: { role: "assistant", content: "Cut off" },
+                          finish_reason: null,
+                        },
+                      ],
+                    },
+                    { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "length" }] },
+                  ];
+                  return new Response(
+                    frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join("") +
+                      "data: [DONE]\n\n",
+                    { headers: { "Content-Type": "text/event-stream" } },
+                  );
+                }
+                if (step.kind === "body-error")
+                  // A truncated SSE frame: the body ends mid-JSON, so the
+                  // provider stream fails while reading the response body.
+                  return new Response('data: {"choices":[{"index":0,"delta":{"content":\n\n', {
+                    headers: { "Content-Type": "text/event-stream" },
+                  });
+                const chunk = {
+                  id: "fixture-script",
+                  object: "chat.completion.chunk",
+                  created: 1,
+                  model: payload.model,
+                };
+                const frames = [
+                  {
+                    ...chunk,
+                    choices: [
+                      {
+                        index: 0,
+                        delta: {
+                          role: "assistant",
+                          tool_calls: step.calls.map((call, index) => ({
+                            index,
+                            id: call.id,
+                            type: "function",
+                            function: { name: "google_access", arguments: "{}" },
+                          })),
+                        },
+                        finish_reason: null,
+                      },
+                    ],
+                  },
+                  { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+                ];
+                return new Response(
+                  frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join("") +
+                    "data: [DONE]\n\n",
+                  { headers: { "Content-Type": "text/event-stream" } },
+                );
+              }
               if (providerFailures > 0) {
                 providerFailures--;
                 return new Response(
@@ -189,6 +274,12 @@ beforeAll(async () => {
                     "data: [DONE]\n\n",
                   { headers: { "Content-Type": "text/event-stream" } },
                 );
+              }
+              if (holdNextText) {
+                const hold = holdNextText;
+                holdNextText = undefined;
+                hold.entered();
+                await hold.release;
               }
               const chunks: Record<string, unknown>[] = Array.from(
                 "Native fixture reply.",
@@ -382,7 +473,7 @@ async function turn(socket: Socket, id: string, messages: unknown[]) {
   expect(result, JSON.stringify(result)).not.toHaveProperty("error", true);
   return result;
 }
-function turnFrame(socket: Socket, id: string, messages: unknown[]) {
+function turnFrame(socket: Socket, id: string, messages: unknown[], trigger = "submit-message") {
   const done = frame(
     socket,
     (value) =>
@@ -394,7 +485,7 @@ function turnFrame(socket: Socket, id: string, messages: unknown[]) {
     JSON.stringify({
       type: "cf_agent_use_chat_request",
       id,
-      init: { method: "POST", body: JSON.stringify({ messages, trigger: "submit-message" }) },
+      init: { method: "POST", body: JSON.stringify({ messages, trigger }) },
     }),
   );
   return done;
@@ -1128,6 +1219,565 @@ it("does not retry or duplicate after deltas and keeps the thread usable", async
   expect(JSON.stringify(await history(path, sessionCookie))).toContain("Continue please");
   socket.close();
 }, 15000);
+
+type SavedPart = { type: string; text?: string; toolCallId?: string; state?: string };
+const READ_CALLS = ["read-1", "read-2", "read-3", "read-4"].map((id) => ({ id }));
+const READ_TURN = [
+  {
+    id: "recovery-read-user",
+    role: "user",
+    parts: [
+      { type: "text", text: "Read the four enabled reports, then summarise what they contain." },
+    ],
+  },
+];
+
+function savedToolParts(messages: { parts: SavedPart[] }[]): SavedPart[] {
+  return messages.flatMap((message) => message.parts.filter((part) => "toolCallId" in part));
+}
+
+it("summarises saved reads after a provider error chunk without running a tool again", async () => {
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-recovery-error-chunk",
+    "Recover error chunk",
+  );
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "recovery-error-chunk-turn", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  // Four reads completed and their outputs are persisted, with no text yet.
+  expect(providerCalls - callsBefore).toBe(2);
+  const saved = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(saved).toHaveLength(2);
+  expect(savedToolParts(saved)).toHaveLength(4);
+  expect(savedToolParts(saved).every((part) => part.state === "output-available")).toBe(true);
+  expect(saved[1].parts.some((part) => part.type === "text" && part.text?.trim())).toBe(false);
+
+  // The continuation offers no tools and reuses the saved outputs.
+  const beforeSummary = providerCalls;
+  const surfaceBefore = providerHadTools.length;
+  const summary = await modelRpc(socket, "summarizeFetched");
+  expect(summary.success, JSON.stringify(summary)).toBe(true);
+  expect(summary.result).toEqual({ status: "ok" });
+  expect(providerCalls - beforeSummary).toBe(1);
+  expect(providerHadTools.slice(surfaceBefore)).toEqual([false]);
+  expect(lastProviderBody).toContain("read-1");
+
+  const after = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(after).toHaveLength(3);
+  expect(
+    after[2].parts
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim(),
+  ).toBe("Native fixture reply.");
+  expect(after[2].parts.some((part) => "toolCallId" in part)).toBe(false);
+  expect(savedToolParts(after)).toHaveLength(4);
+  socket.close();
+}, 20000);
+
+it("keeps saved reads across a client transport drop and summarises them without replay", async () => {
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-recovery-disconnect",
+    "Recover disconnect",
+  );
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  let dropped!: () => void;
+  const transportDropped = new Promise<void>((resolve) => {
+    dropped = resolve;
+  });
+  try {
+    // Drop the tab's transport exactly when the final synthesis request starts,
+    // after all four reads completed.
+    onProviderScriptStep = () => {
+      onProviderScriptStep = undefined;
+      socket.close();
+      dropped();
+    };
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_use_chat_request",
+        id: "recovery-disconnect-turn",
+        init: {
+          method: "POST",
+          body: JSON.stringify({ messages: READ_TURN, trigger: "submit-message" }),
+        },
+      }),
+    );
+    await transportDropped;
+    await expect.poll(async () => providerCalls - callsBefore, { timeout: 5000 }).toBe(2);
+  } finally {
+    onProviderScriptStep = undefined;
+    providerScript = [];
+  }
+  // A fresh connection sees the persisted reads and no reply. It may be asked
+  // to resume the interrupted stream, so do not block on the resume probe.
+  const resumed = await mf.dispatchFetch(path + "?_pk=" + crypto.randomUUID(), {
+    headers: { Cookie: sessionCookie, Origin: origin, Upgrade: "websocket" },
+  });
+  expect(resumed.status).toBe(101);
+  const reopened = resumed.webSocket!;
+  reopened.accept();
+  const saved = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(saved).toHaveLength(2);
+  expect(savedToolParts(saved)).toHaveLength(4);
+  expect(saved[1].parts.some((part) => part.type === "text" && part.text?.trim())).toBe(false);
+
+  const beforeSummary = providerCalls;
+  const surfaceBefore = providerHadTools.length;
+  const summary = await modelRpc(reopened, "summarizeFetched");
+  expect(summary.success, JSON.stringify(summary)).toBe(true);
+  expect(summary.result).toEqual({ status: "ok" });
+  expect(providerCalls - beforeSummary).toBe(1);
+  expect(providerHadTools.slice(surfaceBefore)).toEqual([false]);
+  const after = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(after).toHaveLength(3);
+  expect(
+    after[2].parts
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim(),
+  ).toBe("Native fixture reply.");
+  expect(savedToolParts(after)).toHaveLength(4);
+  reopened.close();
+}, 20000);
+
+it("refuses the summary while an approval is still pending", async () => {
+  const db = await mf.getD1Database("DB");
+  const repo = new HostedRepository(db as unknown as D1Database);
+  const tenant = await repo.bootstrapTenant(owner);
+  const existing = (await repo.listConnections(tenant.id))[0];
+  const connection =
+    existing ??
+    (await repo.createConnection(
+      tenant.id,
+      "fixture-google",
+      "fixture@example.test",
+      "Fixture",
+      "[]",
+    ));
+  await repo.saveToolGrants(tenant.id, connection.id, [
+    {
+      service: "tasks",
+      toolName: "tasks_lists_create",
+      enabled: true,
+      allowDestructive: false,
+      allowBillable: false,
+    },
+  ]);
+  const { sessionCookie, path } = await freshOwnerPath("sess-recovery-pending", "Pending approval");
+  const socket = await open(path, sessionCookie);
+  nextToolCall = { id: "recovery-pending-approval", connectionId: connection.id };
+  await turn(socket, "recovery-pending-turn", [
+    {
+      id: "recovery-pending-user",
+      role: "user",
+      parts: [{ type: "text", text: "Propose the fixture write." }],
+    },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("approval-requested");
+  const callsAfterTurn = providerCalls;
+  const summary = await modelRpc(socket, "summarizeFetched");
+  expect(summary.success).toBe(true);
+  expect(summary.result).toEqual({ status: "error", code: "pending" });
+  expect(providerCalls).toBe(callsAfterTurn);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("approval-requested");
+  socket.close();
+}, 15000);
+
+async function tenantModelStarts(tenantId: string): Promise<number> {
+  const db = await mf.getD1Database("DB");
+  const row = await db
+    .prepare(
+      "SELECT COALESCE(SUM(value),0) AS total FROM hosted_quota_counters WHERE tenant_id=? AND period LIKE 'chat-minute:%'",
+    )
+    .bind(tenantId)
+    .first<{ total: number }>();
+  return row?.total ?? 0;
+}
+
+it("refuses a second-tab summary while a normal chat turn is in flight", async () => {
+  const db = await mf.getD1Database("DB");
+  const tenant = await new HostedRepository(db as unknown as D1Database).bootstrapTenant(owner);
+  const { sessionCookie, path } = await freshOwnerPath(
+    "sess-race-summary-late",
+    "Race summary late",
+  );
+  const tab = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  providerScript = [{ kind: "tools", calls: READ_CALLS }];
+  const activeTurn = turnFrame(tab, "race-summary-late-turn", READ_TURN);
+  try {
+    await enteredPromise;
+    const startsBefore = await tenantModelStarts(tenant.id);
+    const callsBefore = providerCalls;
+    const summary = await modelRpc(other, "summarizeFetched");
+    expect(summary.success).toBe(true);
+    expect(summary.result).toEqual({ status: "error", code: "busy" });
+    expect(providerCalls).toBe(callsBefore);
+    expect(await tenantModelStarts(tenant.id)).toBe(startsBefore);
+  } finally {
+    release();
+    holdNextText = undefined;
+    providerScript = [];
+  }
+  const finished = await activeTurn;
+  expect(finished).not.toHaveProperty("error", true);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  tab.close();
+  other.close();
+}, 25000);
+
+it("refuses a normal turn while the summary runs without saving its message", async () => {
+  const db = await mf.getD1Database("DB");
+  const tenant = await new HostedRepository(db as unknown as D1Database).bootstrapTenant(owner);
+  const { sessionCookie, path } = await freshOwnerPath("sess-race-chat-late", "Race chat late");
+  const tab = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(tab, "race-chat-late-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  expect(savedToolParts(saved)).toHaveLength(4);
+  const tailBefore = saved.at(-1)!.id;
+
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  const pendingSummary = modelRpc(other, "summarizeFetched");
+  try {
+    await enteredPromise;
+    const startsBefore = await tenantModelStarts(tenant.id);
+    const callsBefore = providerCalls;
+    const refused = await turnFrame(tab, "race-chat-late-turn", [
+      ...saved,
+      {
+        id: "race-chat-late-user",
+        role: "user",
+        parts: [{ type: "text", text: "Another tab asks while the summary runs" }],
+      },
+    ]);
+    expect(refused).toHaveProperty("error", true);
+    expect(String(refused.body)).toBe(SUMMARY_SEND_BLOCKED);
+    expect(providerCalls).toBe(callsBefore);
+    expect(await tenantModelStarts(tenant.id)).toBe(startsBefore);
+    // The route guard refuses before the native handler can persist the user
+    // message, whichever UI path sent it.
+    const refusedHistory = (await history(path, sessionCookie)) as { id: string }[];
+    expect(refusedHistory.at(-1)?.id).toBe(tailBefore);
+    expect(JSON.stringify(refusedHistory)).not.toContain("Another tab asks");
+  } finally {
+    release();
+    holdNextText = undefined;
+  }
+  // The transcript tail did not change, so the held summary still lands.
+  const summary = await pendingSummary;
+  expect(summary.result).toEqual({ status: "ok" });
+  const afterSummary = (await history(path, sessionCookie)) as {
+    id: string;
+    parts: SavedPart[];
+  }[];
+  expect(JSON.stringify(afterSummary)).toContain("Native fixture reply.");
+  // The queue is free again: the next ordinary turn succeeds.
+  await turn(tab, "race-chat-late-next", [
+    ...afterSummary,
+    {
+      id: "race-chat-late-next-user",
+      role: "user",
+      parts: [{ type: "text", text: "After the summary finished" }],
+    },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  tab.close();
+  other.close();
+}, 30000);
+
+it("discards a held summary when another tab changes the transcript", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-stale-tail", "Stale tail");
+  const socket = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "stale-tail-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  const pendingSummary = modelRpc(other, "summarizeFetched");
+  try {
+    await enteredPromise;
+    // A direct save is allowed mid-summary; it changes the tail without a
+    // second inference, so the completion must be discarded.
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_chat_messages",
+        messages: [
+          ...saved,
+          {
+            id: "stale-tail-user",
+            role: "user",
+            parts: [{ type: "text", text: "Changed while the summary ran" }],
+          },
+        ],
+      }),
+    );
+    await expect
+      .poll(async () => (await history(path, sessionCookie)).at(-1)?.id, { timeout: 5000 })
+      .toBe("stale-tail-user");
+  } finally {
+    release();
+    holdNextText = undefined;
+  }
+  const summary = await pendingSummary;
+  expect(summary.result).toEqual({ status: "error", code: "stale" });
+  const after = (await history(path, sessionCookie)) as { id: string; parts: SavedPart[] }[];
+  expect(after.at(-1)?.id).toBe("stale-tail-user");
+  expect(JSON.stringify(after)).not.toContain("Native fixture reply.");
+  socket.close();
+  other.close();
+}, 25000);
+
+it("never saves a truncated summary as success", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-summary-cut", "Summary cut off");
+  const socket = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(socket, "summary-cut-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const before = await history(path, sessionCookie);
+  providerScript = [{ kind: "length" }];
+  try {
+    const summary = await modelRpc(socket, "summarizeFetched");
+    expect(summary.result).toEqual({ status: "error", code: "truncated" });
+  } finally {
+    providerScript = [];
+  }
+  const after = await history(path, sessionCookie);
+  expect(after).toHaveLength(before.length);
+  expect(JSON.stringify(after)).not.toContain("Cut off");
+  const complete = await modelRpc(socket, "summarizeFetched");
+  expect(complete.result).toEqual({ status: "ok" });
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 25000);
+
+it("tells a gated regenerate that nothing was re-run", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-gate-regenerate", "Gate regenerate");
+  const tab = await open(path, sessionCookie);
+  const other = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    const failed = await turnFrame(tab, "gate-regenerate-seed", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  const pendingSummary = modelRpc(other, "summarizeFetched");
+  try {
+    await enteredPromise;
+    const callsBefore = providerCalls;
+    const refused = await turnFrame(tab, "gate-regenerate-turn", saved, "regenerate-message");
+    expect(refused).toHaveProperty("error", true);
+    expect(String(refused.body)).toBe(SUMMARY_RERUN_BLOCKED);
+    expect(providerCalls).toBe(callsBefore);
+    expect(JSON.stringify(await history(path, sessionCookie))).not.toContain(
+      "gate-regenerate-turn",
+    );
+  } finally {
+    release();
+    holdNextText = undefined;
+  }
+  expect((await pendingSummary).result).toEqual({ status: "ok" });
+  tab.close();
+  other.close();
+}, 25000);
+
+it("keeps provider failure codes instead of mislabelling them truncated", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-summary-provider", "Summary provider");
+  const socket = await open(path, sessionCookie);
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "error" }];
+  try {
+    await turnFrame(socket, "summary-provider-seed", READ_TURN);
+  } finally {
+    providerScript = [];
+  }
+  // 200 with a stream error chunk is a provider failure, not truncation.
+  providerScript = [{ kind: "error" }];
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "provider",
+    });
+  } finally {
+    providerScript = [];
+  }
+  // HTTP 429 keeps its busy classification through the one SDK retry.
+  providerFailureStatus = 429;
+  providerFailures = 2;
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "provider_busy",
+    });
+  } finally {
+    providerFailures = 0;
+  }
+  // HTTP 404 keeps its privacy classification instead of "truncated".
+  providerFailureStatus = 404;
+  providerFailures = 2;
+  try {
+    expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({
+      status: "error",
+      code: "privacy",
+    });
+  } finally {
+    providerFailures = 0;
+  }
+  expect((await modelRpc(socket, "summarizeFetched")).result).toEqual({ status: "ok" });
+  socket.close();
+}, 30000);
+
+it("saves completed reads when the upstream body read terminates", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-body-read", "Body read ends");
+  const socket = await open(path, sessionCookie);
+  const callsBefore = providerCalls;
+  providerScript = [{ kind: "tools", calls: READ_CALLS }, { kind: "body-error" }];
+  try {
+    const failed = await turnFrame(socket, "body-read-turn", READ_TURN);
+    expect(failed).toHaveProperty("error", true);
+  } finally {
+    providerScript = [];
+  }
+  expect(providerCalls - callsBefore).toBe(2);
+  const saved = (await history(path, sessionCookie)) as { parts: SavedPart[] }[];
+  expect(savedToolParts(saved)).toHaveLength(4);
+  expect(savedToolParts(saved).every((part) => part.state === "output-available")).toBe(true);
+  expect(saved[1].parts.some((part) => part.type === "text" && part.text?.trim())).toBe(false);
+  const surfaceBefore = providerHadTools.length;
+  const summary = await modelRpc(socket, "summarizeFetched");
+  expect(summary.result).toEqual({ status: "ok" });
+  expect(providerHadTools.slice(surfaceBefore)).toEqual([false]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 25000);
+
+it("releases the turn claim after a client stop so the next turn is not busy", async () => {
+  const { sessionCookie, path } = await freshOwnerPath("sess-stop-claim", "Stop claim");
+  const socket = await open(path, sessionCookie);
+  let entered!: () => void;
+  let release!: () => void;
+  const enteredPromise = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const releasePromise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  holdNextText = { entered, release: releasePromise };
+  providerScript = [{ kind: "tools", calls: READ_CALLS }];
+  const stopped = frame(
+    socket,
+    (value) =>
+      value.type === "cf_agent_use_chat_response" &&
+      value.id === "stop-claim-turn" &&
+      !!(value.done || value.error),
+  );
+  try {
+    socket.send(
+      JSON.stringify({
+        type: "cf_agent_use_chat_request",
+        id: "stop-claim-turn",
+        init: {
+          method: "POST",
+          body: JSON.stringify({ messages: READ_TURN, trigger: "submit-message" }),
+        },
+      }),
+    );
+    await enteredPromise;
+    socket.send(JSON.stringify({ type: "cf_agent_chat_request_cancel", id: "stop-claim-turn" }));
+  } finally {
+    release();
+    holdNextText = undefined;
+    providerScript = [];
+  }
+  await stopped;
+  // The next ordinary turn must not be refused as busy by a leaked claim.
+  const saved = (await history(path, sessionCookie)) as {
+    id: string;
+    role: string;
+    parts: SavedPart[];
+  }[];
+  await turn(socket, "stop-claim-next", [
+    ...saved,
+    {
+      id: "stop-claim-next-user",
+      role: "user",
+      parts: [{ type: "text", text: "After the stop" }],
+    },
+  ]);
+  expect(JSON.stringify(await history(path, sessionCookie))).toContain("Native fixture reply.");
+  socket.close();
+}, 25000);
 
 it("keeps the stream and socket through a transient Clerk outage", async () => {
   const { sessionCookie, path } = await freshOwnerPath("sess-native-clerk-outage", "Clerk outage");

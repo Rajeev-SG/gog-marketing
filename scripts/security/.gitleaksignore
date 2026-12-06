@@ -1,8 +1,8 @@
 internal/cmd/controlplane_security_test.go:generic-api-key:12
 internal/hosted/app/e2e/fixture-server.mjs:generic-api-key:15
 internal/hosted/app/src/chat/integration.test.ts:generic-api-key:63
-internal/hosted/app/src/chat/native.test.ts:generic-api-key:82
-internal/hosted/app/src/chat/native.test.ts:generic-api-key:1448
+internal/hosted/app/src/chat/native.test.ts:generic-api-key:92
+internal/hosted/app/src/chat/native.test.ts:generic-api-key:2098
 internal/hosted/app/src/connect.test.ts:generic-api-key:940
 internal/hosted/app/src/control-plane.test.ts:generic-api-key:32
 internal/hosted/app/src/control-plane.test.ts:generic-api-key:597
