@@ -36,7 +36,7 @@ Surface: the hosted chat tool bridge (model-driven), not the external connector.
 
 | Property | properties_get | metadata_get | report |
 |---|---|---|---|
-| rajeev.com main (owned) | pass | pass, truncated by tool | pass, 5 returned / `row_count` 18 |
+| rajeevg.com main (owned) | pass | pass, truncated by tool | pass, 5 returned / `row_count` 18 |
 | Paid Media Decoded (owned) | pass | pass, truncated by tool | pass, 5 returned / `row_count` 8 |
 | singulyr.com (owned) | pass | pass, truncated by tool | pass, 5 returned / `row_count` 6 |
 
@@ -62,7 +62,7 @@ Surface: the existing authenticated `gog-marketing` MCP connector in Codex. Same
 | `analytics_properties_get` on GA4 - Google Merch Shop | pass (`America/Los_Angeles`, USD) |
 | `analytics_report` on GA4 - Google Merch Shop | fail: `runnerStatus 502`, `runnerBodyJson:false`, on both wide and 1-day ranges |
 
-Control: `analytics_report` on the owned rajeev.com main property with the same tool, dates and
+Control: `analytics_report` on the owned rajeevg.com main property with the same tool, dates and
 `max` 5 returned 5 rows and `row_count` 15. The runner therefore works for an owned property,
 and the demo failure is specific to the demo-property path. The external error does not expose
 Google's response, so a demo-property restriction is **not proven**; the observed failure is a
@@ -70,7 +70,7 @@ hosted runner 502 with an empty body.
 
 ### Personal Search Console sites
 
-| Call | rajeev.com | paidmediadecoded.com |
+| Call | rajeevg.com | paidmediadecoded.com |
 |---|---|---|
 | `sites_get` | pass (`siteOwner`) | pass (`siteOwner`) |
 | `query` (2026-11-08 to 2026-12-05, QUERY, max 5) | pass, 5 rows | pass, 5 rows |
