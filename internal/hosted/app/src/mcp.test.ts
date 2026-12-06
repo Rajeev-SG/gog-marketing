@@ -17,13 +17,14 @@ import {
 } from "./credential-crypto.js";
 import worker from "./index.js";
 import type { Env } from "./index.js";
-import { ActionApprovals } from "./mcp-approvals.js";
+import { ActionApprovals, approvalScopedTool } from "./mcp-approvals.js";
 import {
   buildCookieRequest,
   generateTestKey,
   signTestToken,
   type TestKeyPair,
 } from "./test-helpers.js";
+import { EXECUTABLE_TOOLS } from "./tool-permissions.js";
 import type { ToolExecutionRequest, ToolRunner } from "./tool-runner.js";
 
 const RESOURCE = "https://mcp.example.test/mcp";
@@ -1437,6 +1438,18 @@ describe("MCP Streamable HTTP and bearer authority (#65)", () => {
         allowBillable: false,
       },
     ]);
+    const pending = await rpcJson(await rpc(env, "tools/call", params, { token }));
+    expect(pending.error.data.reason).toBe("approval_required");
+    const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+    expect(
+      await new ActionApprovals(fixture.repo).decide({
+        id: approvalId,
+        tenantId: fixture.tenantId,
+        userId: "admin-owner",
+        decision: "approve",
+        now: Date.now(),
+      }),
+    ).toBe("approved");
     const created = await rpcJson(await rpc(env, "tools/call", params, { token }));
     expect(created.result.structuredContent).toEqual({ name: "properties/123/keyEvents/7" });
     expect(requests).toHaveLength(1);
@@ -5663,9 +5676,27 @@ it.each([
       true,
       "{}",
     );
-    if (name === "analytics_metadata_get") {
-      expect((await call()).result.structuredContent.name).toBe("properties/123/metadata");
+    if (!write) {
+      if (name === "analytics_metadata_get") {
+        expect((await call()).result.structuredContent.name).toBe("properties/123/metadata");
+      } else {
+        expect((await call()).result.structuredContent.data_retention.name).toBe(
+          "properties/123/dataRetentionSettings",
+        );
+      }
     } else {
+      const pending = await call();
+      expect(pending.error.data.reason).toBe("approval_required");
+      const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+      expect(
+        await new ActionApprovals(repo).decide({
+          id: approvalId,
+          tenantId: tenant.id,
+          userId: "user_retention_owner",
+          decision: "approve",
+          now: Date.now(),
+        }),
+      ).toBe("approved");
       expect((await call()).result.structuredContent.data_retention.name).toBe(
         "properties/123/dataRetentionSettings",
       );
@@ -5843,3 +5874,327 @@ it.each([
     expect(serialized).not.toContain(REFRESH_TOKEN);
   },
 );
+
+describe("analytics user-level reads stay disabled for agents", () => {
+  it("hides and denies audience, access-report and change-history tools in every mode", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const names = [
+      "analytics_audience-exports_query",
+      "analytics_audience-lists_query",
+      "analytics_change-history",
+      "analytics_access-report_account",
+      "analytics_access-report_property",
+      "analytics_subproperty-filters_create",
+      "analytics_subproperty-filters_update",
+      "analytics_rollup-source-links_create",
+      "analytics_dv360-links_create",
+      "analytics_dv360-links_update",
+      "analytics_dv360-link-proposals_create",
+      "analytics_dv360-link-proposals_approve",
+      "analytics_dv360-link-proposals_cancel",
+      "analytics_searchads-links_create",
+      "analytics_searchads-links_update",
+      "analytics_adsense-links_create",
+      "analytics_firebase-links_create",
+      "analytics_bigquery-links_create",
+      "analytics_bigquery-links_update",
+    ];
+    for (const [user, mode] of [
+      ["user_sensitive_all", "all"],
+      ["user_sensitive_readonly", "read-only"],
+      ["user_sensitive_custom", "custom"],
+    ] as const) {
+      const fixture = await connectWithAccessMode(
+        env,
+        user,
+        mode,
+        [
+          "openid",
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit",
+        ],
+        true,
+      );
+      const repo = new HostedRepository(env.DB as unknown as Database);
+      await repo.upsertResourceGrant(
+        fixture.tenantId,
+        fixture.connectionId,
+        "analytics",
+        "properties/123",
+        "property",
+        "Test property",
+        true,
+        "{}",
+      );
+      await repo.saveToolGrants(
+        fixture.tenantId,
+        fixture.connectionId,
+        names.map((toolName) => ({
+          service: "analytics",
+          toolName,
+          enabled: true,
+          allowDestructive: true,
+          allowBillable: false,
+        })),
+      );
+      const token = await tokenFor(user);
+      const listed = await rpcJson(await rpc(env, "tools/list", undefined, { token }));
+      const listedNames = listed.result.tools.map((tool: { name: string }) => tool.name);
+      for (const name of names) {
+        expect(listedNames).not.toContain(name);
+      }
+
+      const denied = await rpcJson(
+        await rpc(
+          env,
+          "tools/call",
+          {
+            name: "analytics_audience-exports_query",
+            arguments: {
+              property: "properties/123",
+              audience_export: "properties/123/audienceExports/abc",
+            },
+          },
+          { token },
+        ),
+      );
+      expect(denied.error).toBeDefined();
+
+      const partner = await rpcJson(
+        await rpc(
+          env,
+          "tools/call",
+          {
+            name: "analytics_dv360-links_create",
+            arguments: {
+              property: "properties/123",
+              advertiser_id: "987",
+              campaign_data_sharing: "false",
+              cost_data_sharing: "false",
+              ads_personalization: "false",
+            },
+          },
+          { token },
+        ),
+      );
+      expect(partner.error).toBeDefined();
+    }
+    expect(mock.requests).toHaveLength(0);
+  });
+});
+
+describe("analytics settings writes require custom-mode exact approval", () => {
+  it("covers pending, approve, consume and changed arguments for all three writes", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_settings_writes", "custom", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+      "https://www.googleapis.com/auth/analytics.edit",
+    ]);
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "analytics",
+      "properties/123",
+      "property",
+      "Test property",
+      true,
+      "{}",
+    );
+    const tools = [
+      "analytics_attribution_update",
+      "analytics_google-signals_update",
+      "analytics_reporting-identity_update",
+    ];
+    await repo.saveToolGrants(
+      fixture.tenantId,
+      fixture.connectionId,
+      tools.map((toolName) => ({
+        service: "analytics",
+        toolName,
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      })),
+    );
+    const token = await tokenFor("user_settings_writes");
+    const calls = [
+      {
+        name: "analytics_attribution_update",
+        arguments: { property: "properties/123", model: "GOOGLE_PAID_CHANNELS_LAST_CLICK" },
+      },
+      {
+        name: "analytics_google-signals_update",
+        arguments: { property: "properties/123", state: "GOOGLE_SIGNALS_DISABLED" },
+      },
+      {
+        name: "analytics_reporting-identity_update",
+        arguments: { property: "properties/123", identity: "OBSERVED" },
+      },
+    ];
+
+    const approvals = new ActionApprovals(repo);
+    for (const params of calls) {
+      const pending = await rpcJson(await rpc(env, "tools/call", params, { token }));
+      expect(pending.error.data.reason).toBe("approval_required");
+      expect(mock.requests).toHaveLength(calls.indexOf(params));
+      const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+      expect(
+        await approvals.decide({
+          id: approvalId,
+          tenantId: fixture.tenantId,
+          userId: "user_settings_writes",
+          decision: "approve",
+          now: Date.now(),
+        }),
+      ).toBe("approved");
+
+      const approved = await rpcJson(await rpc(env, "tools/call", params, { token }));
+      expect(approved.result).toBeDefined();
+      expect(mock.requests.at(-1)?.nativeTool).toMatchObject({
+        name: params.name,
+        arguments: params.arguments,
+      });
+    }
+
+    const replay = await rpcJson(await rpc(env, "tools/call", calls[0]!, { token }));
+    expect(replay.error.data.reason).toBe("approval_consumed");
+    expect(mock.requests).toHaveLength(calls.length);
+
+    const changed = await rpcJson(
+      await rpc(
+        env,
+        "tools/call",
+        {
+          name: "analytics_attribution_update",
+          arguments: { property: "properties/123", model: "PAID_AND_ORGANIC_CHANNELS_DATA_DRIVEN" },
+        },
+        { token },
+      ),
+    );
+    expect(changed.error.data.reason).toBe("approval_required");
+    expect(mock.requests).toHaveLength(calls.length);
+  });
+});
+
+describe("analytics reviewed mutations are approval-scoped", () => {
+  it("gates every analytics write in the catalogue", () => {
+    const unscoped = EXECUTABLE_TOOLS.filter(
+      (tool) => tool.service === "analytics" && tool.write,
+    ).filter((tool) => !approvalScopedTool(tool.name));
+    expect(unscoped.map((tool) => tool.name)).toEqual([]);
+  });
+
+  it("dispatches account, stream and property writes only after owner approval", async () => {
+    const mock = mockToolRunner();
+    const env = await createEnv({ __testToolRunner: mock.runner });
+    const fixture = await connectWithAccessMode(env, "user_mutation_modes", "custom", [
+      "openid",
+      "https://www.googleapis.com/auth/analytics.readonly",
+      "https://www.googleapis.com/auth/analytics.edit",
+    ]);
+    const repo = new HostedRepository(env.DB as unknown as Database);
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "analytics",
+      "properties/123",
+      "property",
+      "Test property",
+      true,
+      "{}",
+    );
+    await repo.upsertResourceGrant(
+      fixture.tenantId,
+      fixture.connectionId,
+      "analytics",
+      "accounts/987",
+      "account",
+      "Test account",
+      true,
+      "{}",
+    );
+    const tools = [
+      "analytics_account-resources_update",
+      "analytics_event-edit-rules_create",
+      "analytics_calculated-metrics_create",
+    ];
+    await repo.saveToolGrants(
+      fixture.tenantId,
+      fixture.connectionId,
+      tools.map((toolName) => ({
+        service: "analytics",
+        toolName,
+        enabled: true,
+        allowDestructive: false,
+        allowBillable: false,
+      })),
+    );
+    const token = await tokenFor("user_mutation_modes");
+    const calls = [
+      {
+        name: "analytics_account-resources_update",
+        arguments: { account: "accounts/987", display_name: "Renamed" },
+      },
+      {
+        name: "analytics_event-edit-rules_create",
+        arguments: {
+          property: "properties/123",
+          resource_id: "456",
+          display_name: "Clean",
+          event_conditions_json: "[{}]",
+          parameter_mutations_json: "[{}]",
+        },
+      },
+      {
+        name: "analytics_calculated-metrics_create",
+        arguments: {
+          property: "properties/123",
+          calculated_metric_id: "revenue_per_user",
+          display_name: "Revenue per user",
+          formula: "totalRevenue/activeUsers",
+          metric_unit: "CURRENCY",
+        },
+      },
+    ];
+
+    const approvals = new ActionApprovals(repo);
+    for (const params of calls) {
+      const pending = await rpcJson(await rpc(env, "tools/call", params, { token }));
+      expect(pending.error.data.reason).toBe("approval_required");
+      expect(mock.requests).toHaveLength(calls.indexOf(params));
+      const approvalId = pending.error.data.elicitations[0].elicitationId as string;
+      expect(
+        await approvals.decide({
+          id: approvalId,
+          tenantId: fixture.tenantId,
+          userId: "someone_else",
+          decision: "approve",
+          now: Date.now(),
+        }),
+      ).not.toBe("approved");
+      expect(
+        await approvals.decide({
+          id: approvalId,
+          tenantId: fixture.tenantId,
+          userId: "user_mutation_modes",
+          decision: "approve",
+          now: Date.now(),
+        }),
+      ).toBe("approved");
+      const approved = await rpcJson(await rpc(env, "tools/call", params, { token }));
+      expect(approved.result).toBeDefined();
+      expect(mock.requests.at(-1)?.nativeTool).toMatchObject({
+        name: params.name,
+        arguments: params.arguments,
+      });
+    }
+
+    const replay = await rpcJson(await rpc(env, "tools/call", calls[0]!, { token }));
+    expect(replay.error.data.reason).toBe("approval_consumed");
+    expect(mock.requests).toHaveLength(calls.length);
+  });
+});

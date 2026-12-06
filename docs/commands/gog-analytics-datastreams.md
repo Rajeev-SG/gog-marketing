@@ -17,8 +17,11 @@ gog analytics (ga) datastreams (data-streams) <command>
 ## Subcommands
 
 - [gog analytics datastreams create](gog-analytics-datastreams-create.md)
+- [gog analytics datastreams data-redaction](gog-analytics-datastreams-data-redaction.md) - Read GA4 data redaction settings
 - [gog analytics datastreams delete](gog-analytics-datastreams-delete.md)
+- [gog analytics datastreams enhanced-measurement](gog-analytics-datastreams-enhanced-measurement.md) - Read GA4 enhanced measurement settings
 - [gog analytics datastreams get](gog-analytics-datastreams-get.md)
+- [gog analytics datastreams global-site-tag](gog-analytics-datastreams-global-site-tag.md) - Read the GA4 global site tag
 - [gog analytics datastreams list](gog-analytics-datastreams-list.md)
 - [gog analytics datastreams update](gog-analytics-datastreams-update.md)
 

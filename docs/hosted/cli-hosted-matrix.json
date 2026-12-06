@@ -21,27 +21,28 @@
     ],
     "prior_deferred_excluded": true
   },
-  "native_leaf_count": 383,
-  "hosted_tool_count": 324,
-  "total_hosted_catalog_count": 362,
+  "native_leaf_count": 481,
+  "hosted_tool_count": 403,
+  "total_hosted_catalog_count": 441,
   "excluded_hosted_tool_count": 38,
-  "mapped_native_leaf_count": 334,
-  "mapped_hosted_tool_count": 324,
+  "mapped_native_leaf_count": 413,
+  "mapped_hosted_tool_count": 403,
   "classifications": {
     "deferred": 5,
-    "excluded": 2,
+    "excluded": 21,
     "implementation_design_required": 41,
-    "implemented_hosted_unverified": 334,
+    "implemented_hosted_unverified": 413,
     "scope_boundary_blocked": 1
   },
   "by_service": [
     {
       "service": "analytics",
-      "native_leaves": 51,
-      "hosted_tools": 51,
-      "mapped_native_leaves": 51,
+      "native_leaves": 149,
+      "hosted_tools": 130,
+      "mapped_native_leaves": 130,
       "classifications": {
-        "implemented_hosted_unverified": 51
+        "excluded": 19,
+        "implemented_hosted_unverified": 130
       }
     },
     {
@@ -148,6 +149,135 @@
   ],
   "leaves": [
     {
+      "engineering_review": {
+        "command": "analytics access-report account",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "accounts.runAccessReport"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+        "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_reads_extra.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsAccessReportAccountCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "access-report account",
+      "native_command": "gog analytics access-report account",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "engineering_review": {
+        "command": "analytics access-report property",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.runAccessReport"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+        "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_reads_extra.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsAccessReportPropertyCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "access-report property",
+      "native_command": "gog analytics access-report property",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "account-resources get",
+      "native_command": "gog analytics account-resources get",
+      "hosted_tool": "analytics_account-resources_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "account",
+      "resource_argument": "account",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "account-resources list",
+      "native_command": "gog analytics account-resources list",
+      "hosted_tool": "analytics_account-resources_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "account-resources update",
+      "native_command": "gog analytics account-resources update",
+      "hosted_tool": "analytics_account-resources_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "account",
+      "resource_argument": "account",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
       "service": "analytics",
       "command": "accounts",
       "native_command": "gog analytics accounts",
@@ -168,6 +298,422 @@
         "destructive": false
       },
       "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics adsense-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.adSenseLinks.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsAdSenseLinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "adsense-links create",
+      "native_command": "gog analytics adsense-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "adsense-links get",
+      "native_command": "gog analytics adsense-links get",
+      "hosted_tool": "analytics_adsense-links_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "adsense-links list",
+      "native_command": "gog analytics adsense-links list",
+      "hosted_tool": "analytics_adsense-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "annotations create",
+      "native_command": "gog analytics annotations create",
+      "hosted_tool": "analytics_annotations_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "annotations get",
+      "native_command": "gog analytics annotations get",
+      "hosted_tool": "analytics_annotations_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "annotations list",
+      "native_command": "gog analytics annotations list",
+      "hosted_tool": "analytics_annotations_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "annotations update",
+      "native_command": "gog analytics annotations update",
+      "hosted_tool": "analytics_annotations_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "attribution get",
+      "native_command": "gog analytics attribution get",
+      "hosted_tool": "analytics_attribution_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "attribution update",
+      "native_command": "gog analytics attribution update",
+      "hosted_tool": "analytics_attribution_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audience-exports create",
+      "native_command": "gog analytics audience-exports create",
+      "hosted_tool": "analytics_audience-exports_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audience-exports get",
+      "native_command": "gog analytics audience-exports get",
+      "hosted_tool": "analytics_audience-exports_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audience-exports list",
+      "native_command": "gog analytics audience-exports list",
+      "hosted_tool": "analytics_audience-exports_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics audience-exports query",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.audienceExports.query"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+        "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+        "native_handler": {
+          "file": "internal/cmd/analytics_audience_exports.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsAudienceExportsQueryCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "audience-exports query",
+      "native_command": "gog analytics audience-exports query",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "audience-lists create",
+      "native_command": "gog analytics audience-lists create",
+      "hosted_tool": "analytics_audience-lists_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audience-lists get",
+      "native_command": "gog analytics audience-lists get",
+      "hosted_tool": "analytics_audience-lists_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "audience-lists list",
+      "native_command": "gog analytics audience-lists list",
+      "hosted_tool": "analytics_audience-lists_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics audience-lists query",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.audienceLists.query"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+        "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+        "native_handler": {
+          "file": "internal/cmd/analytics_data_alpha.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsAudienceListsQueryCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "audience-lists query",
+      "native_command": "gog analytics audience-lists query",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker."
     },
     {
       "service": "analytics",
@@ -333,6 +879,35 @@
       "binding_evidence": "runner binding metadata"
     },
     {
+      "engineering_review": {
+        "command": "analytics bigquery-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.bigQueryLinks.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsBigQueryLinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "bigquery-links create",
+      "native_command": "gog analytics bigquery-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
       "service": "analytics",
       "command": "bigquery-links get",
       "native_command": "gog analytics bigquery-links get",
@@ -374,6 +949,182 @@
         ],
         "http_methods": [
           "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics bigquery-links update",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.bigQueryLinks.patch"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsBigQueryLinksUpdateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "bigquery-links update",
+      "native_command": "gog analytics bigquery-links update",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "calculated-metrics create",
+      "native_command": "gog analytics calculated-metrics create",
+      "hosted_tool": "analytics_calculated-metrics_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "calculated-metrics get",
+      "native_command": "gog analytics calculated-metrics get",
+      "hosted_tool": "analytics_calculated-metrics_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "calculated-metrics list",
+      "native_command": "gog analytics calculated-metrics list",
+      "hosted_tool": "analytics_calculated-metrics_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "calculated-metrics update",
+      "native_command": "gog analytics calculated-metrics update",
+      "hosted_tool": "analytics_calculated-metrics_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics change-history",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "accounts.searchChangeHistoryEvents"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+        "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_reads_extra.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsChangeHistoryCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "change-history",
+      "native_command": "gog analytics change-history",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "channel-groups create",
+      "native_command": "gog analytics channel-groups create",
+      "hosted_tool": "analytics_channel-groups_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -430,6 +1181,29 @@
     },
     {
       "service": "analytics",
+      "command": "channel-groups update",
+      "native_command": "gog analytics channel-groups update",
+      "hosted_tool": "analytics_channel-groups_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "compatibility",
       "native_command": "gog analytics compatibility",
       "hosted_tool": "analytics_compatibility",
@@ -445,6 +1219,100 @@
         ],
         "http_methods": [
           "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "conversion-events create",
+      "native_command": "gog analytics conversion-events create",
+      "hosted_tool": "analytics_conversion-events_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "conversion-events get",
+      "native_command": "gog analytics conversion-events get",
+      "hosted_tool": "analytics_conversion-events_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "conversion-events list",
+      "native_command": "gog analytics conversion-events list",
+      "hosted_tool": "analytics_conversion-events_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "conversion-events update",
+      "native_command": "gog analytics conversion-events update",
+      "hosted_tool": "analytics_conversion-events_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -687,6 +1555,30 @@
     },
     {
       "service": "analytics",
+      "command": "data-sharing get",
+      "native_command": "gog analytics data-sharing get",
+      "hosted_tool": "analytics_data-sharing_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "account",
+      "resource_argument": "account",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "datastreams create",
       "native_command": "gog analytics datastreams create",
       "hosted_tool": "analytics_datastreams_create",
@@ -702,6 +1594,53 @@
         ],
         "http_methods": [
           "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "datastreams data-redaction get",
+      "native_command": "gog analytics datastreams data-redaction get",
+      "hosted_tool": "analytics_datastreams_data-redaction_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "datastreams data-redaction update",
+      "native_command": "gog analytics datastreams data-redaction update",
+      "hosted_tool": "analytics_datastreams_data-redaction_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -733,9 +1672,80 @@
     },
     {
       "service": "analytics",
+      "command": "datastreams enhanced-measurement get",
+      "native_command": "gog analytics datastreams enhanced-measurement get",
+      "hosted_tool": "analytics_datastreams_enhanced-measurement_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "datastreams enhanced-measurement update",
+      "native_command": "gog analytics datastreams enhanced-measurement update",
+      "hosted_tool": "analytics_datastreams_enhanced-measurement_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "datastreams get",
       "native_command": "gog analytics datastreams get",
       "hosted_tool": "analytics_datastreams_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "datastreams global-site-tag get",
+      "native_command": "gog analytics datastreams global-site-tag get",
+      "hosted_tool": "analytics_datastreams_global-site-tag_get",
       "status": "implemented_hosted_unverified",
       "implementation_state": "executable_fixed_schema_live_evidence_separate",
       "live_verified": false,
@@ -803,6 +1813,387 @@
       "binding_evidence": "runner binding metadata"
     },
     {
+      "engineering_review": {
+        "command": "analytics dv360-link-proposals approve",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.displayVideo360AdvertiserLinkProposals.approve"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsDV360ProposalsApproveCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "dv360-link-proposals approve",
+      "native_command": "gog analytics dv360-link-proposals approve",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "engineering_review": {
+        "command": "analytics dv360-link-proposals cancel",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.displayVideo360AdvertiserLinkProposals.cancel"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsDV360ProposalsCancelCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "dv360-link-proposals cancel",
+      "native_command": "gog analytics dv360-link-proposals cancel",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "engineering_review": {
+        "command": "analytics dv360-link-proposals create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.displayVideo360AdvertiserLinkProposals.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsDV360ProposalsCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "dv360-link-proposals create",
+      "native_command": "gog analytics dv360-link-proposals create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "dv360-link-proposals get",
+      "native_command": "gog analytics dv360-link-proposals get",
+      "hosted_tool": "analytics_dv360-link-proposals_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "dv360-link-proposals list",
+      "native_command": "gog analytics dv360-link-proposals list",
+      "hosted_tool": "analytics_dv360-link-proposals_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics dv360-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.displayVideo360AdvertiserLinks.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsDV360LinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "dv360-links create",
+      "native_command": "gog analytics dv360-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "dv360-links get",
+      "native_command": "gog analytics dv360-links get",
+      "hosted_tool": "analytics_dv360-links_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "dv360-links list",
+      "native_command": "gog analytics dv360-links list",
+      "hosted_tool": "analytics_dv360-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics dv360-links update",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.displayVideo360AdvertiserLinks.patch"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsDV360LinksUpdateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "dv360-links update",
+      "native_command": "gog analytics dv360-links update",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "event-edit-rules create",
+      "native_command": "gog analytics event-edit-rules create",
+      "hosted_tool": "analytics_event-edit-rules_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-edit-rules get",
+      "native_command": "gog analytics event-edit-rules get",
+      "hosted_tool": "analytics_event-edit-rules_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-edit-rules list",
+      "native_command": "gog analytics event-edit-rules list",
+      "hosted_tool": "analytics_event-edit-rules_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-edit-rules reorder",
+      "native_command": "gog analytics event-edit-rules reorder",
+      "hosted_tool": "analytics_event-edit-rules_reorder",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-edit-rules update",
+      "native_command": "gog analytics event-edit-rules update",
+      "hosted_tool": "analytics_event-edit-rules_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "event-rules create",
+      "native_command": "gog analytics event-rules create",
+      "hosted_tool": "analytics_event-rules_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
       "service": "analytics",
       "command": "event-rules get",
       "native_command": "gog analytics event-rules get",
@@ -852,6 +2243,176 @@
     },
     {
       "service": "analytics",
+      "command": "event-rules update",
+      "native_command": "gog analytics event-rules update",
+      "hosted_tool": "analytics_event-rules_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "expanded-datasets create",
+      "native_command": "gog analytics expanded-datasets create",
+      "hosted_tool": "analytics_expanded-datasets_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "expanded-datasets get",
+      "native_command": "gog analytics expanded-datasets get",
+      "hosted_tool": "analytics_expanded-datasets_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "expanded-datasets list",
+      "native_command": "gog analytics expanded-datasets list",
+      "hosted_tool": "analytics_expanded-datasets_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "expanded-datasets update",
+      "native_command": "gog analytics expanded-datasets update",
+      "hosted_tool": "analytics_expanded-datasets_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics firebase-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.firebaseLinks.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsFirebaseLinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "firebase-links create",
+      "native_command": "gog analytics firebase-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "firebase-links list",
+      "native_command": "gog analytics firebase-links list",
+      "hosted_tool": "analytics_firebase-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "funnel",
       "native_command": "gog analytics funnel",
       "hosted_tool": "analytics_funnel",
@@ -867,6 +2428,53 @@
         ],
         "http_methods": [
           "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "google-signals get",
+      "native_command": "gog analytics google-signals get",
+      "hosted_tool": "analytics_google-signals_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "google-signals update",
+      "native_command": "gog analytics google-signals update",
+      "hosted_tool": "analytics_google-signals_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -1109,6 +2717,100 @@
     },
     {
       "service": "analytics",
+      "command": "measurement-protocol-secrets create",
+      "native_command": "gog analytics measurement-protocol-secrets create",
+      "hosted_tool": "analytics_measurement-protocol-secrets_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "measurement-protocol-secrets get",
+      "native_command": "gog analytics measurement-protocol-secrets get",
+      "hosted_tool": "analytics_measurement-protocol-secrets_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "measurement-protocol-secrets list",
+      "native_command": "gog analytics measurement-protocol-secrets list",
+      "hosted_tool": "analytics_measurement-protocol-secrets_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "measurement-protocol-secrets update",
+      "native_command": "gog analytics measurement-protocol-secrets update",
+      "hosted_tool": "analytics_measurement-protocol-secrets_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "metadata get",
       "native_command": "gog analytics metadata get",
       "hosted_tool": "analytics_metadata_get",
@@ -1247,6 +2949,29 @@
     },
     {
       "service": "analytics",
+      "command": "quotas get",
+      "native_command": "gog analytics quotas get",
+      "hosted_tool": "analytics_quotas_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
       "command": "realtime",
       "native_command": "gog analytics realtime",
       "hosted_tool": "analytics_realtime",
@@ -1262,6 +2987,75 @@
         ],
         "http_methods": [
           "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "recurring-audience-lists create",
+      "native_command": "gog analytics recurring-audience-lists create",
+      "hosted_tool": "analytics_recurring-audience-lists_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "recurring-audience-lists get",
+      "native_command": "gog analytics recurring-audience-lists get",
+      "hosted_tool": "analytics_recurring-audience-lists_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "recurring-audience-lists list",
+      "native_command": "gog analytics recurring-audience-lists list",
+      "hosted_tool": "analytics_recurring-audience-lists_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
         ],
         "http_methods_known": true,
         "destructive": false
@@ -1288,6 +3082,145 @@
         "destructive": false
       },
       "binding_evidence": "runner binding metadata; HTTP method unknown because binding omits static methods"
+    },
+    {
+      "service": "analytics",
+      "command": "report-tasks create",
+      "native_command": "gog analytics report-tasks create",
+      "hosted_tool": "analytics_report-tasks_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "report-tasks get",
+      "native_command": "gog analytics report-tasks get",
+      "hosted_tool": "analytics_report-tasks_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "report-tasks list",
+      "native_command": "gog analytics report-tasks list",
+      "hosted_tool": "analytics_report-tasks_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "report-tasks query",
+      "native_command": "gog analytics report-tasks query",
+      "hosted_tool": "analytics_report-tasks_query",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "reporting-identity get",
+      "native_command": "gog analytics reporting-identity get",
+      "hosted_tool": "analytics_reporting-identity_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "reporting-identity update",
+      "native_command": "gog analytics reporting-identity update",
+      "hosted_tool": "analytics_reporting-identity_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
     },
     {
       "service": "analytics",
@@ -1333,6 +3266,484 @@
         ],
         "http_methods_known": true,
         "destructive": true
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics rollup-source-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.rollupPropertySourceLinks.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+        "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_config_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsRollupSourceLinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "rollup-source-links create",
+      "native_command": "gog analytics rollup-source-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "rollup-source-links get",
+      "native_command": "gog analytics rollup-source-links get",
+      "hosted_tool": "analytics_rollup-source-links_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "rollup-source-links list",
+      "native_command": "gog analytics rollup-source-links list",
+      "hosted_tool": "analytics_rollup-source-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics searchads-links create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.searchAds360Links.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsSearchAdsLinksCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "searchads-links create",
+      "native_command": "gog analytics searchads-links create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "searchads-links get",
+      "native_command": "gog analytics searchads-links get",
+      "hosted_tool": "analytics_searchads-links_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "searchads-links list",
+      "native_command": "gog analytics searchads-links list",
+      "hosted_tool": "analytics_searchads-links_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics searchads-links update",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.searchAds360Links.patch"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+        "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_cross_party_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsSearchAdsLinksUpdateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "searchads-links update",
+      "native_command": "gog analytics searchads-links update",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "skadnetwork-schema create",
+      "native_command": "gog analytics skadnetwork-schema create",
+      "hosted_tool": "analytics_skadnetwork-schema_create",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "POST"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "skadnetwork-schema get",
+      "native_command": "gog analytics skadnetwork-schema get",
+      "hosted_tool": "analytics_skadnetwork-schema_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "skadnetwork-schema list",
+      "native_command": "gog analytics skadnetwork-schema list",
+      "hosted_tool": "analytics_skadnetwork-schema_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "skadnetwork-schema update",
+      "native_command": "gog analytics skadnetwork-schema update",
+      "hosted_tool": "analytics_skadnetwork-schema_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics subproperty-filters create",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.subpropertyEventFilters.create"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+        "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_rule_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsSubpropertyFiltersCreateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "subproperty-filters create",
+      "native_command": "gog analytics subproperty-filters create",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "subproperty-filters get",
+      "native_command": "gog analytics subproperty-filters get",
+      "hosted_tool": "analytics_subproperty-filters_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "subproperty-filters list",
+      "native_command": "gog analytics subproperty-filters list",
+      "hosted_tool": "analytics_subproperty-filters_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "engineering_review": {
+        "command": "analytics subproperty-filters update",
+        "scope_boundary": "within_current_allowlist",
+        "paid_assessment": "not_required_for_approved_scope_variant",
+        "hostability": "owner_excluded",
+        "google_methods": [
+          "properties.subpropertyEventFilters.patch"
+        ],
+        "scopes": [
+          "https://www.googleapis.com/auth/analytics.edit"
+        ],
+        "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+        "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+        "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+        "native_handler": {
+          "file": "internal/cmd/analytics_admin_rule_writes.go",
+          "line_at_review": 1,
+          "receiver": "AnalyticsSubpropertyFiltersUpdateCmd"
+        }
+      },
+      "service": "analytics",
+      "command": "subproperty-filters update",
+      "native_command": "gog analytics subproperty-filters update",
+      "hosted_tool": null,
+      "status": "excluded",
+      "live_verified": false,
+      "classification_reason": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker."
+    },
+    {
+      "service": "analytics",
+      "command": "subproperty-sync get",
+      "native_command": "gog analytics subproperty-sync get",
+      "hosted_tool": "analytics_subproperty-sync_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "subproperty-sync list",
+      "native_command": "gog analytics subproperty-sync list",
+      "hosted_tool": "analytics_subproperty-sync_list",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "subproperty-sync update",
+      "native_command": "gog analytics subproperty-sync update",
+      "hosted_tool": "analytics_subproperty-sync_update",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit"
+        ],
+        "http_methods": [
+          "PATCH"
+        ],
+        "http_methods_known": true,
+        "destructive": false
+      },
+      "binding_evidence": "runner binding metadata"
+    },
+    {
+      "service": "analytics",
+      "command": "user-data-settings get",
+      "native_command": "gog analytics user-data-settings get",
+      "hosted_tool": "analytics_user-data-settings_get",
+      "status": "implemented_hosted_unverified",
+      "implementation_state": "executable_fixed_schema_live_evidence_separate",
+      "live_verified": false,
+      "classification_reason": "exact canonical hosted tool invokes this native handler path",
+      "resource_model": "property",
+      "resource_argument": "property",
+      "policy_binding": {
+        "accepted_scopes": [
+          "analytics.edit",
+          "analytics.readonly"
+        ],
+        "http_methods": [
+          "GET"
+        ],
+        "http_methods_known": true,
+        "destructive": false
       },
       "binding_evidence": "runner binding metadata"
     },

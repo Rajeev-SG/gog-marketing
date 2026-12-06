@@ -18,7 +18,7 @@ func TestCapabilityReviewCoversActualRemainingNativeCommands(t *testing.T) {
 	if err := json.Unmarshal(capabilityReviewJSON, &document); err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 1 || len(document.Entries) != 164 || document.ReviewedSourceSHA == "" {
+	if document.SchemaVersion != 1 || len(document.Entries) != 183 || document.ReviewedSourceSHA == "" {
 		t.Fatal("missing reviewed snapshot metadata")
 	}
 	seen := map[string]bool{}

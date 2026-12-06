@@ -60,7 +60,36 @@ Generated from `gog schema --json`.
       - [`gog adsense urlchannels (urlchannel) get (info,show) <name>`](commands/gog-adsense-urlchannels-get.md) - Get a specific URL channel
       - [`gog adsense urlchannels (urlchannel) list (ls) <adclient> [flags]`](commands/gog-adsense-urlchannels-list.md) - List URL channels for an ad client
   - [`gog analytics (ga) <command> [flags]`](commands/gog-analytics.md) - Google Analytics
+    - [`gog analytics (ga) access-report <command>`](commands/gog-analytics-access-report.md) - Read GA4 data-access reports
+      - [`gog analytics (ga) access-report account --dimensions=STRING --user-level <account> [flags]`](commands/gog-analytics-access-report-account.md) - Account-level access report
+      - [`gog analytics (ga) access-report property --dimensions=STRING --user-level <property> [flags]`](commands/gog-analytics-access-report-property.md) - Property-level access report
+    - [`gog analytics (ga) account-resources <command>`](commands/gog-analytics-account-resources.md) - Read full GA4 account resources
+      - [`gog analytics (ga) account-resources get (info,show) <account>`](commands/gog-analytics-account-resources-get.md)
+      - [`gog analytics (ga) account-resources list (ls) [flags]`](commands/gog-analytics-account-resources-list.md)
+      - [`gog analytics (ga) account-resources update --display-name=STRING <account>`](commands/gog-analytics-account-resources-update.md)
     - [`gog analytics (ga) accounts (list,ls) [flags]`](commands/gog-analytics-accounts.md) - List GA4 account summaries
+    - [`gog analytics (ga) adsense-links <command>`](commands/gog-analytics-adsense-links.md) - Read GA4 AdSense links
+      - [`gog analytics (ga) adsense-links create --ad-client-code=STRING <property>`](commands/gog-analytics-adsense-links-create.md)
+      - [`gog analytics (ga) adsense-links get (info,show) <resource>`](commands/gog-analytics-adsense-links-get.md)
+      - [`gog analytics (ga) adsense-links list (ls) <property> [flags]`](commands/gog-analytics-adsense-links-list.md)
+    - [`gog analytics (ga) annotations <command>`](commands/gog-analytics-annotations.md) - Read GA4 reporting data annotations
+      - [`gog analytics (ga) annotations create --title=STRING --annotation-color=STRING <property> [flags]`](commands/gog-analytics-annotations-create.md)
+      - [`gog analytics (ga) annotations get (info,show) <resource>`](commands/gog-analytics-annotations-get.md)
+      - [`gog analytics (ga) annotations list (ls) <property> [flags]`](commands/gog-analytics-annotations-list.md)
+      - [`gog analytics (ga) annotations update <annotation> [flags]`](commands/gog-analytics-annotations-update.md)
+    - [`gog analytics (ga) attribution <command>`](commands/gog-analytics-attribution.md) - Read GA4 attribution settings
+      - [`gog analytics (ga) attribution get (info,show) <property>`](commands/gog-analytics-attribution-get.md)
+      - [`gog analytics (ga) attribution update <property> [flags]`](commands/gog-analytics-attribution-update.md)
+    - [`gog analytics (ga) audience-exports <command>`](commands/gog-analytics-audience-exports.md) - GA4 audience exports (Analytics Data API)
+      - [`gog analytics (ga) audience-exports create --audience=STRING --dimensions=STRING <property>`](commands/gog-analytics-audience-exports-create.md)
+      - [`gog analytics (ga) audience-exports get (info,show) <audience-export>`](commands/gog-analytics-audience-exports-get.md)
+      - [`gog analytics (ga) audience-exports list (ls) <property> [flags]`](commands/gog-analytics-audience-exports-list.md)
+      - [`gog analytics (ga) audience-exports query --user-level <audience-export> [flags]`](commands/gog-analytics-audience-exports-query.md)
+    - [`gog analytics (ga) audience-lists <command>`](commands/gog-analytics-audience-lists.md) - GA4 audience lists (Data API alpha)
+      - [`gog analytics (ga) audience-lists create --audience=STRING --dimensions=STRING <property>`](commands/gog-analytics-audience-lists-create.md)
+      - [`gog analytics (ga) audience-lists get (info,show) <audience-list>`](commands/gog-analytics-audience-lists-get.md)
+      - [`gog analytics (ga) audience-lists list (ls) <property> [flags]`](commands/gog-analytics-audience-lists-list.md)
+      - [`gog analytics (ga) audience-lists query --user-level <audience-list> [flags]`](commands/gog-analytics-audience-lists-query.md)
     - [`gog analytics (ga) audiences <command>`](commands/gog-analytics-audiences.md) - GA4 audience definitions
       - [`gog analytics (ga) audiences archive <audience>`](commands/gog-analytics-audiences-archive.md)
       - [`gog analytics (ga) audiences create <property> [flags]`](commands/gog-analytics-audiences-create.md)
@@ -70,12 +99,27 @@ Generated from `gog schema --json`.
     - [`gog analytics (ga) batch (batch-reports) --requests-json=STRING <property> [flags]`](commands/gog-analytics-batch.md) - Run up to five GA4 reports in one batch
     - [`gog analytics (ga) batch-pivot (batch-pivot-reports) --requests-json=STRING <property> [flags]`](commands/gog-analytics-batch-pivot.md) - Run up to five GA4 pivot reports in one batch
     - [`gog analytics (ga) bigquery-links <command>`](commands/gog-analytics-bigquery-links.md) - Read GA4 BigQuery links
+      - [`gog analytics (ga) bigquery-links create --partner-project=STRING --dataset-location=STRING <property> [flags]`](commands/gog-analytics-bigquery-links-create.md)
       - [`gog analytics (ga) bigquery-links get (info,show) <bigquery-link>`](commands/gog-analytics-bigquery-links-get.md)
       - [`gog analytics (ga) bigquery-links list (ls) <property> [flags]`](commands/gog-analytics-bigquery-links-list.md)
+      - [`gog analytics (ga) bigquery-links update <bigquery-link> [flags]`](commands/gog-analytics-bigquery-links-update.md)
+    - [`gog analytics (ga) calculated-metrics <command>`](commands/gog-analytics-calculated-metrics.md) - Read GA4 calculated metrics
+      - [`gog analytics (ga) calculated-metrics create --calculated-metric-id=STRING --display-name=STRING --formula=STRING --metric-unit=STRING <property> [flags]`](commands/gog-analytics-calculated-metrics-create.md)
+      - [`gog analytics (ga) calculated-metrics get (info,show) <resource>`](commands/gog-analytics-calculated-metrics-get.md)
+      - [`gog analytics (ga) calculated-metrics list (ls) <property> [flags]`](commands/gog-analytics-calculated-metrics-list.md)
+      - [`gog analytics (ga) calculated-metrics update <calculated-metric> [flags]`](commands/gog-analytics-calculated-metrics-update.md)
+    - [`gog analytics (ga) change-history --user-level <account> [flags]`](commands/gog-analytics-change-history.md) - Read GA4 account change history
     - [`gog analytics (ga) channel-groups <command>`](commands/gog-analytics-channel-groups.md) - Read GA4 channel group definitions
+      - [`gog analytics (ga) channel-groups create --display-name=STRING --grouping-rule-json=STRING <property> [flags]`](commands/gog-analytics-channel-groups-create.md)
       - [`gog analytics (ga) channel-groups get (info,show) <channel-group>`](commands/gog-analytics-channel-groups-get.md)
       - [`gog analytics (ga) channel-groups list (ls) <property> [flags]`](commands/gog-analytics-channel-groups-list.md)
+      - [`gog analytics (ga) channel-groups update <channel-group> [flags]`](commands/gog-analytics-channel-groups-update.md)
     - [`gog analytics (ga) compatibility (check-compatibility) <property> [flags]`](commands/gog-analytics-compatibility.md) - Check GA4 dimension and metric compatibility
+    - [`gog analytics (ga) conversion-events <command>`](commands/gog-analytics-conversion-events.md) - Read GA4 conversion events
+      - [`gog analytics (ga) conversion-events create --event-name=STRING <property> [flags]`](commands/gog-analytics-conversion-events-create.md)
+      - [`gog analytics (ga) conversion-events get (info,show) <resource>`](commands/gog-analytics-conversion-events-get.md)
+      - [`gog analytics (ga) conversion-events list (ls) <property> [flags]`](commands/gog-analytics-conversion-events-list.md)
+      - [`gog analytics (ga) conversion-events update --counting-method=STRING <conversion-event>`](commands/gog-analytics-conversion-events-update.md)
     - [`gog analytics (ga) custom-dimensions <command>`](commands/gog-analytics-custom-dimensions.md) - GA4 custom dimensions
       - [`gog analytics (ga) custom-dimensions archive <custom-dimension>`](commands/gog-analytics-custom-dimensions-archive.md)
       - [`gog analytics (ga) custom-dimensions create <property> [flags]`](commands/gog-analytics-custom-dimensions-create.md)
@@ -88,16 +132,56 @@ Generated from `gog schema --json`.
       - [`gog analytics (ga) custom-metrics get (info,show) <custom-metric>`](commands/gog-analytics-custom-metrics-get.md)
       - [`gog analytics (ga) custom-metrics list (ls) <property> [flags]`](commands/gog-analytics-custom-metrics-list.md)
       - [`gog analytics (ga) custom-metrics update <custom-metric> [flags]`](commands/gog-analytics-custom-metrics-update.md)
+    - [`gog analytics (ga) data-sharing <command>`](commands/gog-analytics-data-sharing.md) - Read GA4 account data-sharing settings
+      - [`gog analytics (ga) data-sharing get (info,show) <account>`](commands/gog-analytics-data-sharing-get.md)
     - [`gog analytics (ga) datastreams (data-streams) <command>`](commands/gog-analytics-datastreams.md) - GA4 data streams
       - [`gog analytics (ga) datastreams (data-streams) create <property> [flags]`](commands/gog-analytics-datastreams-create.md)
+      - [`gog analytics (ga) datastreams (data-streams) data-redaction <command>`](commands/gog-analytics-datastreams-data-redaction.md) - Read GA4 data redaction settings
+        - [`gog analytics (ga) datastreams (data-streams) data-redaction get (info,show) <data-stream>`](commands/gog-analytics-datastreams-data-redaction-get.md)
+        - [`gog analytics (ga) datastreams (data-streams) data-redaction update <data-stream> [flags]`](commands/gog-analytics-datastreams-data-redaction-update.md)
       - [`gog analytics (ga) datastreams (data-streams) delete (rm,remove) <datastream>`](commands/gog-analytics-datastreams-delete.md)
+      - [`gog analytics (ga) datastreams (data-streams) enhanced-measurement <command>`](commands/gog-analytics-datastreams-enhanced-measurement.md) - Read GA4 enhanced measurement settings
+        - [`gog analytics (ga) datastreams (data-streams) enhanced-measurement get (info,show) <data-stream>`](commands/gog-analytics-datastreams-enhanced-measurement-get.md)
+        - [`gog analytics (ga) datastreams (data-streams) enhanced-measurement update <data-stream> [flags]`](commands/gog-analytics-datastreams-enhanced-measurement-update.md)
       - [`gog analytics (ga) datastreams (data-streams) get (info,show) <datastream>`](commands/gog-analytics-datastreams-get.md)
+      - [`gog analytics (ga) datastreams (data-streams) global-site-tag <command>`](commands/gog-analytics-datastreams-global-site-tag.md) - Read the GA4 global site tag
+        - [`gog analytics (ga) datastreams (data-streams) global-site-tag get (info,show) <data-stream>`](commands/gog-analytics-datastreams-global-site-tag-get.md)
       - [`gog analytics (ga) datastreams (data-streams) list (ls) <property> [flags]`](commands/gog-analytics-datastreams-list.md)
       - [`gog analytics (ga) datastreams (data-streams) update <datastream> [flags]`](commands/gog-analytics-datastreams-update.md)
+    - [`gog analytics (ga) dv360-link-proposals <command>`](commands/gog-analytics-dv360-link-proposals.md) - Read GA4 Display & Video 360 link proposals
+      - [`gog analytics (ga) dv360-link-proposals approve <proposal>`](commands/gog-analytics-dv360-link-proposals-approve.md)
+      - [`gog analytics (ga) dv360-link-proposals cancel <proposal>`](commands/gog-analytics-dv360-link-proposals-cancel.md)
+      - [`gog analytics (ga) dv360-link-proposals create --advertiser-id=STRING --validation-email=STRING --campaign-data-sharing=STRING --cost-data-sharing=STRING --ads-personalization=STRING <property>`](commands/gog-analytics-dv360-link-proposals-create.md)
+      - [`gog analytics (ga) dv360-link-proposals get (info,show) <resource>`](commands/gog-analytics-dv360-link-proposals-get.md)
+      - [`gog analytics (ga) dv360-link-proposals list (ls) <property> [flags]`](commands/gog-analytics-dv360-link-proposals-list.md)
+    - [`gog analytics (ga) dv360-links <command>`](commands/gog-analytics-dv360-links.md) - Read GA4 Display & Video 360 advertiser links
+      - [`gog analytics (ga) dv360-links create --advertiser-id=STRING --campaign-data-sharing=STRING --cost-data-sharing=STRING --ads-personalization=STRING <property>`](commands/gog-analytics-dv360-links-create.md)
+      - [`gog analytics (ga) dv360-links get (info,show) <resource>`](commands/gog-analytics-dv360-links-get.md)
+      - [`gog analytics (ga) dv360-links list (ls) <property> [flags]`](commands/gog-analytics-dv360-links-list.md)
+      - [`gog analytics (ga) dv360-links update --ads-personalization=STRING <dv360-link>`](commands/gog-analytics-dv360-links-update.md)
+    - [`gog analytics (ga) event-edit-rules <command>`](commands/gog-analytics-event-edit-rules.md) - Read GA4 event edit rules
+      - [`gog analytics (ga) event-edit-rules create --display-name=STRING --event-conditions-json=STRING --parameter-mutations-json=STRING <data-stream>`](commands/gog-analytics-event-edit-rules-create.md)
+      - [`gog analytics (ga) event-edit-rules get (info,show) <data-stream> <resource-id>`](commands/gog-analytics-event-edit-rules-get.md)
+      - [`gog analytics (ga) event-edit-rules list (ls) <data-stream> [flags]`](commands/gog-analytics-event-edit-rules-list.md)
+      - [`gog analytics (ga) event-edit-rules reorder --rule-ids=STRING <data-stream>`](commands/gog-analytics-event-edit-rules-reorder.md)
+      - [`gog analytics (ga) event-edit-rules update <data-stream> <event-rule> [flags]`](commands/gog-analytics-event-edit-rules-update.md)
     - [`gog analytics (ga) event-rules <command>`](commands/gog-analytics-event-rules.md) - Read GA4 event creation rules
+      - [`gog analytics (ga) event-rules create --destination-event=STRING --event-conditions-json=STRING <data-stream> [flags]`](commands/gog-analytics-event-rules-create.md)
       - [`gog analytics (ga) event-rules get (info,show) <datastream> <event-rule>`](commands/gog-analytics-event-rules-get.md)
       - [`gog analytics (ga) event-rules list (ls) <datastream> [flags]`](commands/gog-analytics-event-rules-list.md)
+      - [`gog analytics (ga) event-rules update <data-stream> <event-rule> [flags]`](commands/gog-analytics-event-rules-update.md)
+    - [`gog analytics (ga) expanded-datasets <command>`](commands/gog-analytics-expanded-datasets.md) - Read GA4 expanded data sets
+      - [`gog analytics (ga) expanded-datasets create --display-name=STRING --dimensions=STRING --metrics=STRING <property> [flags]`](commands/gog-analytics-expanded-datasets-create.md)
+      - [`gog analytics (ga) expanded-datasets get (info,show) <resource>`](commands/gog-analytics-expanded-datasets-get.md)
+      - [`gog analytics (ga) expanded-datasets list (ls) <property> [flags]`](commands/gog-analytics-expanded-datasets-list.md)
+      - [`gog analytics (ga) expanded-datasets update <expanded-data-set> [flags]`](commands/gog-analytics-expanded-datasets-update.md)
+    - [`gog analytics (ga) firebase-links <command>`](commands/gog-analytics-firebase-links.md) - Read GA4 Firebase links
+      - [`gog analytics (ga) firebase-links create --partner-project=STRING <property>`](commands/gog-analytics-firebase-links-create.md)
+      - [`gog analytics (ga) firebase-links list (ls) <property> [flags]`](commands/gog-analytics-firebase-links-list.md)
     - [`gog analytics (ga) funnel (funnel-report) --funnel-json=STRING <property> [flags]`](commands/gog-analytics-funnel.md) - Run a GA4 alpha funnel report
+    - [`gog analytics (ga) google-signals <command>`](commands/gog-analytics-google-signals.md) - Read GA4 Google Signals settings
+      - [`gog analytics (ga) google-signals get (info,show) <property>`](commands/gog-analytics-google-signals-get.md)
+      - [`gog analytics (ga) google-signals update --state=STRING <property>`](commands/gog-analytics-google-signals-update.md)
     - [`gog analytics (ga) googleads-links (google-ads-links) <command>`](commands/gog-analytics-googleads-links.md) - GA4 Google Ads links
       - [`gog analytics (ga) googleads-links (google-ads-links) create <property> [flags]`](commands/gog-analytics-googleads-links-create.md)
       - [`gog analytics (ga) googleads-links (google-ads-links) delete (rm,remove) <googleads-link>`](commands/gog-analytics-googleads-links-delete.md)
@@ -110,6 +194,11 @@ Generated from `gog schema --json`.
       - [`gog analytics (ga) keyevents (key-events) get (info,show) <keyevent>`](commands/gog-analytics-keyevents-get.md)
       - [`gog analytics (ga) keyevents (key-events) list (ls) <property> [flags]`](commands/gog-analytics-keyevents-list.md)
       - [`gog analytics (ga) keyevents (key-events) update <keyevent> [flags]`](commands/gog-analytics-keyevents-update.md)
+    - [`gog analytics (ga) measurement-protocol-secrets <command>`](commands/gog-analytics-measurement-protocol-secrets.md) - Read GA4 Measurement Protocol secrets
+      - [`gog analytics (ga) measurement-protocol-secrets create --display-name=STRING <data-stream>`](commands/gog-analytics-measurement-protocol-secrets-create.md)
+      - [`gog analytics (ga) measurement-protocol-secrets get (info,show) <data-stream> <resource-id>`](commands/gog-analytics-measurement-protocol-secrets-get.md)
+      - [`gog analytics (ga) measurement-protocol-secrets list (ls) <data-stream> [flags]`](commands/gog-analytics-measurement-protocol-secrets-list.md)
+      - [`gog analytics (ga) measurement-protocol-secrets update --display-name=STRING <secret>`](commands/gog-analytics-measurement-protocol-secrets-update.md)
     - [`gog analytics (ga) metadata <command>`](commands/gog-analytics-metadata.md) - GA4 Analytics Data API metadata
       - [`gog analytics (ga) metadata get <property>`](commands/gog-analytics-metadata-get.md) - Read GA4 Analytics Data API metadata for one property
     - [`gog analytics (ga) pivot (pivot-report) --pivots-json=STRING <property> [flags]`](commands/gog-analytics-pivot.md) - Run a GA4 pivot report (Analytics Data API)
@@ -118,11 +207,50 @@ Generated from `gog schema --json`.
       - [`gog analytics (ga) properties get (info,show) <property>`](commands/gog-analytics-properties-get.md)
       - [`gog analytics (ga) properties list (ls) [flags]`](commands/gog-analytics-properties-list.md)
       - [`gog analytics (ga) properties update <property> [flags]`](commands/gog-analytics-properties-update.md) - Update GA4 property metadata fields
+    - [`gog analytics (ga) quotas <command>`](commands/gog-analytics-quotas.md) - GA4 property quota snapshot (Data API alpha)
+      - [`gog analytics (ga) quotas get (info,show) <property>`](commands/gog-analytics-quotas-get.md)
     - [`gog analytics (ga) realtime (run-realtime-report,realtime-report) <property> [flags]`](commands/gog-analytics-realtime.md) - Run a GA4 realtime report (e.g. eventName/eventCount)
+    - [`gog analytics (ga) recurring-audience-lists <command>`](commands/gog-analytics-recurring-audience-lists.md) - GA4 recurring audience lists (Data API alpha)
+      - [`gog analytics (ga) recurring-audience-lists create --audience=STRING --dimensions=STRING <property>`](commands/gog-analytics-recurring-audience-lists-create.md)
+      - [`gog analytics (ga) recurring-audience-lists get (info,show) <recurring-audience-list>`](commands/gog-analytics-recurring-audience-lists-get.md)
+      - [`gog analytics (ga) recurring-audience-lists list (ls) <property> [flags]`](commands/gog-analytics-recurring-audience-lists-list.md)
     - [`gog analytics (ga) report <property> [flags]`](commands/gog-analytics-report.md) - Run a GA4 report (Analytics Data API)
+    - [`gog analytics (ga) report-tasks <command>`](commands/gog-analytics-report-tasks.md) - GA4 asynchronous report tasks (Data API alpha)
+      - [`gog analytics (ga) report-tasks create --dimensions=STRING --metrics=STRING <property> [flags]`](commands/gog-analytics-report-tasks-create.md)
+      - [`gog analytics (ga) report-tasks get (info,show) <report-task>`](commands/gog-analytics-report-tasks-get.md)
+      - [`gog analytics (ga) report-tasks list (ls) <property> [flags]`](commands/gog-analytics-report-tasks-list.md)
+      - [`gog analytics (ga) report-tasks query <report-task> [flags]`](commands/gog-analytics-report-tasks-query.md)
+    - [`gog analytics (ga) reporting-identity <command>`](commands/gog-analytics-reporting-identity.md) - Read GA4 reporting identity settings
+      - [`gog analytics (ga) reporting-identity get (info,show) <property>`](commands/gog-analytics-reporting-identity-get.md)
+      - [`gog analytics (ga) reporting-identity update --identity=STRING <property>`](commands/gog-analytics-reporting-identity-update.md)
     - [`gog analytics (ga) retention <command>`](commands/gog-analytics-retention.md) - GA4 retention settings
       - [`gog analytics (ga) retention get <property>`](commands/gog-analytics-retention-get.md) - Read GA4 retention settings for one property
       - [`gog analytics (ga) retention update <property> [flags]`](commands/gog-analytics-retention-update.md) - Change GA4 retention settings; shortening retention can irreversibly delete historical data
+    - [`gog analytics (ga) rollup-source-links <command>`](commands/gog-analytics-rollup-source-links.md) - Read GA4 rollup property source links
+      - [`gog analytics (ga) rollup-source-links create --source-property=STRING <property>`](commands/gog-analytics-rollup-source-links-create.md)
+      - [`gog analytics (ga) rollup-source-links get (info,show) <resource>`](commands/gog-analytics-rollup-source-links-get.md)
+      - [`gog analytics (ga) rollup-source-links list (ls) <property> [flags]`](commands/gog-analytics-rollup-source-links-list.md)
+    - [`gog analytics (ga) searchads-links <command>`](commands/gog-analytics-searchads-links.md) - Read GA4 Search Ads 360 links
+      - [`gog analytics (ga) searchads-links create --advertiser-id=STRING --campaign-data-sharing=STRING --cost-data-sharing=STRING --ads-personalization=STRING --site-stats-sharing=STRING <property>`](commands/gog-analytics-searchads-links-create.md)
+      - [`gog analytics (ga) searchads-links get (info,show) <resource>`](commands/gog-analytics-searchads-links-get.md)
+      - [`gog analytics (ga) searchads-links list (ls) <property> [flags]`](commands/gog-analytics-searchads-links-list.md)
+      - [`gog analytics (ga) searchads-links update <searchads-link> [flags]`](commands/gog-analytics-searchads-links-update.md)
+    - [`gog analytics (ga) skadnetwork-schema <command>`](commands/gog-analytics-skadnetwork-schema.md) - Read GA4 SKAdNetwork conversion value schemas
+      - [`gog analytics (ga) skadnetwork-schema create --postback-windows-json=STRING <data-stream> [flags]`](commands/gog-analytics-skadnetwork-schema-create.md)
+      - [`gog analytics (ga) skadnetwork-schema get (info,show) <data-stream> <resource-id>`](commands/gog-analytics-skadnetwork-schema-get.md)
+      - [`gog analytics (ga) skadnetwork-schema list (ls) <data-stream> [flags]`](commands/gog-analytics-skadnetwork-schema-list.md)
+      - [`gog analytics (ga) skadnetwork-schema update <schema> [flags]`](commands/gog-analytics-skadnetwork-schema-update.md)
+    - [`gog analytics (ga) subproperty-filters <command>`](commands/gog-analytics-subproperty-filters.md) - Read GA4 subproperty event filters
+      - [`gog analytics (ga) subproperty-filters create --apply-to-property=STRING --filter-clauses-json=STRING <property>`](commands/gog-analytics-subproperty-filters-create.md)
+      - [`gog analytics (ga) subproperty-filters get (info,show) <resource>`](commands/gog-analytics-subproperty-filters-get.md)
+      - [`gog analytics (ga) subproperty-filters list (ls) <property> [flags]`](commands/gog-analytics-subproperty-filters-list.md)
+      - [`gog analytics (ga) subproperty-filters update <subproperty-filter> [flags]`](commands/gog-analytics-subproperty-filters-update.md)
+    - [`gog analytics (ga) subproperty-sync <command>`](commands/gog-analytics-subproperty-sync.md) - Read GA4 subproperty sync configurations
+      - [`gog analytics (ga) subproperty-sync get (info,show) <resource>`](commands/gog-analytics-subproperty-sync-get.md)
+      - [`gog analytics (ga) subproperty-sync list (ls) <property> [flags]`](commands/gog-analytics-subproperty-sync-list.md)
+      - [`gog analytics (ga) subproperty-sync update --sync-mode=STRING <subproperty-sync>`](commands/gog-analytics-subproperty-sync-update.md)
+    - [`gog analytics (ga) user-data-settings <command>`](commands/gog-analytics-user-data-settings.md) - Read GA4 user-provided data settings
+      - [`gog analytics (ga) user-data-settings get (info,show) <property>`](commands/gog-analytics-user-data-settings-get.md)
   - [`gog api <command> [flags]`](commands/gog-api.md) - Google Discovery APIs and generic method calls
     - [`gog api call <api> <version> <method> [flags]`](commands/gog-api-call.md) - Call a Discovery-described API method
     - [`gog api describe <api> <version> [<method>] [flags]`](commands/gog-api-describe.md) - Describe a Discovery API or method

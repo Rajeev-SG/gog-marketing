@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -114,6 +115,10 @@ func readOnlyPOSTRequest(request *http.Request) bool {
 	case "driveactivity.googleapis.com", "driveactivity.mtls.googleapis.com":
 		return strings.HasSuffix(path, "/v2/activity:query")
 	case "analyticsdata.googleapis.com", "analyticsdata.mtls.googleapis.com":
+		if readOnlyAudienceExportQuery(path) || readOnlyAnalyticsDataAlphaQuery(path) {
+			return true
+		}
+
 		return strings.HasSuffix(path, ":runReport") ||
 			strings.HasSuffix(path, ":batchRunReports") ||
 			strings.HasSuffix(path, ":runPivotReport") ||
@@ -130,6 +135,20 @@ func readOnlyPOSTRequest(request *http.Request) bool {
 	default:
 		return false
 	}
+}
+
+var readOnlyAnalyticsDataAlphaQueryPattern = regexp.MustCompile(`^/v1alpha/properties/[0-9]+/(reportTasks|audienceLists)/[A-Za-z0-9][A-Za-z0-9_-]{0,255}:query$`)
+
+func readOnlyAnalyticsDataAlphaQuery(path string) bool {
+	return readOnlyAnalyticsDataAlphaQueryPattern.MatchString(path)
+}
+
+var readOnlyAudienceExportQueryPattern = regexp.MustCompile(`^/v1beta/properties/[0-9]+/audienceExports/[A-Za-z0-9][A-Za-z0-9_-]{0,255}:query$`)
+
+// readOnlyAudienceExportQuery allows exactly the audience-export query read:
+// one property, one safe export id, no other POST shape.
+func readOnlyAudienceExportQuery(path string) bool {
+	return readOnlyAudienceExportQueryPattern.MatchString(path)
 }
 
 func readOnlyBigQueryDryRun(request *http.Request) bool {

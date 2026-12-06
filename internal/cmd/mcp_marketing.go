@@ -46,7 +46,35 @@ func mcpMarketingTools() []mcpToolSpec {
 	}
 	tools = append(tools, searchConsoleGetTools()...)
 	tools = append(tools, mcpAnalyticsReportingTools()...)
-	return append(tools, analyticsAdminExtensionTools()...)
+	tools = append(tools, analyticsAudienceExportTools()...)
+	tools = append(tools, analyticsDataAlphaTools()...)
+	return filterAnalyticsSensitiveTools(append(tools, analyticsAdminExtensionTools()...))
+}
+
+// User-level analytics rows stay CLI-only until a distinct, explicitly
+// disclosed exposure permission exists (pending UI coordination). Hiding them
+// from local MCP and the hosted catalogue keeps no agent path that could treat
+// delete/replace/publish consent as data-exposure consent.
+var analyticsSensitiveReadTools = map[string]bool{
+	"analytics_audience-exports_query":     true,
+	"analytics_audience-lists_query":       true,
+	"analytics_change-history":             true,
+	"analytics_access-report_account":      true,
+	"analytics_access-report_property":     true,
+	"analytics_rollup-source-links_create": true,
+	"analytics_subproperty-filters_create": true,
+	"analytics_subproperty-filters_update": true,
+}
+
+func filterAnalyticsSensitiveTools(tools []mcpToolSpec) []mcpToolSpec {
+	out := make([]mcpToolSpec, 0, len(tools))
+	for _, tool := range tools {
+		if analyticsSensitiveReadTools[tool.Name] {
+			continue
+		}
+		out = append(out, tool)
+	}
+	return out
 }
 
 func mcpAnalyticsAccountsTool() mcpToolSpec {

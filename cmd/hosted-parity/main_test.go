@@ -49,14 +49,14 @@ func canonicalMatrix(t *testing.T) parityMatrix {
 func TestBaselineMatrix(t *testing.T) {
 	matrix := canonicalMatrix(t)
 
-	if matrix.NativeLeafCount != 383 {
-		t.Fatalf("native leaf count = %d, want 383", matrix.NativeLeafCount)
+	if matrix.NativeLeafCount != 481 {
+		t.Fatalf("native leaf count = %d, want 481", matrix.NativeLeafCount)
 	}
-	if matrix.HostedToolCount != 324 || matrix.TotalHostedCatalogCount != 362 || matrix.ExcludedHostedToolCount != 38 {
-		t.Fatalf("hosted counts = %d/%d/%d, want 324/362/38", matrix.HostedToolCount, matrix.TotalHostedCatalogCount, matrix.ExcludedHostedToolCount)
+	if matrix.HostedToolCount != 403 || matrix.TotalHostedCatalogCount != 441 || matrix.ExcludedHostedToolCount != 38 {
+		t.Fatalf("hosted counts = %d/%d/%d, want 403/441/38", matrix.HostedToolCount, matrix.TotalHostedCatalogCount, matrix.ExcludedHostedToolCount)
 	}
-	if matrix.MappedNativeLeafCount != 334 || matrix.MappedHostedToolCount != 324 {
-		t.Fatalf("mapped counts = %d native leaves/%d tools, want 334/324", matrix.MappedNativeLeafCount, matrix.MappedHostedToolCount)
+	if matrix.MappedNativeLeafCount != 413 || matrix.MappedHostedToolCount != 403 {
+		t.Fatalf("mapped counts = %d native leaves/%d tools, want 413/403", matrix.MappedNativeLeafCount, matrix.MappedHostedToolCount)
 	}
 	if matrix.Classifications["unclassified"] != 0 || len(matrix.UnmappedHostedTools) != 0 {
 		t.Fatalf("matrix has unclassified native commands or unmapped hosted tools: %+v/%v", matrix.Classifications, matrix.UnmappedHostedTools)
@@ -90,7 +90,7 @@ func TestEveryActiveHostedToolMapped(t *testing.T) {
 			t.Fatalf("%s %s claims live verification", leaf.Service, leaf.Command)
 		}
 	}
-	for service, count := range map[string]int{"analytics": 51, "appscript": 12, "bigquery": 6, "docs": 62, "drive": 24, "forms": 10, "searchconsole": 12, "sheets": 56, "slides": 42, "tagmanager": 34, "tasks": 15} {
+	for service, count := range map[string]int{"analytics": 130, "appscript": 12, "bigquery": 6, "docs": 62, "drive": 24, "forms": 10, "searchconsole": 12, "sheets": 56, "slides": 42, "tagmanager": 34, "tasks": 15} {
 		found := 0
 		for name := range mapped {
 			if len(name) > len(service)+1 && name[:len(service)+1] == service+"_" {

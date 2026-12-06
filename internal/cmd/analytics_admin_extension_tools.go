@@ -21,7 +21,8 @@ var (
 )
 
 func analyticsAdminExtensionTools() []mcpToolSpec {
-	return []mcpToolSpec{
+	tools := make([]mcpToolSpec, 0, 12)
+	tools = append(tools,
 		mcpAnalyticsPropertiesUpdateTool(),
 		mcpAnalyticsAudiencesListTool(),
 		mcpAnalyticsAudiencesGetTool(),
@@ -34,7 +35,13 @@ func analyticsAdminExtensionTools() []mcpToolSpec {
 		mcpAnalyticsBigQueryLinksGetTool(),
 		mcpAnalyticsEventRulesListTool(),
 		mcpAnalyticsEventRulesGetTool(),
-	}
+	)
+	tools = append(tools, analyticsAlphaReadTools()...)
+	tools = append(tools, analyticsAdminRemainingReadTools()...)
+	tools = append(tools, analyticsSettingsWriteTools()...)
+	tools = append(tools, analyticsConfigWriteTools()...)
+	tools = append(tools, analyticsRuleWriteTools()...)
+	return tools
 }
 
 func mcpAnalyticsPropertiesUpdateTool() mcpToolSpec {
@@ -281,6 +288,22 @@ func analyticsAdminToolChildTarget(req mcp.CallToolRequest, api string, idPatter
 		return "", usage("invalid child resource ID")
 	}
 	return property + "/" + api + "/" + id, nil
+}
+
+var analyticsAdminToolAccountPattern = regexp.MustCompile(`^accounts/[0-9]+$`)
+
+func analyticsAdminToolAccount(req mcp.CallToolRequest) (string, error) {
+	account, err := requireMCPString(req, "account")
+	if err != nil {
+		return "", err
+	}
+	if analyticsAdminToolNumericID.MatchString(strings.TrimSpace(account)) {
+		account = "accounts/" + strings.TrimSpace(account)
+	}
+	if !analyticsAdminToolAccountPattern.MatchString(account) {
+		return "", usage("account must be accounts/<numeric id>")
+	}
+	return account, nil
 }
 
 func analyticsAdminToolProperty(req mcp.CallToolRequest) (string, error) {

@@ -16,8 +16,10 @@ gog analytics (ga) channel-groups <command>
 
 ## Subcommands
 
+- [gog analytics channel-groups create](gog-analytics-channel-groups-create.md)
 - [gog analytics channel-groups get](gog-analytics-channel-groups-get.md)
 - [gog analytics channel-groups list](gog-analytics-channel-groups-list.md)
+- [gog analytics channel-groups update](gog-analytics-channel-groups-update.md)
 
 ## Flags
 
