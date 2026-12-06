@@ -168,7 +168,7 @@ var nativeToolBindings = append([]NativeToolBinding{
 	nativeSearchConsoleBindings(), nativeContactsBindings(), nativeCalendarEventBindings(), nativeDriveLabelsBindings(),
 	nativeMeetSpaceBindings(), nativeAdSenseAccountBindings(), nativeFormsBindings(), nativeFormsCreateBindings(),
 	nativeAppScriptProjectBindings(), nativeChatBindings(), nativeClassroomCourseBindings(), nativeYouTubePlaylistBindings(),
-	nativePhotosLibraryBindings(), nativeBigQueryReadBindings(), nativeTagManagerBindings(), nativeSheetsBindings(),
+	nativePhotosLibraryBindings(), nativeBigQueryReadBindings(), nativeBigQueryReportBindings(), nativeTagManagerBindings(), nativeSheetsBindings(),
 	[]NativeToolBinding{nativeDriveRenameBinding(), nativeDriveCopyBinding(), nativeDriveTrashBinding()},
 	nativeSheetsCreateBindings(), nativeDocsSlidesCreateBindings(), nativeDocsInventoryBindings(), nativeCommentsWatchReadBindings(), nativeCommentLifecycleBindings(),
 	nativeSheetsInventoryBindings(), nativeSheetsLayoutBindings(), nativeSlidesReadBindings(), nativeSlidesEditBindings(),

@@ -44,6 +44,7 @@ func hostedExistingTools() []mcpToolSpec {
 	}
 	tools = append(tools, hostedTagManagerTools()...)
 	tools = append(tools, hostedBigQueryDatasetGetTool())
+	tools = append(tools, hostedBigQuerySavedReportTool())
 	tools = append(tools, hostedSlidesTools()...)
 	tools = append(tools, hostedTasksTools()...)
 	tools = append(tools, hostedTasksLifecycleTools()...)

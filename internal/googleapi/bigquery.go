@@ -9,10 +9,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"cloud.google.com/go/bigquery"
+	"cloud.google.com/go/civil"
 	bigqueryapi "google.golang.org/api/bigquery/v2"
 	"google.golang.org/api/iterator"
 	"google.golang.org/api/option"
@@ -54,6 +56,14 @@ type BigQueryTable struct {
 	ETag        string                `json:"etag,omitempty"`
 }
 
+// BigQueryQueryParameter is one named, typed query parameter. Only scalar
+// types used by the fixed reports are accepted; providers reject the rest.
+type BigQueryQueryParameter struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
 type BigQueryQueryResult struct {
 	JobID               string                `json:"job_id,omitempty"`
 	DryRun              bool                  `json:"dry_run"`
@@ -72,6 +82,10 @@ type BigQueryClient interface {
 	GetTable(context.Context, string, string) (*BigQueryTable, error)
 	ReadRows(context.Context, string, string, int64) ([]map[string]any, []BigQuerySchemaField, error)
 	Query(context.Context, string, bool, int64) (*BigQueryQueryResult, error)
+	// QueryWithParameters executes the same guarded query path with named,
+	// typed parameters. Parameter values are bound by the client, never
+	// interpolated into SQL.
+	QueryWithParameters(context.Context, string, []BigQueryQueryParameter, bool, int64) (*BigQueryQueryResult, error)
 	Close() error
 }
 
@@ -84,6 +98,8 @@ var (
 	ErrBigQueryDryRunFailed           = errors.New("bigquery dry-run failed")
 	ErrBigQueryInvalidValue           = errors.New("bigquery value is invalid")
 )
+
+var bigQueryParameterName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 
 type bigQueryAdapter struct {
 	client     *bigquery.Client
@@ -250,16 +266,26 @@ func (a *bigQueryAdapter) ReadRows(ctx context.Context, datasetID, tableID strin
 }
 
 func (a *bigQueryAdapter) Query(ctx context.Context, sql string, dryRun bool, maxBytesBilled int64) (*BigQueryQueryResult, error) {
+	return a.QueryWithParameters(ctx, sql, nil, dryRun, maxBytesBilled)
+}
+
+func (a *bigQueryAdapter) QueryWithParameters(ctx context.Context, sql string, parameters []BigQueryQueryParameter, dryRun bool, maxBytesBilled int64) (*BigQueryQueryResult, error) {
 	if maxBytesBilled <= 0 {
 		return nil, ErrBigQueryMaxBytesBilledRequired
 	}
 
+	bound, err := bigQueryParameters(parameters)
+	if err != nil {
+		return nil, err
+	}
+
 	if dryRun {
-		return a.queryDryRun(ctx, sql, maxBytesBilled)
+		return a.queryDryRun(ctx, sql, parameters, maxBytesBilled)
 	}
 	query := a.client.Query(sql)
 	query.UseStandardSQL = true
 	query.MaxBytesBilled = maxBytesBilled
+	query.Parameters = bound
 
 	it, err := query.Read(ctx)
 	if err != nil {
@@ -302,17 +328,75 @@ func (a *bigQueryAdapter) Query(ctx context.Context, sql string, dryRun bool, ma
 	return result, nil
 }
 
-func (a *bigQueryAdapter) queryDryRun(ctx context.Context, sql string, maxBytesBilled int64) (*BigQueryQueryResult, error) {
+// bigQueryParameters binds the accepted scalar parameter types. Values are
+// never concatenated into SQL; names and types are validated first.
+func bigQueryParameters(parameters []BigQueryQueryParameter) ([]bigquery.QueryParameter, error) {
+	if len(parameters) > 16 {
+		return nil, ErrBigQueryInvalidValue
+	}
+
+	out := make([]bigquery.QueryParameter, 0, len(parameters))
+
+	for _, parameter := range parameters {
+		if !bigQueryParameterName.MatchString(parameter.Name) {
+			return nil, ErrBigQueryInvalidValue
+		}
+
+		var value any
+
+		switch parameter.Type {
+		case "DATE":
+			date, err := civil.ParseDate(parameter.Value)
+			if err != nil {
+				return nil, ErrBigQueryInvalidValue
+			}
+
+			value = date
+		case "STRING":
+			if len(parameter.Value) > 1024 {
+				return nil, ErrBigQueryInvalidValue
+			}
+
+			value = parameter.Value
+		default:
+			return nil, ErrBigQueryInvalidValue
+		}
+
+		out = append(out, bigquery.QueryParameter{Name: parameter.Name, Value: value})
+	}
+
+	return out, nil
+}
+
+func (a *bigQueryAdapter) queryDryRun(ctx context.Context, sql string, parameters []BigQueryQueryParameter, maxBytesBilled int64) (*BigQueryQueryResult, error) {
 	if a.httpClient == nil {
 		return nil, ErrBigQueryHTTPClientRequired
 	}
 
-	payload, err := json.Marshal(map[string]any{
+	if _, err := bigQueryParameters(parameters); err != nil {
+		return nil, err
+	}
+
+	payload := map[string]any{
 		"query":              sql,
 		"useLegacySql":       false,
 		"dryRun":             true,
 		"maximumBytesBilled": maxBytesBilled,
-	})
+	}
+
+	if len(parameters) > 0 {
+		raw := make([]map[string]any, 0, len(parameters))
+		for _, parameter := range parameters {
+			raw = append(raw, map[string]any{
+				"name":           parameter.Name,
+				"parameterType":  map[string]any{"type": parameter.Type},
+				"parameterValue": map[string]any{"value": parameter.Value},
+			})
+		}
+		payload["queryParameters"] = raw
+	}
+
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("marshal BigQuery dry-run request: %w", err)
 	}
@@ -323,7 +407,7 @@ func (a *bigQueryAdapter) queryDryRun(ctx context.Context, sql string, maxBytesB
 	}
 	endpoint := baseURL + "/bigquery/v2/projects/" + url.PathEscape(a.projectID) + "/queries"
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
 	if err != nil {
 		return nil, fmt.Errorf("create BigQuery dry-run request: %w", err)
 	}

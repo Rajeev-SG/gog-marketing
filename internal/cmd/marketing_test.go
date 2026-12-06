@@ -202,7 +202,11 @@ func (f *fakeBigQueryClient) ReadRows(context.Context, string, string, int64) ([
 	return []map[string]any{{"id": "1"}}, []googleapi.BigQuerySchemaField{{Name: "id", Type: "STRING"}}, nil
 }
 
-func (f *fakeBigQueryClient) Query(_ context.Context, sql string, dryRun bool, maxBytesBilled int64) (*googleapi.BigQueryQueryResult, error) {
+func (f *fakeBigQueryClient) Query(ctx context.Context, sql string, dryRun bool, maxBytesBilled int64) (*googleapi.BigQueryQueryResult, error) {
+	return f.QueryWithParameters(ctx, sql, nil, dryRun, maxBytesBilled)
+}
+
+func (f *fakeBigQueryClient) QueryWithParameters(_ context.Context, sql string, _ []googleapi.BigQueryQueryParameter, dryRun bool, maxBytesBilled int64) (*googleapi.BigQueryQueryResult, error) {
 	f.querySQL, f.queryDryRun = sql, dryRun
 	f.maxBytesBilled = maxBytesBilled
 	return &googleapi.BigQueryQueryResult{DryRun: dryRun, Rows: []map[string]any{}}, nil

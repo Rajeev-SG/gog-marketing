@@ -6000,6 +6000,48 @@
     }
   },
   {
+    "name": "bigquery_saved_report",
+    "service": "bigquery",
+    "resource_type": "project",
+    "resource_argument": "project",
+    "write": false,
+    "destructive": false,
+    "tool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "description": "Run a fixed, read-only BigQuery saved report over the owner-curated view in the approved project. google_ads_campaign_daily returns daily Ads cost, conversions and clicks per customer, campaign and account currency. The inclusive report_date range is at most 31 days; results are limited to 1000 rows and the job has a 1 GiB hard billing cap. No caller SQL.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "end_date": {
+            "description": "Inclusive report_date end (YYYY-MM-DD)",
+            "type": "string"
+          },
+          "project": {
+            "description": "BigQuery project holding the curated view; must match the approved resource grant",
+            "type": "string"
+          },
+          "report": {
+            "description": "Saved report key",
+            "enum": ["google_ads_campaign_daily"],
+            "type": "string"
+          },
+          "start_date": {
+            "description": "Inclusive report_date start (YYYY-MM-DD)",
+            "type": "string"
+          }
+        },
+        "required": ["report", "project", "start_date", "end_date"],
+        "type": "object"
+      },
+      "name": "bigquery_saved_report"
+    }
+  },
+  {
     "name": "slides_list_slides",
     "service": "slides",
     "resource_type": "file",
