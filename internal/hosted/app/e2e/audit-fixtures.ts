@@ -309,6 +309,12 @@ export async function openChat(
         contentType: "text/html",
         body: readFileSync(join(dist, "chat.html")),
       });
+    // A chat action opens the workspace; a minimal page is enough for the URL proof.
+    if (url.pathname === "/")
+      return route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Settings fixture</title><main>Settings fixture</main>",
+      });
     if (url.pathname.startsWith("/assets/"))
       return route.fulfill({
         contentType: url.pathname.endsWith(".css") ? "text/css" : "application/javascript",

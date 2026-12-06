@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Button, Disclosure, Icon } from "../../ui/index.js";
 import { mcpUrl } from "../mcp-url.js";
+import { useWorkspace } from "../state.js";
+import { useLocation } from "../router.js";
+import { accountName, accessModeLabel } from "../model.js";
 
 const APPS = [
   {
@@ -34,6 +37,9 @@ const APPS = [
 /** Settings › Connect AI apps: use your Google data from AI apps outside this one. */
 export function ConnectAiPage() {
   const [copied, setCopied] = useState(false);
+  const ws = useWorkspace();
+  const location = useLocation();
+  const account = ws.connections.find((item) => item.id === location.searchParams.get("account"));
   const url = mcpUrl();
   return (
     <>
@@ -52,6 +58,16 @@ export function ConnectAiPage() {
         aria-labelledby="mcp-heading"
       >
         <h2 id="mcp-heading">Your connection address</h2>
+        {account && (
+          <p className="connect-account-context">
+            For {accountName(account)} · {accessModeLabel(account)}. The address is the same for
+            every account; what it can do follows the access you chose for this one.
+          </p>
+        )}
+        <p className="connect-account-context">
+          There is no separate read-only address. Set the account to Read-only in Settings ›
+          Accounts › Advanced, and this same link exposes only read tools.
+        </p>
         {url ? (
           <>
             <p>

@@ -17,17 +17,12 @@ import {
   Link as AriaLink,
   ListBox,
   ListBoxItem,
-  Menu,
-  MenuItem,
-  MenuTrigger,
   Modal,
   ModalOverlay,
   Popover,
   SearchField as AriaSearchField,
   Select as AriaSelect,
   SelectValue,
-  Header,
-  Section,
   ToggleButton,
   ToggleButtonGroup,
   type ButtonProps as AriaButtonProps,
@@ -156,50 +151,6 @@ export function SegmentedControl<T extends string>({
         </ToggleButton>
       ))}
     </ToggleButtonGroup>
-  );
-}
-
-export interface MenuAction {
-  id: string;
-  label: string;
-  danger?: boolean;
-  onAction: () => void;
-}
-/** Overflow menu for secondary actions on one object. The trigger names the object. */
-export function ActionMenu({
-  label,
-  heading,
-  actions,
-}: {
-  label: string;
-  heading?: string;
-  actions: MenuAction[];
-}) {
-  return (
-    <MenuTrigger>
-      <AriaButton className="ui-button quiet ui-icon-button" aria-label={label}>
-        <Icon name="more" />
-      </AriaButton>
-      <Popover placement="bottom end" className="ui-popover">
-        <Menu
-          className="ui-menu"
-          onAction={(key) => actions.find((action) => action.id === key)?.onAction()}
-        >
-          <Section>
-            {heading && <Header className="ui-menu-header">{heading}</Header>}
-            {actions.map((action) => (
-              <MenuItem
-                key={action.id}
-                id={action.id}
-                className={`ui-menu-item${action.danger ? " danger" : ""}`}
-              >
-                {action.label}
-              </MenuItem>
-            ))}
-          </Section>
-        </Menu>
-      </Popover>
-    </MenuTrigger>
   );
 }
 

@@ -1,22 +1,36 @@
 /**
- * Information architecture (D05, refreshed 2 Nov 2026).
+ * Information architecture (visual contract, 6 Dec 2026).
  *
- * The sidebar has three destinations: Home, Chat and Settings. Everything the
- * user configures lives under Settings, split into sub-pages that each show
- * whether they need attention.
+ * The sidebar has three destinations: Home, Chat and Settings. Settings has
+ * three sections. Data access and AI tools stay as account-scoped pages reached
+ * from an account's Advanced section, so old links keep working without
+ * crowding the sub-nav.
  */
-export const SETTINGS_SECTIONS = [
-  { id: "overview", label: "Overview", href: "/settings" },
-  { id: "accounts", label: "Google accounts", href: "/settings/accounts" },
-  { id: "data", label: "Data access", href: "/settings/data" },
-  { id: "tools", label: "AI tools", href: "/settings/tools" },
-  { id: "activity", label: "Activity", href: "/settings/activity" },
-  { id: "connect-ai", label: "Connect AI apps", href: "/settings/connect-ai" },
-] as const;
-export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+export type SettingsSectionId = "accounts" | "connect-ai" | "activity" | "data" | "tools";
+export interface SettingsSection {
+  id: SettingsSectionId;
+  label: string;
+  href: string;
+  /** False for account-scoped pages reached from Advanced, not the sub-nav. */
+  nav?: boolean;
+}
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  { id: "accounts", label: "Accounts", href: "/settings/accounts", nav: true },
+  { id: "connect-ai", label: "Connect AI apps", href: "/settings/connect-ai", nav: true },
+  { id: "activity", label: "Activity", href: "/settings/activity", nav: true },
+  { id: "data", label: "Data access", href: "/settings/data", nav: false },
+  { id: "tools", label: "AI tools", href: "/settings/tools", nav: false },
+];
 
-/** Signed-in pages served by the React workspace app. */
-export const WORKSPACE_PATHS = ["/", ...SETTINGS_SECTIONS.map((section) => section.href)] as const;
+/** The Settings sub-nav: the three sections the owner configures directly. */
+export const SETTINGS_NAV = SETTINGS_SECTIONS.filter((section) => section.nav !== false);
+
+/** Signed-in pages served by the React workspace app. /settings lands on Accounts. */
+export const WORKSPACE_PATHS = [
+  "/",
+  "/settings",
+  ...SETTINGS_SECTIONS.map((section) => section.href),
+] as const;
 
 /** Pages from the previous IA. The server redirects them permanently, keeping the query. */
 export const LEGACY_WORKSPACE_PATHS: Readonly<Record<string, string>> = {
@@ -33,7 +47,7 @@ export const LEGACY_WORKSPACE_ANCHORS: Readonly<Record<string, string>> = {
   "tool-workspace": "/settings/tools",
   activity: "/settings/activity",
   "connect-panel": "/settings/accounts",
-  settings: "/settings",
+  settings: "/settings/accounts",
 };
 
 /** The three application destinations, shared by the workspace app and chat. */

@@ -97,6 +97,17 @@ function withChatReturn(href: string): string {
   );
 }
 
+/** #155: one visible entry point for the access diagnosis, in chat and on the empty state. */
+const ACCESS_CHECK_PROMPT =
+  "Check my Google access: tell me if any account, service, property or tool is blocked from my AI apps.";
+
+const SUGGESTIONS = [
+  { label: "Help me draft a campaign brief", prompt: "Help me draft a campaign brief" },
+  { label: "Summarise my campaign results", prompt: "Summarise my campaign results" },
+  { label: "Outline a client presentation", prompt: "Outline a client presentation" },
+  { label: "Check Google access", prompt: ACCESS_CHECK_PROMPT },
+] as const;
+
 function AccessDiagnosisCard({ result }: Pick<ToolCallMessagePartProps, "result">) {
   const parsed = parseAccessDiagnosis(result);
   const [checked, setChecked] = useState<AccessDiagnosis | null>(null);
@@ -757,8 +768,14 @@ function Chat({
             </div>
           </header>
           <p className="notice" role="note">
-            Google tools use your enabled permissions, and every write needs your approval. Manage
-            access in <a href="/settings/data">Settings</a>.
+            Google tools use your enabled permissions, and every write needs your approval.{" "}
+            <ThreadPrimitive.Suggestion
+              className="notice-action"
+              prompt={ACCESS_CHECK_PROMPT}
+              send={canSend}
+            >
+              Check Google access
+            </ThreadPrimitive.Suggestion>
           </p>
           <main aria-label="Chat">
             <ThreadPrimitive.Root className="thread">
@@ -780,13 +797,13 @@ function Chat({
                       Your sent messages are saved as you go.
                     </p>
                     <div className="suggestions">
-                      {[
-                        "Help me draft a campaign brief",
-                        "Summarise my campaign results",
-                        "Outline a client presentation",
-                      ].map((prompt) => (
-                        <ThreadPrimitive.Suggestion key={prompt} prompt={prompt} send={canSend}>
-                          {prompt}
+                      {SUGGESTIONS.map((suggestion) => (
+                        <ThreadPrimitive.Suggestion
+                          key={suggestion.label}
+                          prompt={suggestion.prompt}
+                          send={canSend}
+                        >
+                          {suggestion.label}
                           <span aria-hidden="true">↗</span>
                         </ThreadPrimitive.Suggestion>
                       ))}
@@ -867,7 +884,7 @@ function Chat({
             </ThreadPrimitive.Root>
           </main>
           <footer>
-            Google access follows your saved permissions. Review every write before approving.
+            Your AI apps use what each Google account shares. Changes need your approval.
           </footer>
         </div>
       </TurnFailureContext.Provider>

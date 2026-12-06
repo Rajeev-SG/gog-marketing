@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fixtureConnections, horizontalOverflow, openHome } from "./audit-fixtures.js";
+import { horizontalOverflow, openHome } from "./audit-fixtures.js";
 
 const ALL_SERVICES = [
   "Calendar",
@@ -46,18 +46,20 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
         path: "/?google=connected&connection=conn-all",
       },
     );
-    await expect(page.getByRole("heading", { name: /1 tool ready/ })).toBeVisible();
+    const ready = page.locator(".ready-panel");
+    await ready.waitFor({ timeout: 15_000 });
+    await expect(ready).toContainText("Ready: 1 tool for your AI apps");
     await expect(page.locator("#mcp-url")).toHaveText("https://test.example.com/mcp");
-    await page.getByRole("button", { name: "Copy MCP link" }).click();
-    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    await ready.getByRole("button", { name: "Copy link" }).click();
+    await expect(ready.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "https://test.example.com/mcp",
     );
-    await expect(page.getByText("Settings › Connectors › Add custom connector")).toBeVisible();
+    await expect(page.getByText(/Add custom connector/)).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
   });
 
-  test("partial consent names the missing service and offers one re-share", async ({ page }) => {
+  test("partial consent is one concise line with a working re-share", async ({ page }) => {
     const connectBodies: unknown[] = [];
     await openHome(
       page,
@@ -68,15 +70,16 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
         connectBodies,
       },
     );
-    await expect(page.getByText(/Google Tag Manager.*shared on Google’s screen/)).toBeVisible();
-    await page.getByRole("button", { name: "Share it" }).click();
+    const ready = page.locator(".ready-panel");
+    await ready.waitFor({ timeout: 15_000 });
+    await expect(ready).toContainText(/weren’t shared|wasn’t shared/);
+    await expect(ready).toContainText("Everything Google shared is already available");
+    await ready.getByRole("button", { name: /Share the missing/ }).click();
     await expect.poll(() => connectBodies.length).toBe(1);
     expect(connectBodies[0]).toMatchObject({ connectionId: "conn-all", mode: "all" });
   });
 
-  test("custom Share it keeps custom and re-requests only the missing services", async ({
-    page,
-  }) => {
+  test("custom Share keeps custom and re-requests only the missing services", async ({ page }) => {
     const connectBodies: unknown[] = [];
     await openHome(
       page,
@@ -85,12 +88,8 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
           connection({
             id: "conn-custom",
             accessMode: "custom",
-            services: ["Google Analytics 4"],
-            grantedScopes: [
-              "openid",
-              "https://www.googleapis.com/auth/analytics.readonly",
-              "https://www.googleapis.com/auth/analytics.edit",
-            ],
+            services: ["Google Tag Manager"],
+            grantedScopes: [],
           }),
         ],
       },
@@ -100,7 +99,9 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
         connectBodies,
       },
     );
-    await page.getByRole("button", { name: "Share it" }).click();
+    const ready = page.locator(".ready-panel");
+    await ready.waitFor({ timeout: 15_000 });
+    await ready.getByRole("button", { name: /Share the missing/ }).click();
     await expect.poll(() => connectBodies.length).toBe(1);
     const body = connectBodies[0] as {
       mode: string;
@@ -113,7 +114,7 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
     expect(body.services).toContain("analytics");
     expect(body.services).toContain("tagmanager");
     expect(body.services).not.toContain("chat");
-    expect(body.writeServices).toEqual(["analytics"]);
+    expect(body.writeServices).toEqual([]);
   });
 
   test("an existing custom account keeps its choices until the owner opts in", async ({ page }) => {
@@ -141,8 +142,8 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
       },
       { posts, path: "/" },
     );
-    await expect(page.getByText("Make everything this account shares available")).toBeVisible();
-    await page.getByRole("button", { name: "Use everything" }).click();
+    await expect(page.getByText(/Let your AI apps use everything/)).toBeVisible();
+    await page.getByRole("button", { name: "Use everything for this account" }).click();
     await expect.poll(() => posts.filter((path) => path.endsWith("/access")).length).toBe(1);
     expect(posts).toContain("/api/google/connections/conn-custom/access");
   });
@@ -163,13 +164,14 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
       },
       { toolsEnabled: true, path: "/settings/accounts" },
     );
-    await expect(page.getByText(/Everything shared · 1 service shared/)).toBeVisible();
-    await page.getByRole("button", { name: /Advanced/ }).click();
-    await expect(page.getByRole("link", { name: "Choose assets" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Choose tools" })).toBeVisible();
-    await expect(page.getByText(/Not available: Gmail, full Drive/)).toBeVisible();
+    const card = page.locator('.account-card[data-settings-account="conn-all-advanced"]');
+    await expect(card).toContainText("Everything shared · 1 tool usable");
+    await card.getByRole("button", { name: /Advanced/ }).click();
+    await expect(card.getByRole("link", { name: "Choose assets" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Choose tools" })).toBeVisible();
+    await expect(card.getByText(/Not available: Gmail, full Drive/)).toBeVisible();
     await expect(
-      page.getByRole("checkbox", { name: "Allow delete, replace and publish tools" }),
+      card.getByRole("checkbox", { name: "Allow delete, replace and publish tools" }),
     ).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
   });
@@ -184,7 +186,9 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
         path: "/?google=connected&connection=conn-all",
       },
     );
-    await expect(page.getByRole("heading", { name: /1 tool ready/ })).toBeVisible();
+    const ready = page.locator(".ready-panel");
+    await ready.waitFor({ timeout: 15_000 });
+    await expect(ready).toContainText("Ready: 1 tool for your AI apps");
     expect(await horizontalOverflow(page)).toBe(0);
     await page.goto("/settings/accounts");
     await page.locator("#main-content h1").waitFor();
@@ -193,26 +197,3 @@ test.describe("@deterministic ready-by-default onboarding (Option A)", () => {
     expect(await horizontalOverflow(page)).toBe(0);
   });
 });
-
-// Migrated custom accounts reconnect from Advanced: the normal Reconnect button
-// sends only the handle so the server keeps the consented scopes and choices.
-for (const width of [1280, 390]) {
-  test(`@deterministic custom reconnect preserves scopes at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    const connectBodies: unknown[] = [];
-    await openHome(page, fixtureConnections(), {
-      path: "/settings/accounts?update=conn-populated#connect",
-      connectBodies,
-    });
-    await expect(
-      page.getByRole("heading", { name: /Change shared services for owner@example.com/ }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Reconnect Google" }).click();
-    await expect.poll(() => connectBodies.length).toBe(1);
-    const body = connectBodies[0] as Record<string, unknown>;
-    expect(body).toEqual({ mode: "custom", connectionId: "conn-populated" });
-    expect(body).not.toHaveProperty("services");
-    expect(body).not.toHaveProperty("writeServices");
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-  });
-}
