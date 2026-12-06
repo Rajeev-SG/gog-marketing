@@ -136,14 +136,8 @@ const ANALYTICS_DEMO_BLOCKED_TOOLS = new Set([
   "analytics_compatibility",
 ]);
 
-export function analyticsDemoReportBlocked(
-  toolName: string,
-  args: Record<string, unknown>,
-): boolean {
-  if (!ANALYTICS_DEMO_BLOCKED_TOOLS.has(toolName)) return false;
-  const raw = typeof args.property === "string" ? args.property : "";
-  const property = raw.startsWith("properties/") ? raw : raw ? `properties/${raw}` : "";
-  return ANALYTICS_DEMO_PROPERTIES.has(property);
+export function analyticsDemoReportBlocked(toolName: string, resourceId: string): boolean {
+  return ANALYTICS_DEMO_BLOCKED_TOOLS.has(toolName) && ANALYTICS_DEMO_PROPERTIES.has(resourceId);
 }
 
 // These setup tools require the existing durable, per-action approval in Chat.
@@ -1272,7 +1266,7 @@ export async function handleToolCall(
     return toolExecutionError(id, "execution_unavailable");
   }
 
-  if (analyticsDemoReportBlocked(name, args)) {
+  if (analyticsDemoReportBlocked(name, resourceId)) {
     await writeToolAudit(
       repo,
       session,
@@ -1283,7 +1277,8 @@ export async function handleToolCall(
       "demo_account_unsupported",
     );
     return toolExecutionError(id, "demo_account_unsupported", {
-      message: "Google's Analytics demo account cannot use the Data API. Use a property you own.",
+      message:
+        "Data API reports are unavailable for these known Analytics demo properties. Metadata remains available; use a property you own for reports.",
     });
   }
 

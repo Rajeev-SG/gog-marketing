@@ -21,6 +21,7 @@ export interface ActivityItem {
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {
   permission_denied: "the tool or asset isn’t enabled for this account",
+  demo_account_unsupported: "the Analytics demo account can’t run Data API reports",
   rate_limited: "too many requests in a short time",
   needs_reconnect: "Google asked you to reconnect this account",
   internal_error: "an unexpected error",
