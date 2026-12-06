@@ -1,19 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "react-aria-components";
-import { SETTINGS_SECTIONS, type SettingsSectionId } from "../../product-navigation.js";
+import { SETTINGS_NAV, type SettingsSectionId } from "../../product-navigation.js";
 import { Button, Icon, LinkButton, SaveBar } from "../../ui/index.js";
 import { useWorkspace } from "../state.js";
-import { LoadError, LoadingPanel } from "../states.js";
-import {
-  attentionBySection,
-  enabledCount,
-  pendingSummary,
-  plural,
-  toolSummary,
-  type AttentionItem,
-} from "../model.js";
+import { attentionBySection, pendingSummary, plural, type AttentionItem } from "../model.js";
 
-/** Settings shell: a secondary nav whose items show what needs attention, plus the save bar. */
+/** Settings shell: a three-item secondary nav plus the save bar. */
 export function SettingsLayout({
   section,
   children,
@@ -23,6 +15,11 @@ export function SettingsLayout({
 }) {
   const ws = useWorkspace();
   const counts = attentionBySection(ws.attention);
+  // Data access and AI tools are account-scoped pages reached from Advanced;
+  // what needs the owner there belongs to the Accounts item in this nav.
+  const accountItems = (counts.accounts ?? 0) + (counts.data ?? 0) + (counts.tools ?? 0);
+  const countFor = (id: SettingsSectionId) =>
+    id === "accounts" ? accountItems : (counts[id] ?? 0);
   const dirty = ws.assetChanges > 0 || ws.toolsDirty;
   const selectedCount = Array.from(ws.draft.values()).filter(Boolean).length;
   return (
@@ -32,8 +29,8 @@ export function SettingsLayout({
           Settings
         </p>
         <ul>
-          {SETTINGS_SECTIONS.map((item) => {
-            const count = item.id === "overview" ? ws.attention.length : (counts[item.id] ?? 0);
+          {SETTINGS_NAV.map((item) => {
+            const count = countFor(item.id);
             return (
               <li key={item.id}>
                 <Link
@@ -42,7 +39,7 @@ export function SettingsLayout({
                   className="settings-nav-link"
                 >
                   <span>{item.label}</span>
-                  {count > 0 && item.id !== "overview" && (
+                  {count > 0 && (
                     <span className="settings-nav-flag">
                       <Icon name="alert" />
                       <span className="sr-only">: needs attention</span>
@@ -104,179 +101,5 @@ export function AttentionList({ items, limit }: { items: AttentionItem[]; limit?
         </li>
       ))}
     </ul>
-  );
-}
-
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-}
-
-export function SettingsOverview() {
-  const ws = useWorkspace();
-  const counts = attentionBySection(ws.attention);
-  if (ws.loadState === "loading") return <LoadingPanel />;
-  if (ws.loadState === "error") return <LoadError onRetry={ws.reload} />;
-
-  const accounts = ws.connections.length;
-  const assets = ws.connections.reduce((sum, item) => sum + enabledCount(item), 0);
-  const found = ws.connections.reduce((sum, item) => sum + (item.resources ?? []).length, 0);
-  const tools = ws.connections.reduce(
-    (sum, item) => {
-      const catalog = ws.toolCatalogs.get(item.id);
-      if (!catalog) return sum;
-      const summary = toolSummary(item, catalog);
-      return { enabled: sum.enabled + summary.enabled, changes: sum.changes + summary.changes };
-    },
-    { enabled: 0, changes: 0 },
-  );
-  const loadedTools = ws.connections.every((item) => ws.toolCatalogs.has(item.id));
-  const last = ws.activity?.[0];
-  const unsaved = ws.assetChanges > 0 || ws.toolsDirty;
-
-  const rows: Array<{
-    id: string;
-    label: string;
-    value: string;
-    href: string;
-    action: string;
-  }> = [
-    {
-      id: "accounts",
-      label: "Google accounts",
-      value: accounts
-        ? `${accounts} connected · ${ws.connections
-            .map((item) => item.email ?? "")
-            .filter(Boolean)
-            .join(", ")}`
-        : "None connected",
-      href: "/settings/accounts",
-      action: accounts ? "Manage accounts" : "Connect account",
-    },
-    {
-      id: "data",
-      label: "Data access",
-      value: accounts ? `${assets} of ${found} assets enabled` : "Connect an account first",
-      href: "/settings/data",
-      action: "Choose data",
-    },
-    {
-      id: "tools",
-      label: "AI tools",
-      value: loadedTools
-        ? `${tools.enabled} enabled · ${tools.changes} can change Google data`
-        : "Loading…",
-      href: "/settings/tools",
-      action: "Choose tools",
-    },
-    {
-      id: "activity",
-      label: "Activity",
-      value:
-        ws.activityState === "error"
-          ? "Couldn’t load activity"
-          : last
-            ? `Last: ${last.title} · ${formatWhen(last.at)}`
-            : ws.activityState === "loading"
-              ? "Loading…"
-              : "No activity yet",
-      href: "/settings/activity",
-      action: "View activity",
-    },
-    {
-      id: "connect-ai",
-      label: "Connect AI apps",
-      value: "Use your Google data from ChatGPT, Claude or Codex",
-      href: "/settings/connect-ai",
-      action: "Set up",
-    },
-  ];
-
-  return (
-    <>
-      <header className="page-header">
-        <div>
-          <h1>Settings</h1>
-          <p>What AI can access, and anything that needs you.</p>
-        </div>
-      </header>
-
-      <section
-        className={"panel attention-panel" + (ws.attention.length ? "" : " is-clear")}
-        aria-labelledby="attention-heading"
-      >
-        {ws.attention.length || unsaved ? (
-          <>
-            <div className="panel-head">
-              <div>
-                <h2 id="attention-heading">
-                  {ws.attention.length
-                    ? `${ws.attention.length} ${plural(ws.attention.length, "thing needs", "things need")} your attention`
-                    : "Unsaved changes"}
-                </h2>
-                <p>Most urgent first. Everything else is working.</p>
-              </div>
-            </div>
-            {unsaved && (
-              <p className="attention-unsaved">
-                <Icon name="alert" /> You have unsaved changes. Save or cancel them with the bar at
-                the bottom of the page.
-              </p>
-            )}
-            <AttentionList items={ws.attention} />
-          </>
-        ) : (
-          <div className="attention-clear">
-            <span className="attention-icon ok">
-              <Icon name="check" />
-            </span>
-            <div>
-              <h2 id="attention-heading">Nothing needs your attention</h2>
-              <p>Your accounts are connected, and AI tools can use the data you enabled.</p>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="panel" aria-labelledby="summary-heading">
-        <div className="panel-head">
-          <div>
-            <h2 id="summary-heading">Your settings</h2>
-            <p>A summary of each area. Open one to change it.</p>
-          </div>
-        </div>
-        <dl className="settings-summary">
-          {rows.map((row) => {
-            const count = counts[row.id] ?? 0;
-            return (
-              <div key={row.id} className="settings-summary-row">
-                <dt>{row.label}</dt>
-                <dd className="settings-summary-value">
-                  <span>{row.value}</span>
-                  {count > 0 && (
-                    <span className="status needs_attention">
-                      {count} {plural(count, "item needs", "items need")} attention
-                    </span>
-                  )}
-                </dd>
-                <dd className="settings-summary-action">
-                  <Link href={row.href} aria-label={`${row.action}: ${row.label}`}>
-                    {row.action}
-                    <Icon name="arrow" />
-                  </Link>
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </section>
-    </>
   );
 }

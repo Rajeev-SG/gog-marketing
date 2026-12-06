@@ -12,23 +12,21 @@ import { DataAccessPage, ToolsPage } from "./pages/DataPage.js";
 import { AccountsPage } from "./pages/AccountsPage.js";
 import { ConnectAiPage } from "./pages/ConnectAiPage.js";
 import { ActivityPage } from "./pages/ActivityPage.js";
-import { SettingsLayout, SettingsOverview } from "./pages/SettingsPage.js";
+import { SettingsLayout } from "./pages/SettingsPage.js";
 import { focusHref, focusSummary, type SettingsFocus } from "./focus.js";
 import { settingsFocus } from "./focus-dom.js";
 import "./workspace.css";
 
 const TITLES: Record<string, string> = {
   "/": "Home",
-  ...Object.fromEntries(
-    SETTINGS_SECTIONS.map((item) => [
-      item.href,
-      item.id === "overview" ? "Settings" : `${item.label} · Settings`,
-    ]),
-  ),
+  "/settings": "Settings",
+  ...Object.fromEntries(SETTINGS_SECTIONS.map((item) => [item.href, `${item.label} · Settings`])),
 };
-const SECTION_FOR: Record<string, SettingsSectionId> = Object.fromEntries(
-  SETTINGS_SECTIONS.map((item) => [item.href, item.id]),
-);
+/** /settings is the old Overview URL: it lands on the Accounts section. */
+const SECTION_FOR: Record<string, SettingsSectionId> = {
+  "/settings": "accounts",
+  ...Object.fromEntries(SETTINGS_SECTIONS.map((item) => [item.href, item.id])),
+};
 
 // A chat action arrives as /?section=…#anchor. Move to the React page before the
 // first render (replace, so browser Back still returns to the conversation).
@@ -145,8 +143,8 @@ function Shell() {
         <div className="sidebar-spacer" />
         <div className="trust-card">
           <Icon name="shield" />
-          <strong>Secure by design</strong>
-          <p>Least-privilege access to the Google data you choose.</p>
+          <strong>Ready by default</strong>
+          <p>Your AI apps use what each Google account shares. Changes need your approval.</p>
         </div>
       </aside>
       <div className="app-frame">
@@ -190,7 +188,6 @@ function Shell() {
           {path === "/" && <HomePage />}
           {section && (
             <SettingsLayout section={section}>
-              {section === "overview" && <SettingsOverview />}
               {section === "accounts" && <AccountsPage />}
               {section === "data" && <DataAccessPage />}
               {section === "tools" && <ToolsPage />}
@@ -200,7 +197,7 @@ function Shell() {
           )}
         </main>
         <footer className="app-footer">
-          <span>gog-marketing · Secure access layer for Google marketing data</span>
+          <span>gog-marketing · Your AI apps use what each Google account shares</span>
           <a href="/about">Help &amp; privacy</a>
         </footer>
       </div>

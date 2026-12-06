@@ -85,6 +85,32 @@ export function unsharedServices(
   }
   return consentServices.filter((service) => !shared.has(service));
 }
+/**
+ * The incremental-consent request that adds only the services this account did
+ * not share. Custom keeps its earlier asset and tool choices and re-requests
+ * writes only where the account already had them.
+ */
+export function missingServiceRequest(
+  connection: Connection,
+  consentServices: readonly string[],
+): ConnectRequest | null {
+  const missing = unsharedServices(connection, consentServices);
+  if (!missing.length) return null;
+  const mode = connection.accessMode ?? "custom";
+  if (mode !== "custom") return { connectionId: connection.id, mode };
+  const shared = (connection.services ?? [])
+    .map(serviceKey)
+    .filter((key): key is string => Boolean(key));
+  const granted = new Set(connection.grantedScopes ?? []);
+  return {
+    connectionId: connection.id,
+    mode,
+    services: [...new Set([...shared, ...missing])],
+    writeServices: shared.filter((key) =>
+      HOSTED_SERVICES[key]!.writeScopes.every((scope) => granted.has(scope)),
+    ),
+  };
+}
 export function discoveryDelayed(connection: Connection): boolean {
   return connection.discovery?.status === "error" || connection.discovery?.status === "unavailable";
 }

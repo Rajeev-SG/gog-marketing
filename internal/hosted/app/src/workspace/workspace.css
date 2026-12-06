@@ -55,39 +55,183 @@
   box-shadow: inset var(--focus-ring);
 }
 
-/* Accounts */
+/* Accounts and Home cards */
 .account-list-cards {
   display: grid;
   gap: var(--space-3);
-  padding: 0 20px 20px;
+  padding: 0;
 }
 .account-card {
+  display: grid;
+  gap: var(--space-3);
+}
+.account-summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
 }
-.account-card h3 {
+.account-identity h3 {
   margin: 0;
   font-size: var(--text-m);
   overflow-wrap: anywhere;
 }
-.account-card .muted {
+.account-identity .muted {
   margin: 2px 0 0;
   font-size: var(--text-s);
 }
-.account-card .account-status {
-  margin: 6px 0 0;
+.account-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--status-ok);
 }
-.account-card .card-actions {
+.account-dot.needs_attention,
+.account-dot.warn {
+  background: var(--status-warn);
+}
+.account-dot.unavailable,
+.account-dot.disconnected {
+  background: var(--text-faint);
+}
+.account-actions {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.account-card .partial-banner {
-  grid-column: 1 / -1;
+.account-upgrade {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  background: var(--surface-page);
+}
+.account-upgrade p {
+  margin: 0;
+  font-size: var(--text-s);
+}
+.account-card .card-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.account-share {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-s);
+}
+.account-share .ui-button.quiet,
+.one-button-links .ui-button.quiet,
+.ready-partial .ui-button.quiet {
+  min-height: 28px;
+  padding: 0;
+  color: var(--action);
+  text-decoration: underline;
+}
+.advanced-label {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.advanced-links {
+  margin: 10px 0 6px;
+  font-size: var(--text-s);
+}
+.advanced-links a {
+  color: var(--action);
+}
+.advanced-shared {
+  margin: 8px 0 12px;
+}
+.reconnect-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 14px 18px;
+  border-left: 4px solid var(--status-warn);
+  background: var(--status-warn-soft);
+}
+.reconnect-banner p {
+  margin: 0;
+  font-size: var(--text-s);
+}
+.ready-panel {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 22px;
+}
+.ready-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--text-l);
+}
+.ready-panel p {
+  margin: 0;
+}
+.ready-panel .ai-panel {
+  width: 100%;
+}
+.ready-panel .app-steps {
+  margin-top: 4px;
+}
+.connect-another {
+  padding: 14px 18px;
+}
+.connect-another a {
+  color: var(--action);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.connect-another a:hover {
+  text-decoration: underline;
+}
+.connect-embedded {
+  padding: 4px 14px 8px;
+}
+.connect-account-context {
+  margin: 6px 0 12px;
+  color: var(--text-muted);
+  font-size: var(--text-s);
+}
+.one-button .connect-help {
+  max-width: 62ch;
+}
+.one-button-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin: 10px 0 0;
+  font-size: var(--text-s);
+}
+.one-button-links a {
+  color: var(--action);
+  text-decoration: underline;
+}
+.connect-note {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  background: var(--status-warn-soft);
+  font-size: var(--text-s);
+}
+.home-header .page-actions .ui-button {
+  min-height: 40px;
 }
 .selected-note {
   color: var(--text-muted);
@@ -769,4 +913,44 @@
 }
 .connect-panel .ai-panel code {
   overflow-wrap: anywhere;
+}
+
+/* Visual contract: compact phone layout for Home, Accounts and Settings nav. */
+@media (max-width: 680px) {
+  .home-header .page-actions .ui-button {
+    width: auto;
+  }
+  .topbar-actions .ui-button {
+    display: none;
+  }
+  .settings-content,
+  .account-card,
+  .account-summary {
+    min-width: 0;
+  }
+  .advanced-links {
+    overflow-wrap: anywhere;
+  }
+  .account-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .account-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .reconnect-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ready-panel {
+    padding: 16px;
+  }
+  .settings-nav ul {
+    overflow-x: visible;
+    flex-wrap: wrap;
+  }
+  .settings-nav-link {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }

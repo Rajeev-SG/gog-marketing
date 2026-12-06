@@ -92,6 +92,18 @@ header {
 .notice a {
   text-decoration: underline;
 }
+.notice-action {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.notice-action:disabled {
+  cursor: default;
+}
 main {
   flex: 1;
   min-height: 0;
