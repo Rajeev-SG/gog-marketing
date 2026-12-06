@@ -162,66 +162,57 @@ test.describe("@deterministic workspace routes (D05, IA refresh)", () => {
     await expect(page.locator("h1")).toHaveText("AI tools");
   });
 
-  test("the sidebar has three destinations and Settings shows what needs attention", async ({
-    page,
-  }) => {
+  test("the sidebar has three destinations and Settings opens Accounts", async ({ page }) => {
     await openHome(page);
     const primary = page.getByRole("navigation", { name: "Primary" });
     await expect(primary.getByRole("link")).toHaveText([/Home/, /Chat/, /Settings/]);
-    // Fixture: tools are off for an account with data, and one AI request was blocked.
-    await expect(primary.getByRole("link", { name: /Settings/ })).toContainText("2");
+    // Per-account actions carry the work; no dead count badge on Settings.
+    await expect(primary.getByRole("link", { name: /Settings/ })).toHaveText("Settings");
     await primary.getByRole("link", { name: /Settings/ }).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.locator("h1")).toHaveText("Settings");
+    await expect(page.locator("h1")).toHaveText("Google accounts");
     await expect(primary.getByRole("link", { name: /Settings/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
     await expect(page.locator("#main-content")).toBeFocused();
     const sections = page.getByRole("navigation", { name: "Settings sections" });
-    await sections.getByRole("link", { name: /AI tools/ }).click();
-    await expect(page).toHaveURL(/\/settings\/tools$/);
-    await expect(page.locator("h1")).toHaveText("AI tools");
+    await expect(sections.getByRole("link")).toHaveCount(3);
+    await sections.getByRole("link", { name: /Connect AI apps/ }).click();
+    await expect(page).toHaveURL(/\/settings\/connect-ai$/);
+    await expect(page.locator("h1")).toHaveText("Connect AI apps");
   });
 });
 
-test.describe("@deterministic settings overview (IA refresh)", () => {
-  test("lists what needs attention, most urgent first, each with a fix", async ({ page }) => {
+test.describe("@deterministic settings sections (IA refresh)", () => {
+  test("Settings has exactly Accounts, Connect AI apps and Activity", async ({ page }) => {
     await openHome(page, undefined, { path: "/settings" });
-    const panel = page.locator(".attention-panel");
-    await expect(panel.getByRole("heading", { level: 2 })).toHaveText(
-      "2 things need your attention",
-    );
-    await expect(panel.locator(".attention-item")).toHaveText([
-      /Choose AI tools for owner@example.com/,
-      /1 AI request blocked or failed in the last 7 days/,
-    ]);
-    await panel.getByRole("link", { name: "Choose AI tools" }).click();
-    await expect(page).toHaveURL(/\/settings\/tools\?account=conn-populated$/);
-    // The same item is repeated where it can be fixed.
-    await expect(page.locator(".attention-panel")).toContainText("Choose AI tools");
+    await expect(page.locator("h1")).toHaveText("Google accounts");
     const sections = page.getByRole("navigation", { name: "Settings sections" });
-    await expect(sections.getByRole("link", { name: /AI tools/ })).toContainText("needs attention");
-    await expect(sections.getByRole("link", { name: /Data access/ })).not.toContainText(
-      "needs attention",
-    );
+    await expect(sections.getByRole("link")).toHaveCount(3);
+    await expect(sections.getByRole("link", { name: /Accounts/ })).toBeVisible();
+    await expect(sections.getByRole("link", { name: /Connect AI apps/ })).toBeVisible();
+    await expect(sections.getByRole("link", { name: /Activity/ })).toBeVisible();
+    // Data access and AI tools are account-scoped pages reached from Advanced.
+    await expect(sections.getByRole("link", { name: /Data access/ })).toHaveCount(0);
+    await expect(sections.getByRole("link", { name: /AI tools/ })).toHaveCount(0);
   });
 
-  test("says so plainly when nothing needs attention", async ({ page }) => {
-    await openHome(page, undefined, { path: "/settings", toolsEnabled: true, activity: [] });
-    await expect(page.getByRole("heading", { name: "Nothing needs your attention" })).toBeVisible();
-    await expect(
-      page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Settings/ }),
-    ).toHaveText("Settings");
+  test("Accounts has one primary connect action and one card per account", async ({ page }) => {
+    await openHome(page, undefined, { path: "/settings/accounts" });
+    await expect(page.getByRole("link", { name: /Connect Google account/ })).toHaveCount(0);
+    await expect(page.locator(".account-card")).toHaveCount(2);
+    await expect(page.getByText("Connect another Google account")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /More actions/ })).toHaveCount(0);
   });
 
-  test("Home shows attention items the setup guide doesn't already cover", async ({ page }) => {
+  test("Home is quiet: no attention panel, metrics or service table", async ({ page }) => {
     await openHome(page);
-    // "Choose AI tools" is the setup guide's next step, so it isn't repeated.
-    await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "1 thing needs your attention" })).toBeVisible();
-    await expect(page.locator(".metric-strip")).toContainText("2 to review");
-    await expect(page.getByRole("heading", { name: "How access works" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Your AI apps can use Google" })).toBeVisible();
+    await expect(page.locator(".attention-panel")).toHaveCount(0);
+    await expect(page.locator(".metric-strip")).toHaveCount(0);
+    await expect(page.locator(".service-table")).toHaveCount(0);
+    await expect(page.locator(".account-card")).toHaveCount(2);
   });
 });
 
@@ -237,37 +228,29 @@ test.describe("@deterministic activity log (N01)", () => {
   });
 });
 
-test.describe("@deterministic home overview (D02, L01, L03)", () => {
-  test("service rows count every granting account and open that service's assets", async ({
-    page,
-  }) => {
-    await openHome(page);
-    const analytics = page.locator(".service-row", { hasText: "Google Analytics" });
-    // Both fixture accounts granted Analytics; only one has discovered assets.
-    await expect(analytics).toContainText("2 accounts");
-    await expect(analytics).toContainText("2 of 2");
-    await expect(page.locator(".service-row", { hasText: "Google Tag Manager" })).toContainText(
-      "1 account",
-    );
-    await page.locator(".service-row", { hasText: "Google Tag Manager" }).click();
-    await expect(page).toHaveURL(/\/settings\/data\?service=tagmanager/);
-    await expect(page.getByRole("tab", { name: /Google Tag Manager/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(page.locator(".service-mark").first()).toHaveAttribute("aria-hidden", "true");
-  });
-
-  test("the setup banner shows only while setup is incomplete", async ({ page }) => {
-    await openHome(page);
-    await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Choose AI tools" })).toBeVisible();
-  });
-
-  test("the setup banner is hidden once every step is complete", async ({ page }) => {
+test.describe("@deterministic quiet home (visual contract)", () => {
+  test("one card per account with the runnable tool count", async ({ page }) => {
     await openHome(page, undefined, { toolsEnabled: true });
-    await expect(page.locator(".metric-strip")).toBeVisible();
+    const cards = page.locator(".account-card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText(/tools? usable/);
+    // The old services table and KPI tiles are gone.
+    await expect(page.locator(".service-row")).toHaveCount(0);
+    await expect(page.locator(".metric-strip")).toHaveCount(0);
+  });
+
+  test("Advanced is folded away on every card", async ({ page }) => {
+    await openHome(page);
+    for (const button of await page.getByRole("button", { name: /Advanced/ }).all()) {
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  test("no setup banner or attention card remains", async ({ page }) => {
+    await openHome(page);
     await expect(page.getByRole("heading", { name: "Finish setting up" })).toHaveCount(0);
+    await expect(page.locator(".attention-panel")).toHaveCount(0);
+    await expect(page.locator(".metric-strip")).toHaveCount(0);
   });
 });
 
@@ -290,16 +273,12 @@ test.describe("@deterministic account context (U03, D01, N04)", () => {
     await expect(page.locator("#assets")).toContainText("empty@example.com");
   });
 
-  test("the account menu names its account, closes on Escape and returns focus", async ({
-    page,
-  }) => {
+  test("Advanced reveals Disconnect in red and no overflow menu", async ({ page }) => {
     await openHome(page, undefined, { path: "/settings/accounts" });
-    const trigger = page.getByRole("button", { name: "More actions for owner@example.com" });
-    await trigger.click();
-    await expect(page.getByRole("menu")).toContainText("Actions for owner@example.com");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    const card = page.locator('.account-card[data-settings-account="conn-populated"]');
+    await card.getByRole("button", { name: /Advanced/ }).click();
+    await expect(card.getByRole("button", { name: "Disconnect" })).toHaveClass(/danger/);
+    await expect(page.getByRole("button", { name: /More actions/ })).toHaveCount(0);
   });
 
   test("disconnect asks first in an accessible dialog; Cancel changes nothing", async ({
@@ -307,9 +286,11 @@ test.describe("@deterministic account context (U03, D01, N04)", () => {
   }) => {
     const posts: string[] = [];
     await openHome(page, undefined, { path: "/settings/accounts", posts });
+    const card = page.locator('.account-card[data-settings-account="conn-populated"]');
     const open = async () => {
-      await page.getByRole("button", { name: "More actions for owner@example.com" }).click();
-      await page.getByRole("menuitem", { name: "Disconnect account" }).click();
+      if ((await card.getByRole("button", { name: "Disconnect" }).count()) === 0)
+        await card.getByRole("button", { name: /Advanced/ }).click();
+      await card.getByRole("button", { name: "Disconnect" }).click();
     };
     await open();
     const dialog = page.getByRole("alertdialog", { name: "Disconnect owner@example.com?" });
@@ -318,20 +299,24 @@ test.describe("@deterministic account context (U03, D01, N04)", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(posts).toEqual([]);
     await open();
-    await page.getByRole("button", { name: "Disconnect account" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Disconnect owner@example.com?" });
+    await confirm.getByRole("button", { name: "Disconnect account" }).click();
     await expect.poll(() => posts).toEqual(["/api/google/connections/conn-populated/disconnect"]);
   });
 
-  test("Change shared services opens the targeted form without starting OAuth", async ({
+  test("a targeted reconnect opens the shared-services form without starting OAuth", async ({
     page,
   }) => {
     const connectBodies: unknown[] = [];
-    await openHome(page, undefined, { path: "/settings/accounts", connectBodies });
-    await page.getByRole("button", { name: "More actions for owner@example.com" }).click();
-    await page.getByRole("menuitem", { name: "Change shared services" }).click();
-    await expect(page).toHaveURL(/\/settings\/accounts\?update=conn-populated#connect$/);
+    await openHome(page, undefined, {
+      path: "/settings/accounts?update=conn-populated#connect",
+      connectBodies,
+    });
     await expect(
       page.getByRole("heading", { name: "Change shared services for owner@example.com" }),
+    ).toBeVisible();
+    await expect(
+      page.locator('.account-card[data-settings-account="conn-populated"]'),
     ).toBeVisible();
     expect(connectBodies).toEqual([]);
   });
@@ -342,7 +327,7 @@ test.describe("@deterministic account context (U03, D01, N04)", () => {
     await card.getByRole("button", { name: /Advanced/ }).click();
     await expect(card.getByRole("link", { name: "Choose assets" })).toHaveAttribute(
       "href",
-      "/settings/data?account=conn-empty",
+      "/settings/data?account=conn-empty#assets",
     );
     await expect(card.getByRole("link", { name: "Choose tools" })).toHaveAttribute(
       "href",
@@ -443,13 +428,22 @@ test.describe("@deterministic tool permissions (#107)", () => {
   });
 });
 
-/** Move between Settings sections client-side, as a user would. */
+/** Move between Settings pages client-side, as a user would (data/tools are not in the nav). */
+const SECTION_HREF: Record<string, string> = {
+  Accounts: "/settings/accounts",
+  "Connect AI apps": "/settings/connect-ai",
+  Activity: "/settings/activity",
+  "Data access": "/settings/data",
+  "AI tools": "/settings/tools",
+  Overview: "/settings/accounts",
+};
 async function openSection(page: import("@playwright/test").Page, name: string) {
-  await page
-    .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("link", { name: new RegExp(name) })
-    .click();
-  await expect(page.locator("h1")).toHaveText(name === "Overview" ? "Settings" : name);
+  const href = SECTION_HREF[name]!;
+  await page.evaluate((target) => {
+    history.pushState(null, "", target);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, href);
+  await expect(page.locator("h1")).toHaveText(name === "Overview" ? "Google accounts" : name);
 }
 async function draftAssetAndTool(page: import("@playwright/test").Page) {
   await toggle(page.getByRole("checkbox", { name: "Google Analytics 4 asset 1" }));
@@ -468,7 +462,7 @@ test.describe("@deterministic one save model (D03 decision A)", () => {
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     await expect(bar).toContainText("Unsaved: 1 asset change and tool permission changes");
     await openSection(page, "Overview");
-    await expect(page.getByText("You have unsaved changes.")).toBeVisible();
+    await expect(bar).toBeVisible();
     await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(1);
     await bar.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(() => posts).toEqual(["/api/google/tools", "/api/google/grants"]);
@@ -552,9 +546,10 @@ test.describe("@deterministic accessibility beyond axe (#146 §3)", () => {
     await expect(page.locator("#main-content")).toBeFocused();
     // The settings sections come before the page content in tab order.
     const sections = page.getByRole("navigation", { name: "Settings sections" });
-    await sections.getByRole("link", { name: /Data access/ }).focus();
+    await sections.getByRole("link", { name: /Accounts/ }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("h1")).toHaveText("Data access");
+    await expect(page.locator("h1")).toHaveText("Google accounts");
+    await openSection(page, "AI tools");
     const picker = page.getByRole("button", { name: /Google account/ });
     await picker.focus();
     await page.keyboard.press("Enter");

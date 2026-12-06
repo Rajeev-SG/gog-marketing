@@ -186,10 +186,14 @@ describe("React workspace focus mapping (#155)", () => {
       value: "analytics" + NUL + "properties/123",
     });
     expect(focusTarget({ ...base, tool: "", resource: "" })).toEqual({
+      attribute: "data-settings-service",
+      value: "analytics",
+    });
+    expect(focusTarget({ ...base, section: "accounts", tool: "", resource: "" })).toEqual({
       attribute: "data-settings-account",
       value: "conn-1",
     });
-    expect(focusTarget({ ...base, account: "", tool: "", resource: "" })).toBeNull();
+    expect(focusTarget({ ...base, account: "", service: "", tool: "", resource: "" })).toBeNull();
   });
 
   it("uses one plain-language line per reason", () => {

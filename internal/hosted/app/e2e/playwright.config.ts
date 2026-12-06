@@ -16,6 +16,8 @@ export default defineConfig({
     "audit-regressions.spec.ts",
     "onboarding-ready.spec.ts",
     "visual-capture.spec.ts",
+    "visual-contract.spec.ts",
+    "suggestion-gate.spec.ts",
     "ui-actions.spec.ts",
   ],
   fullyParallel: false,

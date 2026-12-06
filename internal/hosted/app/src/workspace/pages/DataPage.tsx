@@ -518,65 +518,72 @@ function ToolPanel({ connection }: { connection: Connection }) {
               ).length;
               const canEdit = group.tools.filter((tool) => tool.write).length;
               return (
-                <Disclosure
-                  key={group.service}
-                  className="tool-group"
-                  defaultExpanded={Boolean(search)}
-                  title={
-                    <>
-                      <ServiceMark service={group.service} />
-                      {serviceLabel(group.service)}
-                      {!group.shared && (
-                        <span className="status needs_attention">Not shared · can’t run</span>
-                      )}
-                    </>
-                  }
-                  meta={`${enabled} of ${group.tools.length} on${canEdit ? ` · ${canEdit} can change data` : ""}`}
-                >
-                  <ul className="tool-group-rows">
-                    {group.tools.map((tool) => {
-                      const choice = ws.toolChoices.get(tool.name);
-                      if (!choice) return null;
-                      return (
-                        <li key={tool.name} className="tool-choice" data-settings-tool={tool.name}>
-                          <Checkbox
-                            isSelected={choice.enabled}
-                            onChange={(on) => void toggleTool(tool, on)}
-                            description={
-                              <>
-                                <span className="tool-machine-id">{tool.name}</span>
-                                <span className={"tool-kind " + (tool.write ? "changes" : "reads")}>
-                                  {tool.write ? "Changes Google data" : "Read only"}
-                                </span>
-                              </>
-                            }
+                <div key={group.service} data-settings-service={group.service}>
+                  <Disclosure
+                    className="tool-group"
+                    defaultExpanded={Boolean(search) || settingsFocus()?.service === group.service}
+                    title={
+                      <>
+                        <ServiceMark service={group.service} />
+                        {serviceLabel(group.service)}
+                        {!group.shared && (
+                          <span className="status needs_attention">Not shared · can’t run</span>
+                        )}
+                      </>
+                    }
+                    meta={`${enabled} of ${group.tools.length} on${canEdit ? ` · ${canEdit} can change data` : ""}`}
+                  >
+                    <ul className="tool-group-rows">
+                      {group.tools.map((tool) => {
+                        const choice = ws.toolChoices.get(tool.name);
+                        if (!choice) return null;
+                        return (
+                          <li
+                            key={tool.name}
+                            className="tool-choice"
+                            data-settings-tool={tool.name}
                           >
-                            {toolActionLabel(tool)}
-                          </Checkbox>
-                          {tool.write && (
                             <Checkbox
-                              className="tool-destructive"
-                              aria-label={`Also allow deleting or replacing data with ${readableToolLabel(tool)}`}
-                              isSelected={choice.allowDestructive}
-                              isDisabled={!choice.enabled}
-                              onChange={(on) => void toggleDestructive(tool, on)}
+                              isSelected={choice.enabled}
+                              onChange={(on) => void toggleTool(tool, on)}
+                              description={
+                                <>
+                                  <span className="tool-machine-id">{tool.name}</span>
+                                  <span
+                                    className={"tool-kind " + (tool.write ? "changes" : "reads")}
+                                  >
+                                    {tool.write ? "Changes Google data" : "Read only"}
+                                  </span>
+                                </>
+                              }
                             >
-                              Also allow deleting or replacing data
+                              {toolActionLabel(tool)}
                             </Checkbox>
-                          )}
-                          <AriaDisclosure className="tool-details">
-                            <AriaButton slot="trigger" className="tool-details-trigger">
-                              Technical description
-                            </AriaButton>
-                            <DisclosurePanel>
-                              <p>{tool.description}</p>
-                            </DisclosurePanel>
-                          </AriaDisclosure>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </Disclosure>
+                            {tool.write && (
+                              <Checkbox
+                                className="tool-destructive"
+                                aria-label={`Also allow deleting or replacing data with ${readableToolLabel(tool)}`}
+                                isSelected={choice.allowDestructive}
+                                isDisabled={!choice.enabled}
+                                onChange={(on) => void toggleDestructive(tool, on)}
+                              >
+                                Also allow deleting or replacing data
+                              </Checkbox>
+                            )}
+                            <AriaDisclosure className="tool-details">
+                              <AriaButton slot="trigger" className="tool-details-trigger">
+                                Technical description
+                              </AriaButton>
+                              <DisclosurePanel>
+                                <p>{tool.description}</p>
+                              </DisclosurePanel>
+                            </AriaDisclosure>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Disclosure>
+                </div>
               );
             })}
           </div>

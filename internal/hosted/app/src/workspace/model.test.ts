@@ -5,6 +5,7 @@ import {
   attentionItems,
   changedGrants,
   hiddenToolCount,
+  missingServiceRequest,
   recentBlockedCount,
   toolSummary,
   visibleToolGroups,
@@ -305,5 +306,58 @@ describe("settings attention (IA refresh)", () => {
         now,
       ),
     ).toBe(2);
+  });
+});
+
+describe("Custom re-consent stays narrow", () => {
+  const tools: Tool[] = [
+    {
+      name: "analytics_run_report",
+      service: "analytics",
+      description: "",
+      write: false,
+      enabled: true,
+      allowDestructive: false,
+    },
+    {
+      name: "tagmanager_update_tag",
+      service: "tagmanager",
+      description: "",
+      write: true,
+      enabled: true,
+      allowDestructive: false,
+    },
+  ];
+  const custom: Connection = {
+    id: "conn-custom",
+    email: "owner@example.com",
+    status: "active",
+    accessMode: "custom",
+    discovery: {},
+    services: ["Google Tag Manager"],
+    resources: [],
+    grantedScopes: [],
+  };
+
+  it("asks only for the service of a stranded enabled tool and adds no write scope", () => {
+    expect(missingServiceRequest(custom, ["analytics", "tagmanager", "drive"], tools)).toEqual({
+      connectionId: "conn-custom",
+      mode: "custom",
+      services: ["tagmanager", "analytics"],
+      writeServices: [],
+    });
+  });
+
+  it("returns null when no enabled tool is blocked", () => {
+    const disabled = tools.map((tool) => ({ ...tool, enabled: false }));
+    expect(
+      missingServiceRequest(custom, ["analytics", "tagmanager", "drive"], disabled),
+    ).toBeNull();
+  });
+
+  it("keeps the direct mode for an all-mode account", () => {
+    expect(
+      missingServiceRequest({ ...custom, accessMode: "all" }, ["analytics", "tagmanager"], tools),
+    ).toEqual({ connectionId: "conn-custom", mode: "all" });
   });
 });
