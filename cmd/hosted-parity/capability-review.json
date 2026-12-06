@@ -440,6 +440,145 @@
         "https://www.googleapis.com/auth/presentations",
         "https://www.googleapis.com/auth/presentations.readonly"
       ]
+    },
+    "properties.audienceExports.query": {
+      "http_method": "POST",
+      "path": "v1beta/{+name}:query",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics",
+        "https://www.googleapis.com/auth/analytics.readonly"
+      ]
+    },
+    "properties.audienceLists.query": {
+      "http_method": "POST",
+      "path": "v1alpha/{+name}:query",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics",
+        "https://www.googleapis.com/auth/analytics.readonly"
+      ]
+    },
+    "accounts.searchChangeHistoryEvents": {
+      "http_method": "POST",
+      "path": "v1alpha/{+account}:searchChangeHistoryEvents",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "accounts.runAccessReport": {
+      "http_method": "POST",
+      "path": "v1alpha/{+entity}:runAccessReport",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics",
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.runAccessReport": {
+      "http_method": "POST",
+      "path": "v1alpha/{+entity}:runAccessReport",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics",
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.rollupPropertySourceLinks.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/rollupPropertySourceLinks",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.subpropertyEventFilters.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/subpropertyEventFilters",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.subpropertyEventFilters.patch": {
+      "http_method": "PATCH",
+      "path": "v1alpha/{+name}",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.displayVideo360AdvertiserLinks.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/displayVideo360AdvertiserLinks",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.displayVideo360AdvertiserLinks.patch": {
+      "http_method": "PATCH",
+      "path": "v1alpha/{+name}",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.displayVideo360AdvertiserLinkProposals.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/displayVideo360AdvertiserLinkProposals",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.displayVideo360AdvertiserLinkProposals.approve": {
+      "http_method": "POST",
+      "path": "v1alpha/{+name}:approve",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.displayVideo360AdvertiserLinkProposals.cancel": {
+      "http_method": "POST",
+      "path": "v1alpha/{+name}:cancel",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.searchAds360Links.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/searchAds360Links",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.searchAds360Links.patch": {
+      "http_method": "PATCH",
+      "path": "v1alpha/{+name}",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.adSenseLinks.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/adSenseLinks",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.firebaseLinks.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/firebaseLinks",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.bigQueryLinks.create": {
+      "http_method": "POST",
+      "path": "v1alpha/{+parent}/bigQueryLinks",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
+    },
+    "properties.bigQueryLinks.patch": {
+      "http_method": "PATCH",
+      "path": "v1alpha/{+name}",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ]
     }
   },
   "entries": [
@@ -457,7 +596,7 @@
       ],
       "resource_model": "Apps Script project source content (Content + File resources) fetched by script ID, materialized as local script files in the target directory",
       "constraint": "Local project download is ALREADY supported by CLI pull and source JSON by appscript_content. Hosted pull must not write arbitrary server directories; any downloadable archive needs bounded artifact/local-client materialization. No paid assessment barrier.",
-      "source_evidence": "internal/cmd/appscript_pull.go:26 (Run), requireAppScriptService + svc.Projects.GetContent(scriptID).Context(ctx).Do(); prior product_limited label not corroborated by any missing allowlisted scope — script.projects.readonly is approved and the operation is a fixed-schema read plus local file write",
+      "source_evidence": "internal/cmd/appscript_pull.go:26 (Run), requireAppScriptService + svc.Projects.GetContent(scriptID).Context(ctx).Do(); prior product_limited label not corroborated by any missing allowlisted scope \u2014 script.projects.readonly is approved and the operation is a fixed-schema read plus local file write",
       "existing_tool": "appscript_content",
       "controller_notes": [
         "Controller resolved native helper/behavior and checked official method scopes; worker classification is not authoritative."
@@ -1139,7 +1278,7 @@
         "https://www.googleapis.com/auth/drive.file"
       ],
       "resource_model": "URL source inserts directly; local-file source uploads to Drive and temporarily makes the file public so Docs can fetch it",
-      "constraint": "URL path is fixed-schema and adapter-ready; local-file path delegates to runURL/runFile (methods inferred, not proven in shown code) and requires an explicit confirm for temporary anynononymous sharing — grant lifecycle (upload → share → insert → revoke/cleanup) must be designed before hosting; not a paid-audit requirement",
+      "constraint": "URL path is fixed-schema and adapter-ready; local-file path delegates to runURL/runFile (methods inferred, not proven in shown code) and requires an explicit confirm for temporary anynononymous sharing \u2014 grant lifecycle (upload \u2192 share \u2192 insert \u2192 revoke/cleanup) must be designed before hosting; not a paid-audit requirement",
       "source_evidence": "internal/cmd/docs_insert_image.go:23 (DocsInsertImageCmd.Run; confirmDestructiveChecked for temporary public share; delegation to c.runURL/c.runFile unproven)",
       "native_handler": {
         "file": "internal/cmd/docs_insert_image.go",
@@ -1363,7 +1502,7 @@
         "https://www.googleapis.com/auth/drive.file"
       ],
       "resource_model": "Uploads replacement image to Drive then batchUpdate ReplaceImage/InlineObject; local-file path uploads via Drive, URL path fetched by Docs",
-      "constraint": "Local-file variant temporarily shares the uploaded image publicly (permissions anyone) before delete — changes file grants; needs a transport design that avoids or tightly scopes/confirms that grant change",
+      "constraint": "Local-file variant temporarily shares the uploaded image publicly (permissions anyone) before delete \u2014 changes file grants; needs a transport design that avoids or tightly scopes/confirms that grant change",
       "source_evidence": "docs_replace_image.go:17 (confirmDestructiveChecked public share; replaceImageFile/replaceImageURL)",
       "native_handler": {
         "file": "internal/cmd/docs_replace_image.go",
@@ -2431,7 +2570,7 @@
         "https://www.googleapis.com/auth/forms.body"
       ],
       "resource_model": "Watch resource bound to a form, targeting a Cloud Pub/Sub topic with an event type",
-      "constraint": "Typed official-API call, but depends on an external Pub/Sub topic (topicName, push delivery) — watch delivery infrastructure must be designed before hostability; prior requires_audit label treated as unreviewed-engineering note, not a paid-assessment requirement Customer Pub/Sub destination, event-export authority and any recurring infrastructure cost require explicit tenant configuration/approval; the scopes themselves are approved, not a paid-assessment blocker.",
+      "constraint": "Typed official-API call, but depends on an external Pub/Sub topic (topicName, push delivery) \u2014 watch delivery infrastructure must be designed before hostability; prior requires_audit label treated as unreviewed-engineering note, not a paid-assessment requirement Customer Pub/Sub destination, event-export authority and any recurring infrastructure cost require explicit tenant configuration/approval; the scopes themselves are approved, not a paid-assessment blocker.",
       "source_evidence": "internal/cmd/forms_watch.go:22 (Forms.Watches.Create with CloudPubsubTopic topicName + eventType; dry-run gate present)",
       "controller_notes": [
         "Controller resolved native helper/behavior and checked official method scopes; worker classification is not authoritative."
@@ -3681,7 +3820,7 @@
         "https://www.googleapis.com/auth/drive.file"
       ],
       "resource_model": "Exports presentation to pptx/pdf via Drive export into a local output path",
-      "constraint": "Binary local-file output needs transport/output design; overwrite check retained; prior product_limited reclassified — not an audit matter",
+      "constraint": "Binary local-file output needs transport/output design; overwrite check retained; prior product_limited reclassified \u2014 not an audit matter",
       "source_evidence": "internal/cmd/slides.go:85 via exportViaDrive/drive.files.export",
       "native_handler": {
         "file": "internal/cmd/slides.go",
@@ -4138,6 +4277,391 @@
         "file": "internal/cmd/slides_thumbnail.go",
         "line_at_review": 24,
         "receiver": "SlidesThumbnailCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "google_methods": [
+        "properties.audienceExports.query"
+      ],
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+      "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+      "command": "analytics audience-exports query",
+      "native_handler": {
+        "file": "internal/cmd/analytics_audience_exports.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsAudienceExportsQueryCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "google_methods": [
+        "properties.audienceLists.query"
+      ],
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+      "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+      "command": "analytics audience-lists query",
+      "native_handler": {
+        "file": "internal/cmd/analytics_data_alpha.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsAudienceListsQueryCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "google_methods": [
+        "accounts.searchChangeHistoryEvents"
+      ],
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+      "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+      "command": "analytics change-history",
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_reads_extra.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsChangeHistoryCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "google_methods": [
+        "accounts.runAccessReport"
+      ],
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+      "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+      "command": "analytics access-report account",
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_reads_extra.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsAccessReportAccountCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "google_methods": [
+        "properties.runAccessReport"
+      ],
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.readonly",
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "User-level GA4 report rows (pseudonymous audience identifiers, actor emails or access records) exposed through one property or account grant",
+      "constraint": "CLI-only until a distinct, explicitly disclosed exposure permission exists. Delete/replace/publish consent must never authorize this read. Hosted/agent exposure is disabled pending UI coordination (#159); this is a local product-safety decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; internal/hosted/runner bindings remain dormant until a separate permission is approved",
+      "command": "analytics access-report property",
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_reads_extra.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsAccessReportPropertyCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+      "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+      "command": "analytics rollup-source-links create",
+      "google_methods": [
+        "properties.rollupPropertySourceLinks.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_config_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsRollupSourceLinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+      "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+      "command": "analytics subproperty-filters create",
+      "google_methods": [
+        "properties.subpropertyEventFilters.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_rule_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsSubpropertyFiltersCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that embeds a second property ID (rollup source or subproperty filter target)",
+      "constraint": "CLI-only until the hosted approval model can authorize both property IDs under the same connection with explicit owner approval. Not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/mcp_marketing.go filterAnalyticsSensitiveTools; runner bindings removed until dual-resource approval exists",
+      "command": "analytics subproperty-filters update",
+      "google_methods": [
+        "properties.subpropertyEventFilters.patch"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_admin_rule_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsSubpropertyFiltersUpdateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics dv360-links create",
+      "google_methods": [
+        "properties.displayVideo360AdvertiserLinks.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsDV360LinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics dv360-links update",
+      "google_methods": [
+        "properties.displayVideo360AdvertiserLinks.patch"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsDV360LinksUpdateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics dv360-link-proposals create",
+      "google_methods": [
+        "properties.displayVideo360AdvertiserLinkProposals.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsDV360ProposalsCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics dv360-link-proposals approve",
+      "google_methods": [
+        "properties.displayVideo360AdvertiserLinkProposals.approve"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsDV360ProposalsApproveCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics dv360-link-proposals cancel",
+      "google_methods": [
+        "properties.displayVideo360AdvertiserLinkProposals.cancel"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsDV360ProposalsCancelCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics searchads-links create",
+      "google_methods": [
+        "properties.searchAds360Links.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsSearchAdsLinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics searchads-links update",
+      "google_methods": [
+        "properties.searchAds360Links.patch"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsSearchAdsLinksUpdateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics adsense-links create",
+      "google_methods": [
+        "properties.adSenseLinks.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsAdSenseLinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics firebase-links create",
+      "google_methods": [
+        "properties.firebaseLinks.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsFirebaseLinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics bigquery-links create",
+      "google_methods": [
+        "properties.bigQueryLinks.create"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsBigQueryLinksCreateCmd"
+      }
+    },
+    {
+      "scope_boundary": "within_current_allowlist",
+      "paid_assessment": "not_required_for_approved_scope_variant",
+      "hostability": "owner_excluded",
+      "scopes": [
+        "https://www.googleapis.com/auth/analytics.edit"
+      ],
+      "resource_model": "GA4 property write that grants or changes access for an external partner (DV360/SA360 advertiser, AdSense client, Firebase project or BigQuery project)",
+      "constraint": "CLI-only until a same-connection verified partner resource grant exists. This is a local authorization-model decision, not a Google scope or paid-assessment blocker.",
+      "source_evidence": "internal/cmd/analytics_cross_party_writes.go; no MCP tool registration or runner binding exists",
+      "command": "analytics bigquery-links update",
+      "google_methods": [
+        "properties.bigQueryLinks.patch"
+      ],
+      "native_handler": {
+        "file": "internal/cmd/analytics_cross_party_writes.go",
+        "line_at_review": 1,
+        "receiver": "AnalyticsBigQueryLinksUpdateCmd"
       }
     }
   ]

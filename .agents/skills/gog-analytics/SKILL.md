@@ -28,26 +28,54 @@ gog --readonly --account user@example.com analytics --help
 
 | Command | Purpose |
 | --- | --- |
+| `access-report` | Read GA4 data-access reports |
+| `account-resources` | Read full GA4 account resources |
 | `accounts` | List GA4 account summaries |
+| `adsense-links` | Read GA4 AdSense links |
+| `annotations` | Read GA4 reporting data annotations |
+| `attribution` | Read GA4 attribution settings |
+| `audience-exports` | GA4 audience exports (Analytics Data API) |
+| `audience-lists` | GA4 audience lists (Data API alpha) |
 | `audiences` | GA4 audience definitions |
 | `batch` | Run up to five GA4 reports in one batch |
 | `batch-pivot` | Run up to five GA4 pivot reports in one batch |
 | `bigquery-links` | Read GA4 BigQuery links |
+| `calculated-metrics` | Read GA4 calculated metrics |
+| `change-history` | Read GA4 account change history |
 | `channel-groups` | Read GA4 channel group definitions |
 | `compatibility` | Check GA4 dimension and metric compatibility |
+| `conversion-events` | Read GA4 conversion events |
 | `custom-dimensions` | GA4 custom dimensions |
 | `custom-metrics` | GA4 custom metrics |
+| `data-sharing` | Read GA4 account data-sharing settings |
 | `datastreams` | GA4 data streams |
+| `dv360-link-proposals` | Read GA4 Display & Video 360 link proposals |
+| `dv360-links` | Read GA4 Display & Video 360 advertiser links |
+| `event-edit-rules` | Read GA4 event edit rules |
 | `event-rules` | Read GA4 event creation rules |
+| `expanded-datasets` | Read GA4 expanded data sets |
+| `firebase-links` | Read GA4 Firebase links |
 | `funnel` | Run a GA4 alpha funnel report |
+| `google-signals` | Read GA4 Google Signals settings |
 | `googleads-links` | GA4 Google Ads links |
 | `keyevents` | GA4 key events |
+| `measurement-protocol-secrets` | Read GA4 Measurement Protocol secrets |
 | `metadata` | GA4 Analytics Data API metadata |
 | `pivot` | Run a GA4 pivot report (Analytics Data API) |
 | `properties` | GA4 properties |
+| `quotas` | GA4 property quota snapshot (Data API alpha) |
 | `realtime` | Run a GA4 realtime report (e.g. eventName/eventCount) |
+| `recurring-audience-lists` | GA4 recurring audience lists (Data API alpha) |
 | `report` | Run a GA4 report (Analytics Data API) |
+| `report-tasks` | GA4 asynchronous report tasks (Data API alpha) |
+| `reporting-identity` | Read GA4 reporting identity settings |
 | `retention` | GA4 retention settings |
+| `rollup-source-links` | Read GA4 rollup property source links |
+| `searchads-links` | Read GA4 Search Ads 360 links |
+| `skadnetwork-schema` | Read GA4 SKAdNetwork conversion value schemas |
+| `subproperty-filters` | Read GA4 subproperty event filters |
+| `subproperty-sync` | Read GA4 subproperty sync configurations |
+| `user-data-settings` | Read GA4 user-provided data settings |
 
 Run `gog analytics <command> --help` for flags and `gog schema analytics <command> --json`
 for the machine-readable contract. Do not guess command syntax.

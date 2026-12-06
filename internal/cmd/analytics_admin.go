@@ -301,6 +301,10 @@ type AnalyticsDataStreamsCmd struct {
 	Create AnalyticsDataStreamsCreateCmd `cmd:"" name:"create"`
 	Update AnalyticsDataStreamsUpdateCmd `cmd:"" name:"update"`
 	Delete AnalyticsDataStreamsDeleteCmd `cmd:"" name:"delete" aliases:"rm,remove"`
+
+	GlobalSiteTag       AnalyticsDataStreamGlobalSiteTagCmd       `cmd:"" name:"global-site-tag" help:"Read the GA4 global site tag"`
+	EnhancedMeasurement AnalyticsDataStreamEnhancedMeasurementCmd `cmd:"" name:"enhanced-measurement" help:"Read GA4 enhanced measurement settings"`
+	DataRedaction       AnalyticsDataStreamDataRedactionCmd       `cmd:"" name:"data-redaction" help:"Read GA4 data redaction settings"`
 }
 
 type AnalyticsDataStreamsListCmd struct {
