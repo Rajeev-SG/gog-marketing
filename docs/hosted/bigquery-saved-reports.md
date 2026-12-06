@@ -90,7 +90,9 @@ second project selector.
   report queries billed to `<project>`" (persisted `allow_billable`), and share
   **exactly one** BigQuery project as an enabled project grant. The consent
   dialog names that project, and zero or multiple enabled projects block the
-  tool with a Settings action instead of guessing.
+  tool with a Settings action instead of guessing. The opt-in stores that exact
+  project ID: revoking it and sharing a different project requires fresh
+  consent, so a replaced project never inherits the old approval.
 - A project auto-enabled by All mode is not billable consent: switching to Custom
   and toggling the tool does nothing until the owner performs the paid-report
   opt-in. Saving the opt-in while still in All mode is inert until the account

@@ -197,6 +197,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
               enabled: tool.enabled,
               allowDestructive: tool.allowDestructive,
               allowBillable: tool.allowBillable,
+              billableProject: tool.billableProjectId,
             },
           ]),
         ),

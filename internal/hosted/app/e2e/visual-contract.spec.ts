@@ -488,3 +488,133 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+// Billable saved-report settings activation (6 Dec 2026). Synthetic fixtures only.
+function billableConnection(accessMode: "all" | "custom") {
+  return {
+    connections: [
+      {
+        id: "billable-conn",
+        email: "billable@example.com",
+        status: "active",
+        accessMode,
+        discovery: { status: "ok" },
+        services: ["BigQuery"],
+        resources: [],
+      },
+    ],
+  };
+}
+
+function billableTool(over: Record<string, unknown> = {}) {
+  return {
+    name: "bigquery_saved_report",
+    service: "bigquery",
+    description: "Run a fixed BigQuery saved report.",
+    write: false,
+    billable: true,
+    billableStatus: "ready",
+    billableProject: "Customer project",
+    billableProjectId: "customer-proj",
+    enabled: true,
+    allowDestructive: false,
+    allowBillable: false,
+    ...over,
+  };
+}
+
+test.describe("@deterministic billable saved-report settings", () => {
+  test("Custom with one project names it and offers the opt-in", async ({ page }) => {
+    await openHome(page, billableConnection("custom") as never, {
+      path: "/settings/tools",
+      tools: [billableTool({ billableStatus: "needs_opt_in" })],
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+    });
+    console.log(
+      "DEBUG tools",
+      JSON.stringify(
+        await page.evaluate(() =>
+          fetch("/api/google/tools?connectionId=billable-conn").then((r) => r.json()),
+        ),
+      ),
+    );
+    await expect(
+      page.getByText("Allow paid report queries billed to Customer project"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toBeEnabled();
+  });
+
+  test("Custom without a project asks for exactly one", async ({ page }) => {
+    await openHome(page, billableConnection("custom") as never, {
+      path: "/settings/tools",
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+      tools: [
+        billableTool({
+          billableStatus: "needs_project",
+          billableProject: "",
+          billableProjectId: "",
+        }),
+      ],
+    });
+    await expect(
+      page.getByText("Share exactly one BigQuery project in Assets, then allow paid reports"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toBeDisabled();
+  });
+
+  test("All mode points at Custom and cannot opt in there", async ({ page }) => {
+    await openHome(page, billableConnection("all") as never, {
+      path: "/settings/tools",
+      config: {
+        focus: {
+          section: "tools",
+          account: "billable-conn",
+          service: "bigquery",
+          resource: "",
+          tool: "bigquery_saved_report",
+        },
+      },
+      tools: [
+        billableTool({
+          billableStatus: "needs_custom",
+          enabled: false,
+          billableProject: "",
+          billableProjectId: "",
+        }),
+      ],
+    });
+    await expect(page.getByText("Paid BigQuery reports need Custom access.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Switch to Custom to allow paid reports" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Also allow paid BigQuery queries with BigQuery",
+      }),
+    ).toHaveCount(0);
+  });
+});

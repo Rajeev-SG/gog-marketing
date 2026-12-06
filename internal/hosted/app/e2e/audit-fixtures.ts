@@ -90,6 +90,7 @@ export async function openHome(
     path?: string;
     connectBodies?: unknown[];
     activity?: unknown[];
+    tools?: unknown[];
     config?: Record<string, unknown>;
   } = {},
 ) {
@@ -135,7 +136,7 @@ export async function openHome(
     if (url.pathname === "/api/google/tools")
       return route.fulfill({
         json: {
-          tools: [
+          tools: options.tools ?? [
             {
               name: "analytics_run_report",
               service: "analytics",

@@ -370,6 +370,7 @@ beforeAll(async () => {
     "0003_rate_limit_counters.sql",
     "0004_mcp_signal_counters.sql",
     "0005_tool_grants.sql",
+    "0010_tool_billable_project.sql",
     "0007_chat_threads.sql",
   ])
     for (const sql of splitMigrationStatements(loadMigrationSql(file))) await db.prepare(sql).run();
@@ -2118,6 +2119,7 @@ it("recovers an expired approval with one notice, no dispatch and a usable threa
       "0003_rate_limit_counters.sql",
       "0004_mcp_signal_counters.sql",
       "0005_tool_grants.sql",
+      "0010_tool_billable_project.sql",
       "0007_chat_threads.sql",
     ])
       for (const sql of splitMigrationStatements(loadMigrationSql(file)))

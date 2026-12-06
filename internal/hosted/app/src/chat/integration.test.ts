@@ -53,6 +53,7 @@ beforeAll(async () => {
     "0001_initial_schema.sql",
     "0002_oauth_states_discovery.sql",
     "0005_tool_grants.sql",
+    "0010_tool_billable_project.sql",
     "0007_chat_threads.sql",
   ])
     for (const statement of splitMigrationStatements(loadMigrationSql(file)))

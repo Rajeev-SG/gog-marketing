@@ -405,7 +405,10 @@ function ToolPanel({ connection }: { connection: Connection }) {
       });
       if (!ok) return;
     }
-    ws.setToolChoice(tool.name, { allowBillable: on });
+    ws.setToolChoice(tool.name, {
+      allowBillable: on,
+      billableProject: on ? tool.billableProjectId : "",
+    });
   };
   const toggleDestructive = async (tool: Tool, on: boolean) => {
     if (on) {
@@ -614,10 +617,15 @@ function ToolPanel({ connection }: { connection: Connection }) {
                                     className="tool-destructive"
                                     aria-label={`Also allow paid BigQuery queries with ${readableToolLabel(tool)}`}
                                     isSelected={choice.allowBillable}
-                                    isDisabled={!choice.enabled || tool.billableStatus !== "ready"}
+                                    isDisabled={
+                                      !choice.enabled ||
+                                      (tool.billableStatus !== "ready" &&
+                                        (tool.billableStatus !== "needs_opt_in" ||
+                                          !tool.billableProjectId))
+                                    }
                                     onChange={(on) => void toggleBillable(tool, on)}
                                   >
-                                    {tool.billableStatus === "ready"
+                                    {tool.billableProjectId
                                       ? `Allow paid report queries billed to ${tool.billableProject}`
                                       : "Share exactly one BigQuery project in Assets, then allow paid reports"}
                                   </Checkbox>

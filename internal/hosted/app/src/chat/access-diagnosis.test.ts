@@ -616,6 +616,7 @@ describe("access diagnosis against tenant-scoped state (#155)", () => {
     applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
     applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
     repo = new HostedRepository(db);
   });
 
@@ -1129,6 +1130,7 @@ describe("billable saved report diagnosis", () => {
     applyMigrationSql(db, loadMigrationSql("0002_oauth_states_discovery.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
     applyMigrationSql(db, loadMigrationSql("0009_access_mode.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
     repo = new HostedRepository(db);
   });
 
@@ -1168,6 +1170,7 @@ describe("billable saved report diagnosis", () => {
           enabled: true,
           allowDestructive: false,
           allowBillable: options.optIn ?? false,
+          billableProject: options.optIn ? (options.projects?.[0] ?? "") : "",
         },
       ]);
     }
@@ -1222,6 +1225,40 @@ describe("billable saved report diagnosis", () => {
     const result = await diagnoseAccess(repo, tenant.id, query);
     expect(result.reason).toBe("asset_disabled");
     expect(result.action?.section).toBe("assets");
+  });
+
+  it("asks for fresh consent when the confirmed project is replaced", async () => {
+    const { tenant, connection } = await seed("bq_swap", "custom", {
+      optIn: true,
+      projects: ["customer-proj"],
+    });
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "bigquery",
+      "other-proj",
+      "project",
+      "other-proj",
+      true,
+      "{}",
+    );
+    await repo.upsertResourceGrant(
+      tenant.id,
+      connection.id,
+      "bigquery",
+      "customer-proj",
+      "project",
+      "customer-proj",
+      false,
+      "{}",
+    );
+
+    const result = await diagnoseAccess(repo, tenant.id, query);
+    expect(result.reason).toBe("tool_disabled");
+    expect(result.action).toMatchObject({
+      section: "tools",
+      tool: "bigquery_saved_report",
+    });
   });
 
   it("is ready only when consent, opt-in and one project align", async () => {

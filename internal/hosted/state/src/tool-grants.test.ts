@@ -10,6 +10,7 @@ describe("account-scoped tool grants", () => {
     db = createTestDatabase();
     applyMigrationSql(db, loadMigrationSql("0001_initial_schema.sql"));
     applyMigrationSql(db, loadMigrationSql("0005_tool_grants.sql"));
+    applyMigrationSql(db, loadMigrationSql("0010_tool_billable_project.sql"));
     repo = new HostedRepository(db);
   });
   afterEach(() => db.close());
