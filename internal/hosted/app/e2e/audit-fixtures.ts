@@ -189,6 +189,15 @@ const MODEL_SETTINGS = {
       disabledReason:
         "No zero-data-retention provider is currently listed for this free model. Choose Automatic or Xing Free.",
     },
+    {
+      key: "nemotron-free",
+      label: "Nemotron 3.5 Lightning · Free",
+      description: "A second unavailable free option.",
+      free: true,
+      enabled: false,
+      disabledReason:
+        "No zero-data-retention provider is currently listed for this free model. Choose Automatic or Xing Free.",
+    },
   ],
   limits: {
     globalRequestsPerDay: 50,
