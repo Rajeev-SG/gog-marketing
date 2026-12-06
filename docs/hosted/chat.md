@@ -65,7 +65,29 @@ account-wide in D1, separate from the legacy standalone app.
 Provider failures are redacted. Native streaming, stop, reconnect and saved
 messages are retained, including after a failure that arrives after visible text.
 A retryable start failure (429/5xx/network) gets one SDK retry of the same model
-before any output; a failure after the first delta is never retried. Tool results
+before any output; a failure after the first delta is never retried. A failure
+that arrives after completed tool calls but before any reply text keeps those
+saved results, and native auto-continuation is declined so the reads are not
+replayed. The failed turn offers Retry and "Summarize what was fetched": the
+latter is one server-authorized, budgeted inference turn over the saved results
+with no Google tools, the same selected model and privacy filters, and no model
+fallback, so it cannot repeat a read or execute a write. It is refused while a
+tool call or approval is pending, and it never runs on a turn with no completed
+result. A normal turn and this summary claim the same instance-wide inference
+slot before authentication or budget work, so two tabs cannot run them at once
+in either direction; a completion whose original message tail changed while it
+ran is discarded instead of appended. Every UI send path uses one gate while a
+summary runs, and the socket refuses a new chat request before the native
+handler can persist its user message, so no tab can save a turn mid-summary. The
+refusal says the message was not sent; the tab rolls that optimistic bubble back
+locally and restores the text to the composer. A summary is only saved after a
+`stop` finish; an explicit provider/HTTP failure keeps its own code, while a
+length or other clean-but-incomplete finish returns `truncated`, and neither
+adds anything. The whole recovery request, preflight
+included, is bounded at 75 seconds inside the browser's 90-second call timeout.
+A provider that ends cleanly after completed tools without any text is recorded
+as an empty failure, not success, and the saved results keep the summary action.
+Summary terminal logs carry `where: summary` for deployed acceptance. Tool results
 are capped for the model and transcript from the MCP structured value (not the
 serialized envelope), keeping sample rows, complete totals and the original
 paging cursor; older persisted tool output is trimmed to totals/sample only for

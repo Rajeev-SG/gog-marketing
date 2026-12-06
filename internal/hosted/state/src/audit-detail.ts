@@ -27,6 +27,7 @@ const MAX_DETAIL_STRING_LENGTH = 256;
 const SAFE_ERROR_CODES = new Set([
   "none",
   "permission_denied",
+  "demo_account_unsupported",
   "unauthenticated",
   "invalid_request",
   "not_found",

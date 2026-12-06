@@ -58,6 +58,15 @@ import {
 } from "./models.js";
 import { readModelUsage, modelRequestAllowances } from "./model-budgets.js";
 import { chatLog } from "./chat-log.js";
+import {
+  emptySynthesis,
+  fetchedTurnState,
+  RECOVERY_TIMEOUT_MS,
+  SUMMARY_RERUN_BLOCKED,
+  SUMMARY_SEND_BLOCKED,
+  TURN_BUSY_SAVED_MESSAGE,
+  type FetchedTurnState,
+} from "./recovery.js";
 
 import {
   authenticateChatOwner,
@@ -67,7 +76,11 @@ import {
 } from "./access.js";
 import { HostedRepository } from "../../../state/src/repository.js";
 import type { ChatEnv } from "./access.js";
-import type { OnChatMessageOptions } from "@cloudflare/ai-chat";
+import type {
+  ChatRecoveryContext,
+  ChatRecoveryOptions,
+  OnChatMessageOptions,
+} from "@cloudflare/ai-chat";
 
 /** Trusted connection state shape used by the native message handler. */
 interface ChatConnectionState {
@@ -95,6 +108,14 @@ const MAX_CONVERSATION_BYTES = 100_000;
 const MAX_INBOUND_FRAME_BYTES = 1_000_000;
 const MAX_USER_MESSAGE_CHARS = 8_000;
 const DELIVERY_AUTH_INTERVAL_MS = 250;
+// A recovery turn is bounded below the browser call timeout so the client
+// always learns the outcome instead of abandoning a live server write.
+// A stream that never settles (for example an evicted isolate) must not wedge
+// the claim forever; every real turn is already bounded by the 90s timeout.
+const TURN_CLAIM_TTL_MS = INFERENCE_TIMEOUT_MS + 30_000;
+// Sent only on the tool-free recovery turn, after a pre-text failure.
+const RECOVERY_PROMPT =
+  "No tools are available now. Use only the completed tool results above to answer the user's last request. Do not call tools. State exactly what was fetched, mention any failed or partial result, and say plainly if the results are insufficient for part of the request. Never invent data.";
 
 function chatError(message: string) {
   return createUIMessageStreamResponse({
@@ -144,6 +165,9 @@ export class Chat extends AIChatAgent<ChatEnv> {
   private deliveryActive = false;
   private lastRecipientCheckAt = 0;
   private deliveryHoldStartedAt = 0;
+  // One inference owner per instance: a normal turn and the tool-free summary
+  // never overlap, in either direction, before auth or budget work starts.
+  private turnClaim: { owner: "chat" | "summary"; at: number } | null = null;
 
   override broadcast(
     message: string | ArrayBuffer | ArrayBufferView,
@@ -247,7 +271,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
   }
 
   /** Fixed, data-free notices to exactly the requesting socket, bypassing the private delivery gate. */
-  private notifyConnection(connection: Connection, payload: Record<string, string>): void {
+  private notifyConnection(connection: Connection, payload: Record<string, unknown>): void {
     try {
       connection.send(JSON.stringify(payload));
     } catch {
@@ -296,6 +320,50 @@ export class Chat extends AIChatAgent<ChatEnv> {
           // frames that were already validated may be buffered through an
           // outage (see deliverPending).
           this.closeConnection(connection, 1013, "Session check temporarily unavailable");
+        }
+        return;
+      }
+      // A summary owns the inference slot. Refuse a new chat request before the
+      // native handler can persist its user message, whichever UI path sent it
+      // (including the #159 notice/empty-state action).
+      if (event?.type === "chat-request" && this.turnClaim?.owner === "summary") {
+        const id = typeof event.id === "string" ? event.id : "";
+        // Distinguish a new message (never persisted) from a regenerate (no
+        // message to roll back) so the recipient tab can tell the truth.
+        let trigger = "";
+        const init = (event as { init?: { body?: unknown } }).init;
+        if (typeof init?.body === "string") {
+          try {
+            const body = JSON.parse(init.body) as { trigger?: unknown };
+            if (typeof body.trigger === "string") trigger = body.trigger;
+          } catch {
+            /* Not a JSON body; treat it as a new message. */
+          }
+        }
+        const text =
+          trigger === "regenerate-message" ? SUMMARY_RERUN_BLOCKED : SUMMARY_SEND_BLOCKED;
+        chatLog("chat.turn", {
+          stage: "finished",
+          where: "gate",
+          outcome: "error",
+          code: "busy",
+          ms: 0,
+        });
+        if (id) {
+          this.notifyConnection(connection, {
+            type: "cf_agent_use_chat_response",
+            id,
+            error: true,
+            body: text,
+            done: false,
+          });
+          this.notifyConnection(connection, {
+            type: "cf_agent_use_chat_response",
+            id,
+            body: "",
+            done: true,
+            outcome: "error",
+          });
         }
         return;
       }
@@ -426,13 +494,210 @@ export class Chat extends AIChatAgent<ChatEnv> {
     return storedChatModelKey(await this.ctx.storage.get<string>("chat-model"), this.env, userId);
   }
 
+  private claimTurn(owner: "chat" | "summary"): boolean {
+    const current = this.turnClaim;
+    if (current && Date.now() - current.at < TURN_CLAIM_TTL_MS) return false;
+    this.turnClaim = { owner, at: Date.now() };
+    return true;
+  }
+
+  private releaseTurn(owner: "chat" | "summary"): void {
+    if (this.turnClaim?.owner === owner) this.turnClaim = null;
+  }
+
+  /** Account-wide model-start allowance; legacy counters follow the original conversation. */
+  private async reserveTurn(
+    repo: HostedRepository,
+    state: ChatConnectionState,
+  ): Promise<"ok" | "budget" | "unavailable"> {
+    let legacy = await this.ctx.storage.get<LegacyBudget>("inference-budget");
+    const original = await chatConversationDigest(state.tenantId);
+    if (this.name !== original && this.env.Chat) {
+      const response = await routeAgentRequest(
+        new Request("https://chat.internal/agents/chat/" + original + "/__legacy-budget"),
+        this.env,
+      );
+      if (!response?.ok) return "unavailable";
+      legacy = (await response.json()) as LegacyBudget | undefined;
+    }
+    return (await reserveChatBudget(repo, state.tenantId, legacy)) ? "ok" : "budget";
+  }
+
+  /**
+   * A pre-text interruption after completed reads must never be replayed: the
+   * native auto-continuation would call the same Google tools again. Persist the
+   * partial turn and let the owner run the tool-free summary instead.
+   */
+  protected override async onChatRecovery(
+    ctx: ChatRecoveryContext,
+  ): Promise<ChatRecoveryOptions | void> {
+    return !ctx.partialText.trim() && fetchedTurnState(ctx.partialParts).kind === "summarisable"
+      ? { continue: false }
+      : {};
+  }
+
+  /**
+   * Tool-free continuation for the UI's "Summarize what was fetched" action.
+   * It reads only the saved tool outputs, offers no Google tools and can
+   * therefore neither repeat a read nor execute a write. Same model, privacy
+   * filters and budgets as a normal turn; no fallback.
+   */
+  async summarizeFetched(): Promise<{ status: "ok" } | { status: "error"; code: string }> {
+    const turn = crypto.randomUUID();
+    const startedAt = Date.now();
+    const deadline = startedAt + RECOVERY_TIMEOUT_MS;
+    const finish = (outcome: "ok" | "error", code?: string, modelId?: string) => {
+      chatLog("chat.turn", {
+        turn,
+        stage: "finished",
+        where: "summary",
+        outcome,
+        ...(code ? { code } : {}),
+        ...(modelId ? { modelId } : {}),
+        ms: Date.now() - startedAt,
+      });
+      return outcome === "ok"
+        ? ({ status: "ok" } as const)
+        : ({ status: "error", code: code ?? "provider" } as const);
+    };
+    // Claimed synchronously, before auth or budget, so a normal turn cannot
+    // start mid-summary and this turn cannot start mid-chat.
+    if (!this.claimTurn("summary")) return finish("error", "busy");
+    try {
+      const connection = getCurrentAgent<Chat>()?.connection;
+      if (!connection || (await this.connectionAuthorization(connection, "recovery")) !== "active")
+        return finish("error", "unauthorized");
+      if (this._activeStreamId) return finish("error", "busy");
+      const last = this.messages.at(-1);
+      const source: FetchedTurnState = fetchedTurnState(
+        last?.role === "assistant" ? last.parts : undefined,
+      );
+      if (source.kind !== "summarisable")
+        return finish("error", source.kind === "pending" ? "pending" : "no_results");
+      // The completion is only kept if this exact tail is still the leaf at
+      // persist time; anything a second tab added means the summary is stale.
+      const tailId = last!.id;
+      const tailParts = last!.parts.length;
+      let modelId: string | undefined;
+      let modelFailure: ModelFailure | undefined;
+      let streamError = false;
+      try {
+        const state = connection.state as ChatConnectionState;
+        const repo = new HostedRepository(this.env.DB);
+        const tenant = await repo.getTenant(state.tenantId);
+        if (!tenant) return finish("error", "unauthorized");
+        if (!this.env.OPENROUTER_API_KEY) return finish("error", "provider");
+        const selectedKey = await this.selectedModelKey(state.userId);
+        const providerBudget = paidModelConfigured(this.env, state.userId)
+          ? await verifyPaidProviderBudget(
+              this.env.OPENROUTER_API_KEY,
+              paidProviderCapLimit(this.env),
+            )
+          : null;
+        const selectedModel = selectChatModel(
+          selectedKey,
+          this.env,
+          state.userId,
+          !!providerBudget,
+        );
+        modelId = selectedModel.id;
+        // One coherent budget: the preflight and inference share the deadline,
+        // which is shorter than the browser's call timeout.
+        if (deadline - Date.now() < 5_000) return finish("error", "provider", modelId);
+        const budget = await this.reserveTurn(repo, state);
+        if (budget !== "ok") return finish("error", budget, modelId);
+        const fitted = fitToolContext(this.messages, MAX_CONVERSATION_BYTES);
+        if (!fitted) return finish("error", "context", modelId);
+        const authorize = async () => {
+          if ((await this.connectionAuthorization(connection, "step")) !== "active")
+            throw new Error("Session expired or action cancelled.");
+        };
+        const provider = createOpenRouter({
+          compatibility: "strict",
+          apiKey: this.env.OPENROUTER_API_KEY,
+          fetch: budgetedModelFetch({
+            repo,
+            tenantId: state.tenantId,
+            userId: state.userId,
+            model: selectedModel,
+            env: this.env,
+            apiKey: this.env.OPENROUTER_API_KEY,
+            authorize,
+            selectionCurrent: async () =>
+              (await this.selectedModelKey(state.userId)) === selectedKey,
+            failed: (code) => {
+              modelFailure = code;
+            },
+            succeeded: () => {
+              modelFailure = undefined;
+            },
+          }),
+        });
+        const remaining = Math.max(1_000, deadline - Date.now());
+        const result = streamText({
+          model: provider.chat(selectedModel.id, modelProviderSettings(selectedModel)),
+          system: SYSTEM_PROMPT + " Tools are disabled for this turn; do not attempt tool calls.",
+          messages: [
+            ...(await convertToModelMessages(fitted)),
+            { role: "user", content: [{ type: "text", text: RECOVERY_PROMPT }] },
+          ],
+          maxOutputTokens: MAX_INFERENCE_TOKENS,
+          abortSignal: AbortSignal.timeout(remaining),
+          maxRetries: INFERENCE_MAX_RETRIES,
+          onError: () => {
+            streamError = true;
+          },
+        });
+        // Drain without forwarding: the saved text is persisted as one message.
+        await result.consumeStream();
+        const text = (await result.text).trim();
+        const finishReason = await result.finishReason;
+        // An explicit provider/HTTP classification wins over a non-stop finish.
+        if (modelFailure) return finish("error", modelFailure, modelId);
+        if (streamError || finishReason === "error") return finish("error", "provider", modelId);
+        // Only a clean-but-incomplete generation is "truncated".
+        if (finishReason !== "stop") return finish("error", "truncated", modelId);
+        if (!text) return finish("error", "provider", modelId);
+        const current = this.messages.at(-1);
+        if (!current || current.id !== tailId || current.parts.length !== tailParts)
+          return finish("error", "stale", modelId);
+        await this.persistMessages([
+          ...this.messages,
+          { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text }] },
+        ]);
+        return finish("ok", modelFailure, modelId);
+      } catch (error) {
+        return finish(
+          "error",
+          error instanceof ChatModelError ? error.code : (modelFailure ?? "provider"),
+          modelId,
+        );
+      }
+    } finally {
+      this.releaseTurn("summary");
+    }
+  }
+
   async onChatMessage(
     onFinish: GenerateTextOnFinishCallback<ToolSet>,
     options?: OnChatMessageOptions,
   ) {
     const turn = crypto.randomUUID();
     const startedAt = Date.now();
+    // Exclusive with the tool-free summary, claimed before auth and budget so a
+    // refused start consumes neither.
+    if (!this.claimTurn("chat")) {
+      chatLog("chat.turn", {
+        turn,
+        stage: "finished",
+        outcome: "error",
+        code: "busy",
+        ms: Date.now() - startedAt,
+      });
+      return chatError(TURN_BUSY_SAVED_MESSAGE);
+    }
     const fail = (code: ModelFailure | "unauthorized" | "unavailable") => {
+      this.releaseTurn("chat");
       chatLog("chat.turn", {
         turn,
         stage: "finished",
@@ -473,6 +738,7 @@ export class Chat extends AIChatAgent<ChatEnv> {
     chatLog("chat.turn", { turn, stage: "start", modelId: undefined });
     let modelFailure: ModelFailure | undefined;
     let firstToken = false;
+    let streamFailed = false;
     try {
       const connection = invocation.connection;
       const state = connection.state as ChatConnectionState;
@@ -488,17 +754,8 @@ export class Chat extends AIChatAgent<ChatEnv> {
         : null;
       const selectedModel = selectChatModel(selectedKey, this.env, state.userId, !!providerBudget);
 
-      let legacy = await this.ctx.storage.get<LegacyBudget>("inference-budget");
-      const original = await chatConversationDigest(state.tenantId);
-      if (this.name !== original && this.env.Chat) {
-        const response = await routeAgentRequest(
-          new Request("https://chat.internal/agents/chat/" + original + "/__legacy-budget"),
-          this.env,
-        );
-        if (!response?.ok) return fail("unavailable");
-        legacy = (await response.json()) as LegacyBudget | undefined;
-      }
-      if (!(await reserveChatBudget(repo, state.tenantId, legacy))) return fail("budget");
+      const budget = await this.reserveTurn(repo, state);
+      if (budget !== "ok") return fail(budget);
       const firstText =
         this.messages
           .find((message) => message.role === "user")
@@ -569,6 +826,14 @@ export class Chat extends AIChatAgent<ChatEnv> {
           }
         },
         onFinish: async (event) => {
+          this.releaseTurn("chat");
+          // A clean `stop` with completed tools but no final text is an empty
+          // synthesis, not success: the saved reads still need a summary.
+          const emptyAfterTools = emptySynthesis(
+            event.finishReason,
+            event.text,
+            event.toolResults.length + event.dynamicToolResults.length,
+          );
           try {
             const actual = event.response.modelId;
             if (typeof actual === "string" && /^[A-Za-z0-9/_.:-]{1,160}$/.test(actual)) {
@@ -578,19 +843,28 @@ export class Chat extends AIChatAgent<ChatEnv> {
           } catch {
             // Optional model-name telemetry must not prevent native message persistence.
           }
-          chatLog("chat.turn", {
-            turn,
-            stage: "finished",
-            outcome: options?.abortSignal?.aborted ? "aborted" : "ok",
-            code: modelFailure,
-            modelId: selectedModel.id,
-            steps: event.steps?.length ?? 0,
-            ms: Date.now() - startedAt,
-          });
+          // A provider stream error also settles this callback. onError already
+          // recorded the terminal outcome; logging "ok" here would hide failures.
+          if (!streamFailed)
+            chatLog("chat.turn", {
+              turn,
+              stage: "finished",
+              outcome: options?.abortSignal?.aborted ? "aborted" : emptyAfterTools ? "error" : "ok",
+              code: emptyAfterTools ? "empty" : modelFailure,
+              modelId: selectedModel.id,
+              steps: event.steps?.length ?? 0,
+              ms: Date.now() - startedAt,
+            });
           await onFinish(event);
+        },
+        // A client stop also ends the inference without onFinish.
+        onAbort: () => {
+          this.releaseTurn("chat");
         },
         // Never log provider exception objects: they may contain request headers.
         onError: ({ error }) => {
+          this.releaseTurn("chat");
+          streamFailed = true;
           chatLog("chat.turn", {
             turn,
             stage: "finished",
@@ -749,6 +1023,19 @@ callable()(Chat.prototype.selectModel, {
   access: {
     has: (object) => typeof object === "object" && object !== null && "selectModel" in object,
     get: (object) => (object as Chat).selectModel,
+  },
+  addInitializer: () => {},
+  metadata: {},
+});
+
+callable()(Chat.prototype.summarizeFetched, {
+  kind: "method",
+  name: "summarizeFetched",
+  static: false,
+  private: false,
+  access: {
+    has: (object) => typeof object === "object" && object !== null && "summarizeFetched" in object,
+    get: (object) => (object as Chat).summarizeFetched,
   },
   addInitializer: () => {},
   metadata: {},
