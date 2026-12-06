@@ -1,0 +1,52 @@
+{
+  "currency_code": "GBP",
+  "account_time_zone": "Europe/London",
+  "rows": [
+    {
+      "customer_id": "cust-demo",
+      "campaign_id": "111",
+      "campaign_name": "Brand",
+      "report_date": "2026-12-01",
+      "cost_micros": 1000000,
+      "conversions": 1.5,
+      "conversions_value": 30,
+      "clicks": 10,
+      "impressions": 100
+    },
+    {
+      "customer_id": "cust-demo",
+      "campaign_id": "111",
+      "campaign_name": "Brand",
+      "report_date": "2026-12-01",
+      "cost_micros": 500000,
+      "conversions": 0.5,
+      "conversions_value": 10,
+      "clicks": 5,
+      "impressions": 50
+    },
+    {
+      "customer_id": "cust-demo",
+      "campaign_id": "222",
+      "campaign_name": "Prospecting",
+      "report_date": "2026-12-02",
+      "cost_micros": 250000,
+      "conversions": 2,
+      "conversions_value": 40,
+      "clicks": 3,
+      "impressions": 30
+    }
+  ],
+  "expected": {
+    "row_count": 2,
+    "campaign_111_cost_micros": 1500000,
+    "campaign_111_cost": 1.5,
+    "campaign_111_conversions": 2,
+    "campaign_111_conversions_value": 40,
+    "campaign_111_clicks": 15,
+    "campaign_222_cost_micros": 250000,
+    "campaign_222_cost": 0.25,
+    "campaign_222_conversions": 2,
+    "latest_report_date": "2026-12-02",
+    "currency_code": "GBP"
+  }
+}
