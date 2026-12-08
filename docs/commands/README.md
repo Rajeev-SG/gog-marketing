@@ -2,7 +2,7 @@
 
 Every `gog` command has a generated docs page. The source of truth is the live CLI schema; run `make docs-commands` after changing command names, flags, help text, aliases, or arguments.
 
-Generated pages: 1063.
+Generated pages: 1069.
 
 ## Top-level Commands
 
@@ -870,6 +870,12 @@ Generated pages: 1063.
   - [gog schema](gog-schema.md) - Machine-readable command/flag schema
   - [gog search](gog-search.md) - Search Drive files (alias for 'drive search')
   - [gog searchconsole](gog-searchconsole.md) - Google Search Console
+    - [gog searchconsole diagnostics](gog-searchconsole-diagnostics.md) - Derived, read-only SEO diagnostics (striking distance, CTR leaks, cannibalization, index audit, question clusters)
+      - [gog searchconsole diagnostics cannibalization](gog-searchconsole-diagnostics-cannibalization.md) - Queries where two or more of your pages compete
+      - [gog searchconsole diagnostics ctr-leak](gog-searchconsole-diagnostics-ctr-leak.md) - Pages earning far less CTR than their position predicts
+      - [gog searchconsole diagnostics index-audit](gog-searchconsole-diagnostics-index-audit.md) - Unindexed or dropped URLs (window diff, optional URL inspection)
+      - [gog searchconsole diagnostics question-clusters](gog-searchconsole-diagnostics-question-clusters.md) - Question clusters worth writing for AEO/AI Overviews
+      - [gog searchconsole diagnostics striking-distance](gog-searchconsole-diagnostics-striking-distance.md) - Queries at 4-20 with real impressions that are one edit from page 1
     - [gog searchconsole inspect](gog-searchconsole-inspect.md) - Inspect URL index status (URL Inspection API)
     - [gog searchconsole query](gog-searchconsole-query.md) - Run a Search Analytics query
     - [gog searchconsole searchanalytics](gog-searchconsole-searchanalytics.md) - Search Analytics queries

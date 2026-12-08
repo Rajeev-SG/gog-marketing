@@ -16,6 +16,7 @@ gog searchconsole (gsc,search-console,webmasters) <command> [flags]
 
 ## Subcommands
 
+- [gog searchconsole diagnostics](gog-searchconsole-diagnostics.md) - Derived, read-only SEO diagnostics (striking distance, CTR leaks, cannibalization, index audit, question clusters)
 - [gog searchconsole inspect](gog-searchconsole-inspect.md) - Inspect URL index status (URL Inspection API)
 - [gog searchconsole query](gog-searchconsole-query.md) - Run a Search Analytics query
 - [gog searchconsole searchanalytics](gog-searchconsole-searchanalytics.md) - Search Analytics queries

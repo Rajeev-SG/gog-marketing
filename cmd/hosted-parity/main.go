@@ -523,6 +523,10 @@ func classifyMissing(service, command string) (string, string) {
 	}
 
 	switch key {
+	case "searchconsole diagnostics striking-distance", "searchconsole diagnostics ctr-leak",
+		"searchconsole diagnostics cannibalization", "searchconsole diagnostics index-audit",
+		"searchconsole diagnostics question-clusters":
+		return "deferred", "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
 	case "drive labels file apply", "drive labels file list", "drive labels file remove", "drive labels get", "drive labels list":
 		return "deferred", "Drive Labels is explicitly deferred and excluded from active gap counts"
 	case "drive activity query", "drive audit sharing", "drive audit user",

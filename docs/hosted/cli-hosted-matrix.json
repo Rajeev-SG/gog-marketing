@@ -21,14 +21,14 @@
     ],
     "prior_deferred_excluded": true
   },
-  "native_leaf_count": 482,
+  "native_leaf_count": 487,
   "hosted_tool_count": 404,
   "total_hosted_catalog_count": 442,
   "excluded_hosted_tool_count": 38,
   "mapped_native_leaf_count": 414,
   "mapped_hosted_tool_count": 404,
   "classifications": {
-    "deferred": 5,
+    "deferred": 10,
     "excluded": 21,
     "implementation_design_required": 41,
     "implemented_hosted_unverified": 414,
@@ -100,10 +100,11 @@
     },
     {
       "service": "searchconsole",
-      "native_leaves": 13,
+      "native_leaves": 18,
       "hosted_tools": 12,
       "mapped_native_leaves": 13,
       "classifications": {
+        "deferred": 5,
         "implemented_hosted_unverified": 13
       }
     },
@@ -9064,6 +9065,51 @@
       "status": "implementation_design_required",
       "live_verified": false,
       "classification_reason": "Fixed-schema typed call with dry-run gate; no raw HTTP, no external resource dependency; prior requires_audit label does not indicate a paid Google assessment is needed Customer Pub/Sub destination, event-export authority and any recurring infrastructure cost require explicit tenant configuration/approval; the scopes themselves are approved, not a paid-assessment blocker."
+    },
+    {
+      "service": "searchconsole",
+      "command": "diagnostics cannibalization",
+      "native_command": "gog searchconsole diagnostics cannibalization",
+      "hosted_tool": null,
+      "status": "deferred",
+      "live_verified": false,
+      "classification_reason": "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
+    },
+    {
+      "service": "searchconsole",
+      "command": "diagnostics ctr-leak",
+      "native_command": "gog searchconsole diagnostics ctr-leak",
+      "hosted_tool": null,
+      "status": "deferred",
+      "live_verified": false,
+      "classification_reason": "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
+    },
+    {
+      "service": "searchconsole",
+      "command": "diagnostics index-audit",
+      "native_command": "gog searchconsole diagnostics index-audit",
+      "hosted_tool": null,
+      "status": "deferred",
+      "live_verified": false,
+      "classification_reason": "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
+    },
+    {
+      "service": "searchconsole",
+      "command": "diagnostics question-clusters",
+      "native_command": "gog searchconsole diagnostics question-clusters",
+      "hosted_tool": null,
+      "status": "deferred",
+      "live_verified": false,
+      "classification_reason": "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
+    },
+    {
+      "service": "searchconsole",
+      "command": "diagnostics striking-distance",
+      "native_command": "gog searchconsole diagnostics striking-distance",
+      "hosted_tool": null,
+      "status": "deferred",
+      "live_verified": false,
+      "classification_reason": "Native-only read-only derivations over Search Analytics with no hosted fixed-schema equivalent; hosted parity is explicitly deferred for this scope"
     },
     {
       "service": "searchconsole",

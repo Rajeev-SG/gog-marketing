@@ -22,6 +22,7 @@ type SearchConsoleCmd struct {
 	Query           SearchConsoleQueryCmd           `cmd:"" name:"query" aliases:"report" help:"Run a Search Analytics query"`
 	Sitemaps        SearchConsoleSitemapsCmd        `cmd:"" name:"sitemaps" help:"List/get/submit/delete sitemaps"`
 	Inspect         SearchConsoleInspectCmd         `cmd:"" help:"Inspect URL index status (URL Inspection API)"`
+	Diagnostics     SearchConsoleDiagnosticsCmd     `cmd:"" name:"diagnostics" aliases:"diag" help:"Derived, read-only SEO diagnostics (striking distance, CTR leaks, cannibalization, index audit, question clusters)"`
 	Verification    SearchConsoleVerificationCmd    `cmd:"" name:"verification" aliases:"verify-domain,siteverification" help:"Domain ownership verification (Site Verification API, DNS TXT)"`
 }
 

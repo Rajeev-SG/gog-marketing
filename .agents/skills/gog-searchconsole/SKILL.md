@@ -28,6 +28,7 @@ gog --readonly --account user@example.com searchconsole --help
 
 | Command | Purpose |
 | --- | --- |
+| `diagnostics` | Derived, read-only SEO diagnostics (striking distance, CTR leaks, cannibalization, index audit, question clusters) |
 | `inspect` | Inspect URL index status (URL Inspection API) |
 | `query` | Run a Search Analytics query |
 | `searchanalytics` | Search Analytics queries |

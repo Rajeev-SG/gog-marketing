@@ -45,6 +45,7 @@ func mcpMarketingTools() []mcpToolSpec {
 		mcpBigQueryQueryTool(),
 	}
 	tools = append(tools, searchConsoleGetTools()...)
+	tools = append(tools, searchConsoleDiagnosticsTools()...)
 	tools = append(tools, mcpAnalyticsReportingTools()...)
 	tools = append(tools, analyticsAudienceExportTools()...)
 	tools = append(tools, analyticsDataAlphaTools()...)
