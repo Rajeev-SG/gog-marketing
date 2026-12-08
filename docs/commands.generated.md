@@ -809,6 +809,12 @@ Generated from `gog schema --json`.
   - [`gog schema (help-json,helpjson) [<command> ...] [flags]`](commands/gog-schema.md) - Machine-readable command/flag schema
   - [`gog search (find) <query> ... [flags]`](commands/gog-search.md) - Search Drive files (alias for 'drive search')
   - [`gog searchconsole (gsc,search-console,webmasters) <command> [flags]`](commands/gog-searchconsole.md) - Google Search Console
+    - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) <command>`](commands/gog-searchconsole-diagnostics.md) - Derived, read-only SEO diagnostics (striking distance, CTR leaks, cannibalization, index audit, question clusters)
+      - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) cannibalization [<siteUrl>] [flags]`](commands/gog-searchconsole-diagnostics-cannibalization.md) - Queries where two or more of your pages compete
+      - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) ctr-leak [<siteUrl>] [flags]`](commands/gog-searchconsole-diagnostics-ctr-leak.md) - Pages earning far less CTR than their position predicts
+      - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) index-audit [<siteUrl>] [flags]`](commands/gog-searchconsole-diagnostics-index-audit.md) - Unindexed or dropped URLs (window diff, optional URL inspection)
+      - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) question-clusters [<siteUrl>] [flags]`](commands/gog-searchconsole-diagnostics-question-clusters.md) - Question clusters worth writing for AEO/AI Overviews
+      - [`gog searchconsole (gsc,search-console,webmasters) diagnostics (diag) striking-distance [<siteUrl>] [flags]`](commands/gog-searchconsole-diagnostics-striking-distance.md) - Queries at 4-20 with real impressions that are one edit from page 1
     - [`gog searchconsole (gsc,search-console,webmasters) inspect <siteUrl> <url> [flags]`](commands/gog-searchconsole-inspect.md) - Inspect URL index status (URL Inspection API)
     - [`gog searchconsole (gsc,search-console,webmasters) query (report) <siteUrl> [flags]`](commands/gog-searchconsole-query.md) - Run a Search Analytics query
     - [`gog searchconsole (gsc,search-console,webmasters) searchanalytics (analytics) <command>`](commands/gog-searchconsole-searchanalytics.md) - Search Analytics queries

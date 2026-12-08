@@ -49,8 +49,8 @@ func canonicalMatrix(t *testing.T) parityMatrix {
 func TestBaselineMatrix(t *testing.T) {
 	matrix := canonicalMatrix(t)
 
-	if matrix.NativeLeafCount != 482 {
-		t.Fatalf("native leaf count = %d, want 482", matrix.NativeLeafCount)
+	if matrix.NativeLeafCount != 487 {
+		t.Fatalf("native leaf count = %d, want 487", matrix.NativeLeafCount)
 	}
 	if matrix.HostedToolCount != 404 || matrix.TotalHostedCatalogCount != 442 || matrix.ExcludedHostedToolCount != 38 {
 		t.Fatalf("hosted counts = %d/%d/%d, want 404/442/38", matrix.HostedToolCount, matrix.TotalHostedCatalogCount, matrix.ExcludedHostedToolCount)
