@@ -70,11 +70,13 @@ Scoring:
   `conflict` when `top_share < --min-share` and at least `--min-pages` pages
   compete. Queries are grouped token-for-token, not semantically, so brand and
   singular/plural variants may look like conflicts.
-- `question-clusters` classifies each query with a token lexicon
+- `question-clusters` classifies each query into four fixed intent buckets
   (`question`, `comparison`, `commercial`, else `informational`; commercial wins
-  ties) and groups by intent. `aeo_likely` is a heuristic, only set with `--aeo`,
-  and means intent is question/informational, the cluster clears
-  `--min-impressions`, and its best position is 20 or better.
+  ties) and groups by intent. `has_target_page` is a heuristic meaning at least
+  one page in the cluster earned 10+ impressions in the window. `aeo_likely` is
+  a heuristic, only set with `--aeo`, and means intent is
+  question/informational, the cluster clears `--min-impressions`, and its best
+  position is 20 or better.
 
 ## Windows and quotas
 
@@ -82,12 +84,16 @@ Scoring:
   window is echoed in the output and in the notes.
 - `index-audit` defaults to `--mode dropped`, which compares the current window
   against the `--compare-days` window ending the day before it and costs **no**
-  inspection quota.
+  inspection quota. Rows carry `verdict: "VISIBILITY_LOST"`, which means zero
+  impressions in the current window — **not** proof of de-indexing. If either
+  window hits the 25,000-row API cap, `summary.notes` emits a truncation warning.
 - `--mode inspect` reads URLs from `--urls` (`@file`, a path, `-`, or a
   comma/newline list) and calls URL Inspection serially. URL Inspection quota is
-  per-property per-day, so `--max-inspections` (default 50) is a hard cap and the
-  loop never runs unbounded. `--mode both` adds dropped pages and prefers
-  inspection detail for URLs that appear in both.
+  per-property per-day, so `--max-inspections` (default 50) is a hard cap; any
+  additional URLs beyond the cap are noted in `summary.notes`, and a mid-batch
+  quota error (HTTP 429) returns partial completed results with a warning note
+  instead of discarding earlier inspections. `--mode both` adds visibility-lost
+  pages and prefers inspection detail for URLs that appear in both.
 - `--page-prefix` is an `INCLUDING_REGEX` filter on PAGE, e.g.
   `^https://example.com/sg/`; `--device` and `--country` are `EQUALS` filters.
 

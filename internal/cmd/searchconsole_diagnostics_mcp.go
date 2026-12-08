@@ -87,7 +87,7 @@ func mcpSearchConsoleCannibalizationTool() mcpToolSpec {
 }
 
 func mcpSearchConsoleIndexAuditTool() mcpToolSpec {
-	return mcpToolSpec{Name: "searchconsole_index_audit", Service: "searchconsole", Risk: mcpRiskRead, Description: "List pages that had impressions in the prior window and none in the current window. Uses no URL Inspection quota.", Options: []mcp.ToolOption{
+	return mcpToolSpec{Name: "searchconsole_index_audit", Service: "searchconsole", Risk: mcpRiskRead, Description: "List pages that had impressions in the prior window and zero in the current window (verdict VISIBILITY_LOST; indicates lost impressions, not proof of de-indexing). Uses no URL Inspection quota.", Options: []mcp.ToolOption{
 		mcp.WithString("site_url", mcp.Description("Optional property; auto-resolved when the account has exactly one")),
 		mcp.WithInteger("compare_days", mcp.DefaultNumber(28), mcp.Min(1), mcp.Max(365)),
 	}, BuildArgs: func(req mcp.CallToolRequest) ([]string, error) {

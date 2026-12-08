@@ -172,8 +172,93 @@ func TestExecute_SearchConsoleDiagnosticsIndexAuditDropped_JSON(t *testing.T) {
 	if err := json.Unmarshal(parsed.Rows, &rows); err != nil {
 		t.Fatalf("rows: %v", err)
 	}
-	if len(rows) != 1 || rows[0].URL != "https://example.com/dropped" || !rows[0].Dropped || rows[0].Verdict != "DROPPED" {
+	if len(rows) != 1 || rows[0].URL != "https://example.com/dropped" || !rows[0].Dropped || rows[0].Verdict != "VISIBILITY_LOST" {
 		t.Fatalf("unexpected dropped rows: %+v", rows)
+	}
+}
+
+func TestExecute_SearchConsoleDiagnosticsIndexAuditTruncationWarning_JSON(t *testing.T) {
+	prevLimit := searchConsoleDiagnosticsIndexAuditLimit
+	searchConsoleDiagnosticsIndexAuditLimit = 2
+	t.Cleanup(func() { searchConsoleDiagnosticsIndexAuditLimit = prevLimit })
+
+	calls := 0
+	svc := newSearchConsoleTestService(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !(r.Method == http.MethodPost && strings.Contains(r.URL.Path, "/searchAnalytics/query")) {
+			http.NotFound(w, r)
+			return
+		}
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			_ = json.NewEncoder(w).Encode(map[string]any{"rows": []map[string]any{
+				{"keys": []string{"https://example.com/a"}, "clicks": 10, "impressions": 100},
+				{"keys": []string{"https://example.com/b"}, "clicks": 8, "impressions": 80},
+			}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"rows": []map[string]any{
+			{"keys": []string{"https://example.com/a"}, "clicks": 10, "impressions": 100},
+			{"keys": []string{"https://example.com/c"}, "clicks": 2, "impressions": 20},
+		}})
+	}))
+	result := executeWithSearchConsoleTestService(t, []string{
+		"--json", "--account", "a@b.com",
+		"searchconsole", "diagnostics", "index-audit", "sc-domain:example.com",
+		"--mode", "dropped", "--from", "2026-11-01", "--to", "2026-11-28",
+	}, svc)
+	if result.err != nil {
+		t.Fatalf("Execute: %v", result.err)
+	}
+	parsed := decodeDiagnosticsEnvelope(t, result.stdout)
+	foundWarning := false
+	for _, note := range parsed.Summary.Notes {
+		if strings.Contains(note, "truncated") && strings.Contains(note, "VISIBILITY_LOST") {
+			foundWarning = true
+		}
+	}
+	if !foundWarning {
+		t.Fatalf("expected truncation warning in notes, got: %+v", parsed.Summary.Notes)
+	}
+}
+
+func TestExecute_SearchConsoleDiagnosticsIndexAuditPartial429AndOmittedURLs_JSON(t *testing.T) {
+	calls := 0
+	svc := newSearchConsoleTestService(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !(r.Method == http.MethodPost && strings.Contains(r.URL.Path, "/urlInspection/index:inspect")) {
+			http.NotFound(w, r)
+			return
+		}
+		calls++
+		if calls == 2 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"error":{"code":429,"message":"quota exceeded"}}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"inspectionResult": map[string]any{
+				"indexStatusResult": map[string]any{"verdict": "PASS"},
+			},
+		})
+	}))
+	result := executeWithSearchConsoleTestService(t, []string{
+		"--json", "--account", "a@b.com",
+		"searchconsole", "diagnostics", "index-audit", "sc-domain:example.com",
+		"--mode", "inspect", "--max-inspections", "2",
+		"--urls", "https://example.com/1,https://example.com/2,https://example.com/3",
+		"--from", "2026-11-01", "--to", "2026-11-28",
+	}, svc)
+	if result.err != nil {
+		t.Fatalf("Execute: %v", result.err)
+	}
+	parsed := decodeDiagnosticsEnvelope(t, result.stdout)
+	if parsed.Summary.Inspected != 1 {
+		t.Fatalf("expected 1 partial inspection preserved, got: %+v", parsed.Summary)
+	}
+	notesText := strings.Join(parsed.Summary.Notes, " | ")
+	if !strings.Contains(notesText, "omitted 1 additional URLs") || !strings.Contains(notesText, "partial results") {
+		t.Fatalf("expected omitted + partial notes, got: %s", notesText)
 	}
 }
 

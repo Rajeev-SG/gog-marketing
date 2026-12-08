@@ -210,43 +210,57 @@ func (c *SearchConsoleDiagnosticsIndexAuditCmd) Run(ctx context.Context, flags *
 		return usagef("invalid --mode %q (expected dropped|inspect|both)", c.Mode)
 	}
 
+	extraNotes := []string{}
 	droppedRows := []searchConsoleIndexAuditRow{}
 	if mode == "dropped" || mode == "both" {
 		previous, err := previousSearchConsoleDiagnosticsWindow(window, c.CompareDays)
 		if err != nil {
 			return err
 		}
-		current, err := runSearchConsoleDiagnosticsQuery(ctx, svc, site, newSearchConsoleDiagnosticsRequest(window, []string{"PAGE"}, filters, searchConsoleDiagnosticsIndexAuditRowLimit))
+		rowLimit := searchConsoleDiagnosticsIndexAuditLimit
+		current, err := runSearchConsoleDiagnosticsQuery(ctx, svc, site, newSearchConsoleDiagnosticsRequest(window, []string{"PAGE"}, filters, int64(rowLimit)))
 		if err != nil {
 			return err
 		}
-		previousRows, err := runSearchConsoleDiagnosticsQuery(ctx, svc, site, newSearchConsoleDiagnosticsRequest(previous, []string{"PAGE"}, filters, searchConsoleDiagnosticsIndexAuditRowLimit))
+		previousRows, err := runSearchConsoleDiagnosticsQuery(ctx, svc, site, newSearchConsoleDiagnosticsRequest(previous, []string{"PAGE"}, filters, int64(rowLimit)))
 		if err != nil {
 			return err
+		}
+		if len(current) >= rowLimit || len(previousRows) >= rowLimit {
+			extraNotes = append(extraNotes, fmt.Sprintf("warning: PAGE query hit the %d-row cap; results are truncated and VISIBILITY_LOST flags may include pages that still have impressions.", rowLimit))
 		}
 		for _, page := range findSearchConsoleDroppedPages(current, previousRows) {
-			droppedRows = append(droppedRows, searchConsoleIndexAuditRow{URL: page, Verdict: "DROPPED", Dropped: true})
+			droppedRows = append(droppedRows, searchConsoleIndexAuditRow{URL: page, Verdict: "VISIBILITY_LOST", Dropped: true})
 		}
 	}
 
 	inspectionRows := []searchConsoleIndexAuditRow{}
 	if mode == "inspect" || mode == "both" {
-		urls, err := resolveSearchConsoleDiagnosticsURLs(ctx, c.URLs, c.MaxInspections)
+		urls, omitted, err := resolveSearchConsoleDiagnosticsURLs(ctx, c.URLs, c.MaxInspections)
 		if err != nil {
 			return err
 		}
-		inspectionRows, err = inspectSearchConsoleURLs(ctx, svc, site, urls)
+		if omitted > 0 {
+			extraNotes = append(extraNotes, fmt.Sprintf("warning: omitted %d additional URLs beyond --max-inspections=%d.", omitted, c.MaxInspections))
+		}
+		var partialNote string
+		inspectionRows, partialNote, err = inspectSearchConsoleURLs(ctx, svc, site, urls)
 		if err != nil {
 			return err
+		}
+		if partialNote != "" {
+			extraNotes = append(extraNotes, partialNote)
 		}
 	}
 
 	rows := mergeSearchConsoleIndexAuditRows(droppedRows, inspectionRows)
+	notes := append(searchConsoleDiagnosticsNotes(window, ""),
+		fmt.Sprintf("dropped mode compares against the %d-day window ending the day before this one and uses no inspection quota; VISIBILITY_LOST means zero impressions in this window, not proof of de-indexing.", c.CompareDays))
+	notes = append(notes, extraNotes...)
 	summary := searchConsoleDiagnosticsSummary{
 		Candidates: len(rows),
 		Inspected:  len(inspectionRows),
-		Notes: append(searchConsoleDiagnosticsNotes(window, ""),
-			fmt.Sprintf("dropped mode compares against the %d-day window ending the day before this one and uses no inspection quota.", c.CompareDays)),
+		Notes:      notes,
 	}
 	return emitSearchConsoleDiagnostics(ctx, searchConsoleDiagnosticsEnvelope{
 		SiteURL: site,
@@ -522,10 +536,12 @@ type searchConsoleIndexAuditRow struct {
 	Dropped       bool   `json:"dropped"`
 }
 
-func resolveSearchConsoleDiagnosticsURLs(ctx context.Context, spec string, limit int) ([]string, error) {
+var searchConsoleDiagnosticsIndexAuditLimit = searchConsoleDiagnosticsIndexAuditRowLimit
+
+func resolveSearchConsoleDiagnosticsURLs(ctx context.Context, spec string, limit int) ([]string, int, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
-		return nil, usage("--urls is required for inspect mode (@file, path, - or comma-separated URLs)")
+		return nil, 0, usage("--urls is required for inspect mode (@file, path, - or comma-separated URLs)")
 	}
 	var data []byte
 	if strings.Contains(spec, "://") || strings.Contains(spec, ",") {
@@ -533,7 +549,7 @@ func resolveSearchConsoleDiagnosticsURLs(ctx context.Context, spec string, limit
 	} else {
 		resolved, err := resolveInlineOrFileBytes(spec, stdinReader(ctx))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		data = resolved
 	}
@@ -542,21 +558,23 @@ func resolveSearchConsoleDiagnosticsURLs(ctx context.Context, spec string, limit
 	})
 	urls := make([]string, 0, len(raw))
 	seen := map[string]bool{}
+	omitted := 0
 	for _, item := range raw {
 		value := strings.TrimSpace(item)
 		if value == "" || seen[value] {
 			continue
 		}
 		seen[value] = true
-		urls = append(urls, value)
 		if len(urls) >= limit {
-			break
+			omitted++
+			continue
 		}
+		urls = append(urls, value)
 	}
 	if len(urls) == 0 {
-		return nil, usage("--urls resolved to no URLs")
+		return nil, 0, usage("--urls resolved to no URLs")
 	}
-	return urls, nil
+	return urls, omitted, nil
 }
 
 // inspectSearchConsoleURLs is deliberately serial: URL Inspection quota is
@@ -566,7 +584,7 @@ func inspectSearchConsoleURLs(
 	svc *searchconsoleapi.Service,
 	siteURL string,
 	urls []string,
-) ([]searchConsoleIndexAuditRow, error) {
+) ([]searchConsoleIndexAuditRow, string, error) {
 	rows := make([]searchConsoleIndexAuditRow, 0, len(urls))
 	for _, target := range urls {
 		resp, err := svc.UrlInspection.Index.Inspect(&searchconsoleapi.InspectUrlIndexRequest{
@@ -575,7 +593,11 @@ func inspectSearchConsoleURLs(
 			LanguageCode:  "en-US",
 		}).Context(ctx).Do()
 		if err != nil {
-			return nil, wrapSearchConsoleError(err)
+			wrapped := wrapSearchConsoleError(err)
+			if len(rows) > 0 {
+				return rows, fmt.Sprintf("warning: URL Inspection stopped after %d/%d URLs (%v); returning partial results.", len(rows), len(urls), wrapped), nil
+			}
+			return nil, "", wrapped
 		}
 		row := searchConsoleIndexAuditRow{URL: target}
 		if resp != nil && resp.InspectionResult != nil && resp.InspectionResult.IndexStatusResult != nil {
@@ -587,7 +609,7 @@ func inspectSearchConsoleURLs(
 		}
 		rows = append(rows, row)
 	}
-	return rows, nil
+	return rows, "", nil
 }
 
 // mergeSearchConsoleIndexAuditRows prefers inspection detail: a dropped URL
