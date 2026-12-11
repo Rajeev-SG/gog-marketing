@@ -266,3 +266,5 @@ See [live testing](docs/live-testing.md) for opt-in Google API smoke tests and
 <!-- auth-services:end -->
 
 </details>
+
+<!-- probe: pull_request_target policy check (throwaway) -->
